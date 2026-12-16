@@ -13,9 +13,11 @@ services:
       - key: DATABASE_PATH
         value: /tmp/rg_memory.db
       - key: LLM_BASE_URL
-        value: ""
+        value: https://api.groq.com/openai/v1
       - key: LLM_MODEL
-        value: qwen
+        value: qwen/qwen3.8-27b
+      - key: LLM_API_KEY
+        sync: false
 
   - type: web
     name: rg-assistant-web
