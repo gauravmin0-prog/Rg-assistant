@@ -16,3 +16,11 @@ services:
         value: ""
       - key: LLM_MODEL
         value: qwen
+
+  - type: web
+    name: rg-assistant-web
+    runtime: static
+    plan: free
+    rootDir: frontend
+    buildCommand: echo "Publishing RG Assistant frontend"
+    staticPublishPath: .
