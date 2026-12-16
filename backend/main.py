@@ -49,22 +49,22 @@ async def chat(body: ChatIn):
         context = [{"role": r, "content": c} for r, c in reversed(rows)]
         con.execute("INSERT INTO messages(role,content,created_at) VALUES(?,?,?)", ("user", msg, int(time.time())))
         con.commit()
-    base = os.getenv("LLM_BASE_URL", "").rstrip("/")
+    base = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
     if not base:
         reply = "RG ka AI brain abhi connect nahi hai. Server par Qwen endpoint configure karein."
     else:
-        payload = {"model": os.getenv("LLM_MODEL", "qwen"),
-                   "messages": [{"role": "system", "content": "You are RG, a helpful Hindi/Hinglish personal assistant. Be warm, clear, and honest."}, *context, {"role": "user", "content": msg}],
+        payload = {"model": os.getenv("LLM_MODEL", "qwen/qwen3.8-27b"),
+                   "messages": [{"role": "system", "content": "You are RG, the user’s personal assistant. Reply primarily in natural Hindi/Hinglish, warmly and clearly. Remember the conversation context supplied. Be honest about limitations and never claim actions you did not perform."}, *context, {"role": "user", "content": msg}],
                    "temperature": 0.7}
         try:
             async with httpx.AsyncClient(timeout=90) as client:
                 r = await client.post(base + "/chat/completions",
-                    headers={"Authorization": "Bearer " + os.getenv("LLM_API_KEY", "local")},
+                    headers={"Authorization": "Bearer " + os.getenv("LLM_API_KEY", "")},
                     json=payload)
                 r.raise_for_status()
                 reply = r.json()["choices"][0]["message"]["content"]
         except Exception:
-            raise HTTPException(502, "Local AI server se connection nahi hua. Backend URL/model check karein.")
+            raise HTTPException(502, "AI provider se connection nahi hua. Render me LLM_API_KEY, model aur provider settings check karein.")
     with closing(sqlite3.connect(DB)) as con:
         con.execute("INSERT INTO messages(role,content,created_at) VALUES(?,?,?)", ("assistant", reply, int(time.time())))
         con.commit()
