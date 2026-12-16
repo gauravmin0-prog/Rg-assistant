@@ -1,1 +1,1 @@
-window.RG_CONFIG = { API_BASE_URL: "http://localhost:8000" };
+window.RG_CONFIG = { API_BASE_URL: "https://rg-assistant-api.onrender.com" };
