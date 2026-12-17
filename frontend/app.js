@@ -70,39 +70,46 @@ async function loadChat(){
   }catch(e){console.warn("History sync unavailable",e);}
   renderChat();
 }
-async function speak(text,button,automatic=false){
-  if(button){button.disabled=true;button.textContent="आवाज़ बना रही हूँ…";button.title="";}
-  let audioUrl=null;
+function getHindiVoice(){
+  if(!("speechSynthesis" in window)) return null;
+  const voices=window.speechSynthesis.getVoices()||[];
+  return voices.find(v=>/^hi(-|_)?in$/i.test(v.lang))
+    || voices.find(v=>/^hi/i.test(v.lang))
+    || voices.find(v=>/^en(-|_)?in$/i.test(v.lang))
+    || voices.find(v=>v.default)
+    || voices[0]
+    || null;
+}
+function speak(text,button,automatic=false){
+  if(!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)){
+    if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";button.title="इस ब्राउज़र में टेक्स्ट-टू-स्पीच उपलब्ध नहीं है";}
+    if(automatic) append("assistant","इस ब्राउज़र में फोन की built-in आवाज़ उपलब्ध नहीं है। Android की Text-to-speech सेटिंग में Hindi voice install करके Chrome में दोबारा कोशिश करें।");
+    return;
+  }
   try{
-    const r=await fetch(API+"/api/speech",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});
-    let j={};
-    try{j=await r.json();}catch(_){throw Error("सर्वर से सही जवाब नहीं मिला (HTTP "+r.status+")");}
-    if(!r.ok)throw Error(j.detail||("Speech API error (HTTP "+r.status+")"));
-    if(!j.audio_base64)throw Error("सर्वर ने ऑडियो नहीं भेजा");
-    if(currentAudio){currentAudio.pause();currentAudio=null;}
-    const binary=atob(j.audio_base64),bytes=new Uint8Array(binary.length);
-    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-    const blob=new Blob([bytes],{type:j.mime_type||"audio/mpeg"});
-    audioUrl=URL.createObjectURL(blob);
-    currentAudio=new Audio(audioUrl);
-    currentAudio.onended=()=>{currentAudio=null;URL.revokeObjectURL(audioUrl);};
-    currentAudio.onerror=()=>{if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";button.title="ऑडियो चलाने में समस्या हुई";}currentAudio=null;URL.revokeObjectURL(audioUrl);};
-    await currentAudio.play();
-    if(button){button.textContent="🔊 फिर सुनें";button.disabled=false;}
-  }catch(e){
-    if(audioUrl)URL.revokeObjectURL(audioUrl);
-    const message=String(e?.message||e||"Unknown error");
-    if(button){button.textContent="🔊 दोबारा सुनें";button.disabled=false;button.title=message;}
-    let note=button?.parentElement?.querySelector(".speech-error");
-    if(!note && button?.parentElement){note=document.createElement("div");note.className="speech-error";button.parentElement.appendChild(note);}
-    if(note)note.textContent="आवाज़ नहीं चल पाई: "+message;
-    if(automatic){
-      const note=document.createElement("div");note.className="speech-note";
-      note.textContent="ऑटो आवाज़ नहीं चल पाई। नीचे बटन दबाकर दोबारा कोशिश करें। ";
-      const b=document.createElement("button");b.type="button";b.className="speak";b.textContent="🔊 Aananya की आवाज़ में सुनें";
-      b.onclick=()=>speak(text,b,false);note.appendChild(b);box.appendChild(note);box.scrollTop=box.scrollHeight;
+    const synth=window.speechSynthesis;
+    synth.cancel();
+    const utterance=new SpeechSynthesisUtterance(String(text||"").replace(/\*\*/g,"").replace(/\*/g,""));
+    const voice=getHindiVoice();
+    if(voice) utterance.voice=voice;
+    utterance.lang=voice?.lang||"hi-IN";
+    utterance.rate=0.94;
+    utterance.pitch=1.06;
+    utterance.volume=1;
+    if(button){button.disabled=true;button.textContent="🔊 बोल रही हूँ…";button.title=voice?("फोन की आवाज़: "+voice.name):"फोन की डिफ़ॉल्ट आवाज़";}
+    utterance.onend=()=>{if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";}};
+    utterance.onerror=(event)=>{
+      if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";button.title="आवाज़ चलाने में समस्या: "+(event.error||"unknown");}
+      console.warn("RG device speech error:",event.error);
+    };
+    synth.speak(utterance);
+    // Some Android browsers populate voices asynchronously.
+    if(!voice && synth.getVoices().length===0){
+      setTimeout(()=>{if(!synth.speaking){const retryVoice=getHindiVoice();if(retryVoice){utterance.voice=retryVoice; synth.speak(utterance);}}},300);
     }
-    console.error("RG speech playback failed:",message);
+  }catch(e){
+    if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";button.title=String(e.message||e);}
+    console.error("RG device speech failed:",e);
   }
 }
 function cleanGreeting(text){
