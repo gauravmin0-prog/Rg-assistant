@@ -180,29 +180,29 @@ def needs_live_search(query: str) -> bool:
 
     # Requests whose answer is computed or generated, not retrieved.
     math_intent = re.search(
-        r"(कितना\\s*(?:होगा|है|होता\\s*है)|का\\s*\\d+(?:\\.\\d+)?\\s*%|"
-        r"\\d+(?:\\.\\d+)?\\s*%\\s*(?:का|of)|calculate|calculator|solve|"
-        r"गणना|जोड़ो|घटाओ|गुणा|भाग\\s*दो|square root|वर्गमूल)",
+        r"(कितना\s*(?:होगा|है|होता\s*है)|का\s*\d+(?:\.\d+)?\s*%|"
+        r"\d+(?:\.\d+)?\s*%\s*(?:का|of)|calculate|calculator|solve|"
+        r"गणना|जोड़ो|घटाओ|गुणा|भाग\s*दो|square root|वर्गमूल)",
         text
     )
-    arithmetic = re.search(r"\\d\\s*[+*/×÷^]\\s*\\d", text)
+    arithmetic = re.search(r"\d\s*[+*/×÷^]\s*\d", text)
     if math_intent or arithmetic:
         return False
 
     # Explicitly current/live information requests.
     live_intent = re.search(
-        r"(आज|अभी|फिलहाल|वर्तमान|ताज़ा|ताजा|लेटेस्ट|नवीनतम|इस\\s*समय|"
-        r"कल\\s*(?:का|की|के)?\\s*(?:मौसम|भाव|नतीजे|स्कोर)|"
+        r"(आज|अभी|फिलहाल|वर्तमान|ताज़ा|ताजा|लेटेस्ट|नवीनतम|इस\s*समय|"
+        r"कल\s*(?:का|की|के)?\s*(?:मौसम|भाव|नतीजे|स्कोर)|"
         r"today|now|currently|current|latest|recent|live|breaking|"
-        r"this\\s+week|this\\s+month|right\\s+now)",
+        r"this\s+week|this\s+month|right\s+now)",
         text
     )
     live_subject = re.search(
         r"(खबर|समाचार|हेडलाइन्स|news|headline|मौसम|weather|बारिश|तापमान|"
         r"सोना|चांदी|गोल्ड|सिल्वर|भाव|रेट|कीमत|price|rate|निफ्टी|बैंकनिफ्टी|"
-        r"शेयर|स्टॉक|शेयर\\s*मार्केट|market|क्रिप्टो|bitcoin|btc|"
-        r"स्कोर|मैच|मैच\\s*का\\s*नतीजा|schedule|शेड्यूल|ट्रैफिक|traffic|"
-        r"फ्लाइट|ट्रेन|रेलगाड़ी|रेलवे|परिणाम|रिजल्ट|चुनाव\\s*परिणाम)",
+        r"शेयर|स्टॉक|शेयर\s*मार्केट|market|क्रिप्टो|bitcoin|btc|"
+        r"स्कोर|मैच|मैच\s*का\s*नतीजा|schedule|शेड्यूल|ट्रैफिक|traffic|"
+        r"फ्लाइट|ट्रेन|रेलगाड़ी|रेलवे|परिणाम|रिजल्ट|चुनाव\s*परिणाम)",
         text
     )
     if live_intent and live_subject:
@@ -210,10 +210,10 @@ def needs_live_search(query: str) -> bool:
 
     # These subjects are inherently time-sensitive when asked as a direct lookup.
     inherently_live = re.search(
-        r"(ताज़ा\\s*खबरें|ताजा\\s*खबरें|आज\\s*की\\s*खबरें|"
-        r"(?:gold|silver|सोना|चांदी)\\s*(?:price|rate|भाव|कीमत)|"
-        r"(?:मौसम|weather)\\s*(?:कैसा|कैसा\\s*है|forecast|बताओ)|"
-        r"(?:निफ्टी|बैंकनिफ्टी|sensex|शेयर\\s*मार्केट)\\s*(?:का\\s*)?(?:हाल|भाव|आज|live|price|स्थिति))",
+        r"(ताज़ा\s*खबरें|ताजा\s*खबरें|आज\s*की\s*खबरें|"
+        r"(?:gold|silver|सोना|चांदी)\s*(?:price|rate|भाव|कीमत)|"
+        r"(?:मौसम|weather)\s*(?:कैसा|कैसा\s*है|forecast|बताओ)|"
+        r"(?:निफ्टी|बैंकनिफ्टी|sensex|शेयर\s*मार्केट)\s*(?:का\s*)?(?:हाल|भाव|आज|live|price|स्थिति))",
         text
     )
     if inherently_live:
@@ -221,9 +221,9 @@ def needs_live_search(query: str) -> bool:
 
     # Direct requests to search/browse the web, regardless of wording.
     explicit_search = re.search(
-        r"(इंटरनेट\\s*(?:पर|से)|वेब\\s*पर|गूगल\\s*पर|ऑनलाइन\\s*(?:ढूंढ|खोज)|"
-        r"सर्च\\s*कर(?:ो|के|ना)?|खोज\\s*कर(?:ो|के|ना)?|ढूंढ\\s*कर(?:ो|के|ना)?|"
-        r"search\\s+(?:the\\s+)?web|look\\s+up|browse\\s+the\\s+web)",
+        r"(इंटरनेट\s*(?:पर|से)|वेब\s*पर|गूगल\s*पर|ऑनलाइन\s*(?:ढूंढ|खोज)|"
+        r"सर्च\s*कर(?:ो|के|ना)?|खोज\s*कर(?:ो|के|ना)?|ढूंढ\s*कर(?:ो|के|ना)?|"
+        r"search\s+(?:the\s+)?web|look\s+up|browse\s+the\s+web)",
         text
     )
     return bool(explicit_search)
