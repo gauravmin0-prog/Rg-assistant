@@ -437,10 +437,48 @@ async def generate_image(body: ImageIn):
         raise HTTPException(400, "Image prompt is empty")
     if len(prompt) > 1800:
         raise HTTPException(413, "Image prompt is too long (maximum 1800 characters).")
+    # Prefer Gemini image generation when configured; keep Cloudflare as fallback.
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if gemini_key:
+        model = os.getenv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image").strip()
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gemini_key}"
+        try:
+            async with httpx.AsyncClient(timeout=180) as client:
+                response = await client.post(
+                    url,
+                    headers={"Content-Type": "application/json"},
+                    json={
+                        "contents": [{"role": "user", "parts": [{"text": "Generate an image. Return an image, not just a text description. " + prompt}]}],
+                        "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]}
+                    }
+                )
+                response.raise_for_status()
+                data = response.json()
+            for candidate in data.get("candidates", []):
+                for part in (candidate.get("content") or {}).get("parts", []):
+                    inline = part.get("inlineData") or part.get("inline_data") or {}
+                    image_data = inline.get("data")
+                    mime_type = inline.get("mimeType") or inline.get("mime_type") or "image/png"
+                    if image_data:
+                        return {"image_base64": image_data, "mime_type": mime_type, "model": model, "provider": "Gemini"}
+            raise HTTPException(502, "Gemini ने इस prompt पर image नहीं लौटाई। Prompt बदलकर फिर कोशिश करें।")
+        except HTTPException:
+            raise
+        except httpx.HTTPStatusError as exc:
+            print(f"Gemini image HTTP error {exc.response.status_code}: {exc.response.text[:800]}", flush=True)
+            if exc.response.status_code in (400, 403, 404):
+                raise HTTPException(502, f"Gemini API ने HTTP {exc.response.status_code} दिया। GEMINI_API_KEY और model जाँचें।")
+            if exc.response.status_code == 429:
+                raise HTTPException(429, "Gemini image quota/rate limit पूरी है। बाद में कोशिश करें।")
+            raise HTTPException(502, f"Gemini image provider error (HTTP {exc.response.status_code}).")
+        except httpx.RequestError as exc:
+            print(f"Gemini image network error: {type(exc).__name__}: {str(exc)[:300]}", flush=True)
+            raise HTTPException(502, "Gemini image service से connection नहीं हो पाया।")
+
     account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
     token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
     if not account_id or not token:
-        raise HTTPException(503, "AI इमेज सेवा अभी सेटअप नहीं है। Render Environment में Cloudflare credentials जोड़ें।")
+        raise HTTPException(503, "AI इमेज सेवा सेटअप नहीं है। Render Environment में GEMINI_API_KEY जोड़ें।")
     url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/@cf/black-forest-labs/flux-1-schnell"
     try:
         async with httpx.AsyncClient(timeout=120) as client:
