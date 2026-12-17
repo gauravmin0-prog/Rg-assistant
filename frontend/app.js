@@ -1,7 +1,58 @@
 const API=(window.RG_CONFIG?.API_BASE_URL||"").replace(/\/$/,"");
-const box=document.querySelector("#messages"), form=document.querySelector("#composer"), input=document.querySelector("#prompt");
+const box=document.querySelector("#messages"),form=document.querySelector("#composer"),input=document.querySelector("#prompt");
+const SESSION_KEY="rg_current_session_v1";
+let sessionId=localStorage.getItem(SESSION_KEY)||"default";
+let chatMessages=[];
 let currentAudio=null;
-function add(role,text){const w=document.querySelector(".welcome");if(w)w.remove();const d=document.createElement("div");d.className="bubble "+role;d.textContent=text;box.appendChild(d);box.scrollTop=box.scrollHeight;return d}
+
+function storageKey(){return "rg_chat_"+sessionId;}
+function saveChat(){try{localStorage.setItem(storageKey(),JSON.stringify(chatMessages));}catch(e){console.warn("Chat history could not be saved",e);}}
+function showWelcome(){
+  box.innerHTML='<div class="welcome"><div class="wave">✦</div><h2>राधे राधे 🙏</h2><p>आज मैं आपकी क्या मदद करूँ?</p></div>';
+}
+function renderMessage(item){
+  const d=document.createElement("div");
+  d.className="bubble "+item.role;
+  d.textContent=item.text;
+  box.appendChild(d);
+  if(item.role==="assistant" && item.text){
+    const b=document.createElement("button");b.type="button";b.className="speak";b.textContent="🔊 फिर सुनें";
+    b.onclick=()=>speak(item.text,b,false);
+    d.appendChild(document.createElement("br"));d.appendChild(b);
+  }
+}
+function renderChat(){
+  box.innerHTML="";
+  if(!chatMessages.length){showWelcome();return;}
+  chatMessages.forEach(renderMessage);
+  box.scrollTop=box.scrollHeight;
+}
+function append(role,text){
+  const item={role,text,created_at:Date.now()};
+  chatMessages.push(item);saveChat();renderMessage(item);box.scrollTop=box.scrollHeight;
+  return item;
+}
+function newSession(){
+  sessionId=(window.crypto?.randomUUID?.()||("rg-"+Date.now()+"-"+Math.random().toString(16).slice(2)));
+  localStorage.setItem(SESSION_KEY,sessionId);
+  chatMessages=[];saveChat();showWelcome();
+  if(currentAudio){currentAudio.pause();currentAudio=null;}
+}
+async function loadChat(){
+  try{
+    const saved=localStorage.getItem(storageKey());
+    if(saved){chatMessages=JSON.parse(saved)||[];renderChat();return;}
+  }catch(e){console.warn("Saved chat could not be read",e);}
+  try{
+    const r=await fetch(API+"/api/history?session_id="+encodeURIComponent(sessionId));
+    if(r.ok){
+      const j=await r.json();
+      chatMessages=(j.messages||[]).map(m=>({role:m.role,text:m.content,created_at:m.created_at}));
+      saveChat();
+    }
+  }catch(e){console.warn("History sync unavailable",e);}
+  renderChat();
+}
 async function speak(text,button,automatic=false){
   if(button){button.disabled=true;button.textContent="आवाज़ बना रही हूँ…";}
   try{
@@ -21,18 +72,28 @@ async function speak(text,button,automatic=false){
     }
   }
 }
-async function send(text){
-  add("user",text);input.value="";const wait=add("assistant","सोच रही हूँ…");
-  try{
-    const r=await fetch(API+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text})});
-    const j=await r.json();if(!r.ok)throw Error(j.detail||"Server error");
-    wait.textContent=j.reply;
-    const b=document.createElement("button");b.type="button";b.className="speak";b.textContent="🔊 Aananya की आवाज़ में सुनें";b.onclick=()=>speak(j.reply,b,false);
-    wait.appendChild(document.createElement("br"));wait.appendChild(b);box.scrollTop=box.scrollHeight;
-    speak(j.reply,b,true);
-  }catch(e){wait.textContent="अभी RG से कनेक्शन में समस्या है: "+e.message;}
+function cleanGreeting(text){
+  return text.replace(/^\s*(राधे\s*राधे|Radhe\s*Radhe|Hello!\s*Namaste\.?)(\s*🙏)?[\s,।!:-]*/i,"").trim();
 }
-form.addEventListener("submit",e=>{e.preventDefault();if(input.value.trim())send(input.value.trim())});
-document.querySelector("#mic").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){add("assistant","इस browser में voice input उपलब्ध नहीं है।");return;}const s=new SR();s.lang="hi-IN";s.onresult=e=>{input.value=e.results[0][0].transcript;};s.start();};
+async function send(text){
+  append("user",text);input.value="";
+  const waiting=document.createElement("div");waiting.className="bubble assistant";waiting.textContent="सोच रही हूँ…";box.appendChild(waiting);box.scrollTop=box.scrollHeight;
+  try{
+    const r=await fetch(API+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text,session_id:sessionId})});
+    const j=await r.json();if(!r.ok)throw Error(j.detail||"Server error");
+    let reply=String(j.reply||"").trim();
+    const isFirstAssistant=!chatMessages.some(m=>m.role==="assistant");
+    reply=cleanGreeting(reply);
+    if(isFirstAssistant)reply="राधे राधे 🙏"+(reply?"\n\n"+reply:"");
+    waiting.remove();
+    const item=append("assistant",reply);
+    const b=box.lastElementChild?.querySelector(".speak");
+    speak(item.text,b,true);
+  }catch(e){waiting.textContent="अभी RG से कनेक्शन में समस्या है: "+e.message;}
+}
+form.addEventListener("submit",e=>{e.preventDefault();if(input.value.trim())send(input.value.trim());});
+document.querySelector("#mic").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){append("assistant","इस browser में voice input उपलब्ध नहीं है।");return;}const s=new SR();s.lang="hi-IN";s.onresult=e=>{input.value=e.results[0][0].transcript;};s.start();};
+document.querySelector("#new-chat").onclick=newSession;
 let deferred;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;const b=document.querySelector("#install");b.hidden=false;b.onclick=()=>deferred.prompt();});
+loadChat();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
