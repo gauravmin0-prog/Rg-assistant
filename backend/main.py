@@ -18,6 +18,12 @@ def init_db():
           (id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL,
            content TEXT NOT NULL, created_at INTEGER NOT NULL,
            session_id TEXT NOT NULL DEFAULT 'default')""")
+        con.execute("""CREATE TABLE IF NOT EXISTS cloud_usage
+          (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at INTEGER NOT NULL,
+           session_id TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL,
+           prompt_tokens INTEGER NOT NULL DEFAULT 0,
+           completion_tokens INTEGER NOT NULL DEFAULT 0,
+           total_tokens INTEGER NOT NULL DEFAULT 0)""")
         columns = [row[1] for row in con.execute("PRAGMA table_info(messages)").fetchall()]
         if "session_id" not in columns:
             con.execute("ALTER TABLE messages ADD COLUMN session_id TEXT NOT NULL DEFAULT 'default'")
@@ -30,6 +36,27 @@ def startup():
 class ChatIn(BaseModel):
     message: str
     session_id: str = "default"
+
+
+MAX_INPUT_CHARS = max(100, int(os.getenv("RG_MAX_INPUT_CHARS", "4000")))
+MAX_OUTPUT_TOKENS = max(64, int(os.getenv("RG_MAX_OUTPUT_TOKENS", "400")))
+
+
+def record_cloud_usage(session_id: str, model: str, usage: dict):
+    """Record provider-reported token usage; never guess provider prices."""
+    usage = usage if isinstance(usage, dict) else {}
+    prompt_tokens = int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0)
+    completion_tokens = int(usage.get("completion_tokens") or usage.get("output_tokens") or 0)
+    total_tokens = int(usage.get("total_tokens") or (prompt_tokens + completion_tokens))
+    with closing(sqlite3.connect(DB)) as con:
+        con.execute(
+            """INSERT INTO cloud_usage
+               (created_at, session_id, provider, model, prompt_tokens, completion_tokens, total_tokens)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (int(time.time()), session_id[:128], "openai-compatible", model[:128],
+             prompt_tokens, completion_tokens, total_tokens)
+        )
+        con.commit()
 
 class SpeechIn(BaseModel):
     text: str
@@ -276,6 +303,8 @@ async def chat(body: ChatIn):
     msg = body.message.strip()
     if not msg:
         raise HTTPException(400, "Message is empty")
+    if len(msg) > MAX_INPUT_CHARS:
+        raise HTTPException(413, f"Message is too long. Maximum allowed length is {MAX_INPUT_CHARS} characters.")
     math_reply = _math_reply(msg)
     if math_reply:
         with closing(sqlite3.connect(DB)) as con:
@@ -293,7 +322,9 @@ async def chat(body: ChatIn):
         reply = "RG ka AI brain abhi connect nahi hai. Server par Qwen endpoint configure karein."
     else:
         web_context = await tavily_search(msg) if needs_live_search(msg) else ""
-        payload = {"model": os.getenv("LLM_MODEL", "qwen/qwen3.8-27b"),
+        model_name = os.getenv("LLM_MODEL", "qwen/qwen3.8-27b")
+        payload = {"model": model_name,
+                   "max_tokens": MAX_OUTPUT_TOKENS,
                    "messages": [{"role": "system", "content": """You are RG, a warm, gentle, friendly FEMALE personal assistant. Your personality is soft-spoken, sweet, caring, calm, respectful and naturally cheerful — like a kind real-life companion, never robotic, rude, bossy, overly formal or harsh.
 
 LANGUAGE AND VOICE:
@@ -341,7 +372,9 @@ LIVE INTERNET SEARCH:
                     headers={"Authorization": "Bearer " + os.getenv("LLM_API_KEY", "")},
                     json=payload)
                 r.raise_for_status()
-                reply = r.json()["choices"][0]["message"]["content"]
+                provider_data = r.json()
+                reply = provider_data["choices"][0]["message"]["content"]
+                record_cloud_usage(body.session_id, model_name, provider_data.get("usage", {}))
         except httpx.HTTPStatusError as e:
             # Log provider status/body for diagnosis without ever logging the API key.
             provider_body = e.response.text[:1200]
