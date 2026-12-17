@@ -431,7 +431,7 @@ async def generate_image(body: ImageIn):
         image_data = result.get("image") if isinstance(result, dict) else result
         if not image_data or not isinstance(image_data, str):
             raise HTTPException(502, "Image provider ने usable image नहीं लौटाई।")
-        return {"image_base64": image_data, "mime_type": "image/jpeg", "model": "@cf/black-forest-labs/flux-1-schnell"}
+        return {"image_base64": image_data, "mime_type": "image/png", "model": "@cf/black-forest-labs/flux-1-schnell"}
     except HTTPException:
         raise
     except httpx.HTTPStatusError as exc:
