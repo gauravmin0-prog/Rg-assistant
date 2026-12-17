@@ -96,7 +96,7 @@ def _format_indian_number(value: int) -> str:
 
 def _safe_calculate(expression: str):
     expression = expression.replace(",", "").replace("×", "*").replace("÷", "/").replace("^", "**")
-    if len(expression) > 120 or not re.fullmatch(r"[0-9+*/().%\\s-]+", expression):
+    if len(expression) > 120 or not re.fullmatch(r"[0-9+*/().%\s-]+", expression):
         return None
     expression = expression.replace("%", "/100")
     try:
@@ -129,13 +129,13 @@ def _safe_calculate(expression: str):
 
 def _extract_math_expression(message: str):
     text = message.strip().lower()
-    text = re.sub(r"(कितना\\s*होता\\s*है|कितना\\s*होगा|का\\s*उत्तर|solve|calculate|kitna\\s*hota\\s*h|kitna\\s*hai|answer\\s*do|बताओ|निकालो)\\??", "", text)
+    text = re.sub(r"(कितना\s*होता\s*है|कितना\s*होगा|का\s*उत्तर|solve|calculate|kitna\s*hota\s*h|kitna\s*hai|answer\s*do|बताओ|निकालो)\\??", "", text)
     text = text.strip(" =?।")
-    match = re.search(r"[0-9][0-9,\\s+*/().%×÷^\-]*", text)
+    match = re.search(r"[0-9][0-9,\s+*/().%×÷^\-]*", text)
     if not match:
         return None
     candidate = match.group(0).strip()
-    candidate = re.sub(r"\\s+", "", candidate)
+    candidate = re.sub(r"\s+", "", candidate)
     if not re.search(r"[+*/%×÷^]", candidate) and candidate.count("-") == 0:
         return None
     return candidate
