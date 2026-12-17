@@ -1,4 +1,4 @@
-import os, sqlite3, time, base64, ast, operator, re
+import os, sqlite3, time, base64, ast, operator, re, asyncio
 from contextlib import closing
 import httpx
 from dotenv import load_dotenv
@@ -40,6 +40,30 @@ class ChatIn(BaseModel):
 
 MAX_INPUT_CHARS = max(100, int(os.getenv("RG_MAX_INPUT_CHARS", "4000")))
 MAX_OUTPUT_TOKENS = max(64, int(os.getenv("RG_MAX_OUTPUT_TOKENS", "400")))
+
+async def generate_ai_horde_image(prompt: str):
+    """Free community image fallback; anonymous jobs may wait in a shared queue."""
+    headers = {"apikey": "0000000000", "Client-Agent": "RG-Assistant:2.0:anonymous", "Content-Type": "application/json"}
+    async with httpx.AsyncClient(timeout=30) as client:
+        start = await client.post("https://aihorde.net/api/v2/generate/async", headers=headers, json={
+            "prompt": prompt, "params": {"sampler_name": "k_euler", "steps": 20, "cfg_scale": 7, "width": 512, "height": 512, "n": 1},
+            "nsfw": False, "censor_nsfw": True, "models": ["stable_diffusion"]})
+        start.raise_for_status()
+        job_id = (start.json() or {}).get("id")
+        if not job_id: raise RuntimeError("AI Horde did not return a job id")
+        for _ in range(30):
+            await asyncio.sleep(4)
+            check = await client.get(f"https://aihorde.net/api/v2/generate/check/{job_id}", headers=headers)
+            check.raise_for_status()
+            state = check.json() or {}
+            if state.get("faulted"): raise RuntimeError("AI Horde generation failed")
+            if state.get("done"):
+                result = await client.get(f"https://aihorde.net/api/v2/generate/status/{job_id}", headers=headers)
+                result.raise_for_status()
+                generations = (result.json() or {}).get("generations") or []
+                if not generations or not generations[0].get("img"): raise RuntimeError("AI Horde returned no image")
+                return {"image_base64": generations[0]["img"], "mime_type": "image/webp", "model": generations[0].get("model", "AI Horde community model"), "provider": "AI Horde"}
+        raise TimeoutError("AI Horde queue is busy; try again shortly")
 
 
 def record_cloud_usage(session_id: str, model: str, usage: dict):
@@ -469,7 +493,12 @@ async def generate_image(body: ImageIn):
             if exc.response.status_code in (400, 403, 404):
                 raise HTTPException(502, f"Gemini API ने HTTP {exc.response.status_code} दिया। GEMINI_API_KEY और model जाँचें।")
             if exc.response.status_code == 429:
-                raise HTTPException(429, "Gemini image quota/rate limit पूरी है। बाद में कोशिश करें।")
+                print("Gemini image quota reached; falling back to AI Horde", flush=True)
+                try:
+                    return await generate_ai_horde_image(prompt)
+                except Exception as fallback_error:
+                    print(f"AI Horde fallback failed: {type(fallback_error).__name__}: {str(fallback_error)[:300]}", flush=True)
+                    raise HTTPException(503, "Gemini की free quota पूरी है और free image queue अभी व्यस्त है। थोड़ी देर बाद फिर कोशिश करें।")
             raise HTTPException(502, f"Gemini image provider error (HTTP {exc.response.status_code}).")
         except httpx.RequestError as exc:
             print(f"Gemini image network error: {type(exc).__name__}: {str(exc)[:300]}", flush=True)
