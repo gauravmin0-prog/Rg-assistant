@@ -14,7 +14,16 @@ function showWelcome(){
     '<h2>नमस्ते! मैं RG हूँ।</h2><p class="welcome-sub">आपकी अपनी Personal AI साथी</p>'+
     '<div class="voice-hint"><span class="sound-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>आपकी मदद के लिए तैयार</span></div>'+
     '<div class="quick-title">आप क्या करना चाहेंगे?</div>'+
-    '<div class="tool-grid"><div class="tool-tile"><b>✧</b><span>AI चैट</span></div><div class="tool-tile"><b>⌕</b><span>वेब सर्च</span></div><div class="tool-tile"><b>▧</b><span>इमेज</span></div><div class="tool-tile"><b>▷</b><span>वीडियो</span></div><div class="tool-tile"><b>♫</b><span>म्यूजिक</span></div><div class="tool-tile"><b>⌁</b><span>ट्रेडिंग</span></div><div class="tool-tile"><b>▤</b><span>न्यूज़</span></div><div class="tool-tile"><b>⌘</b><span>टूल्स</span></div></div>'+
+    '<div class="tool-grid">'+
+    '<button type="button" class="tool-tile" data-tool="chat"><b>✧</b><span>AI चैट</span></button>'+
+    '<button type="button" class="tool-tile" data-tool="web"><b>⌕</b><span>वेब सर्च</span></button>'+
+    '<button type="button" class="tool-tile" data-tool="image"><b>▧</b><span>इमेज</span></button>'+
+    '<button type="button" class="tool-tile" data-tool="video"><b>▷</b><span>वीडियो</span></button>'+
+    '<button type="button" class="tool-tile" data-tool="music"><b>♫</b><span>म्यूजिक</span></button>'+
+    '<button type="button" class="tool-tile" data-tool="trading"><b>⌁</b><span>ट्रेडिंग</span></button>'+
+    '<button type="button" class="tool-tile" data-tool="news"><b>▤</b><span>न्यूज़</span></button>'+
+    '<button type="button" class="tool-tile" data-tool="tools"><b>⌘</b><span>टूल्स</span></button>'+
+    '</div><div id="tool-panel" class="tool-panel" hidden></div>'+
     '<div class="welcome-foot"><span class="pulse-dot"></span> RG SYSTEM • आपकी बात सुन रही हूँ</div>'+
     '</div>';
 }
@@ -102,6 +111,35 @@ async function send(text){
 form.addEventListener("submit",e=>{e.preventDefault();if(input.value.trim())send(input.value.trim());});
 document.querySelector("#mic").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){append("assistant","इस browser में voice input उपलब्ध नहीं है।");return;}const s=new SR();s.lang="hi-IN";s.onresult=e=>{input.value=e.results[0][0].transcript;};s.start();};
 document.querySelector("#new-chat").onclick=newSession;
+
+const toolInfo={
+ chat:{title:"AI चैट",desc:"RG से सामान्य सवाल पूछें, लिखवाएँ, समझें या योजना बनाएँ।",placeholder:"RG से कुछ भी पूछें...",prompt:""},
+ web:{title:"वेब सर्च",desc:"Tavily के जरिए इंटरनेट पर जानकारी खोजें। जवाब में स्रोत और तारीख माँगें।",placeholder:"क्या खोजना है?",prompt:"इंटरनेट पर खोजकर जवाब दो: "},
+ news:{title:"ताज़ा न्यूज़",desc:"ताज़ा खबरें खोजें। खबर की तारीख और सीधे स्रोत लिंक शामिल करें।",placeholder:"किस विषय की खबरें चाहिए?",prompt:"आज की ताज़ा खबरें इंटरनेट पर खोजो, तारीख और स्रोत लिंक सहित: "},
+ trading:{title:"ट्रेडिंग रिसर्च",desc:"NIFTY, BANKNIFTY, शेयर या किसी कंपनी की उपलब्ध ताज़ा जानकारी खोजें। यह निवेश सलाह नहीं है।",placeholder:"किस मार्केट या शेयर का विश्लेषण चाहिए?",prompt:"लाइव इंटरनेट स्रोतों से यह ट्रेडिंग रिसर्च करो। डेटा की तारीख, समय और स्रोत दो; अनुमान मत लगाना: "},
+ image:{title:"AI इमेज",desc:"अभी RG में इमेज जनरेशन सेवा की API कनेक्ट नहीं है। फिलहाल RG आपके लिए विस्तृत इमेज प्रॉम्प्ट और कॉन्सेप्ट तैयार कर सकती है।",placeholder:"कैसी तस्वीर बनानी है?",prompt:"मेरे लिए AI image generation का एक detailed prompt और visual concept तैयार करो: "},
+ video:{title:"AI वीडियो",desc:"वीडियो जनरेशन सेवा अभी RG सर्वर से कनेक्ट नहीं है। फिलहाल RG स्क्रिप्ट, शॉट लिस्ट और वीडियो प्रॉम्प्ट बना सकती है।",placeholder:"किस तरह का वीडियो बनाना है?",prompt:"मेरे लिए वीडियो की स्क्रिप्ट, shot list और generation prompt तैयार करो: "},
+ music:{title:"AI म्यूजिक",desc:"म्यूजिक जनरेशन API अभी RG सर्वर से कनेक्ट नहीं है। फिलहाल RG गीत, बोल, धुन का आइडिया और म्यूजिक प्रॉम्प्ट तैयार कर सकती है।",placeholder:"कैसा गाना बनाना है?",prompt:"मेरे लिए एक ओरिजिनल गाने के बोल, संगीत शैली और music generation prompt तैयार करो: "},
+ tools:{title:"AI टूल्स हब",desc:"अभी उपलब्ध: AI चैट, Tavily वेब सर्च, ताज़ा न्यूज़ रिसर्च और ट्रेडिंग रिसर्च। इमेज/वीडियो/म्यूजिक जनरेशन के लिए अलग सर्वर API जोड़नी बाकी है।",placeholder:"कौन-सा काम करना है?",prompt:"इस काम में मेरी मदद करो: "}
+};
+function openTool(name){
+ const panel=document.querySelector("#tool-panel");
+ const info=toolInfo[name]; if(!panel||!info)return;
+ panel.hidden=false;
+ panel.innerHTML='<div class="tool-panel-head"><div><strong>'+info.title+'</strong><p>'+info.desc+'</p></div><button type="button" class="panel-close" aria-label="Close">×</button></div><div class="tool-panel-actions"><button type="button" class="panel-use">इस फीचर को शुरू करें</button></div>';
+ panel.querySelector(".panel-close").onclick=()=>{panel.hidden=true;};
+ panel.querySelector(".panel-use").onclick=()=>{
+   input.placeholder=info.placeholder;
+   input.value=info.prompt;
+   input.focus();
+   panel.hidden=true;
+   if(name==="chat") input.value="";
+   box.scrollTop=box.scrollHeight;
+ };
+ panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+box.addEventListener("click",e=>{const tile=e.target.closest("[data-tool]");if(tile)openTool(tile.dataset.tool);});
+document.querySelector(".menu-mark").onclick=()=>openTool("tools");
 let deferred;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;const b=document.querySelector("#install");b.hidden=false;b.onclick=()=>deferred.prompt();});
 loadChat();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
