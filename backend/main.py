@@ -84,8 +84,16 @@ Your goal is for every reply to sound like natural, gentle spoken Hindi from a k
                     json=payload)
                 r.raise_for_status()
                 reply = r.json()["choices"][0]["message"]["content"]
-        except Exception:
-            raise HTTPException(502, "AI provider se connection nahi hua. Render me LLM_API_KEY, model aur provider settings check karein.")
+        except httpx.HTTPStatusError as e:
+            # Log provider status/body for diagnosis without ever logging the API key.
+            print(f"LLM provider HTTP error {e.response.status_code}: {e.response.text[:1200]}", flush=True)
+            raise HTTPException(502, f"AI provider error (HTTP {e.response.status_code}). Render Logs me provider error check karein.")
+        except httpx.RequestError as e:
+            print(f"LLM provider network error: {type(e).__name__}: {str(e)[:500]}", flush=True)
+            raise HTTPException(502, "AI provider tak network connection nahi hua. Thodi der baad dobara try karein.")
+        except Exception as e:
+            print(f"LLM response processing error: {type(e).__name__}: {str(e)[:500]}", flush=True)
+            raise HTTPException(502, "AI provider ka response process nahi ho paya. Render Logs check karein.")
     # Enforce RG's required greeting even if the language model omits it.
     greeting = "राधे राधे 🙏"
     reply = reply.strip()
