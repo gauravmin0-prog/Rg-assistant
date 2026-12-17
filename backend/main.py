@@ -402,6 +402,49 @@ LIVE INTERNET SEARCH:
         con.commit()
     return {"reply": reply}
 
+
+class ImageIn(BaseModel):
+    prompt: str
+
+@app.post("/api/image")
+async def generate_image(body: ImageIn):
+    prompt = body.prompt.strip()
+    if not prompt:
+        raise HTTPException(400, "Image prompt is empty")
+    if len(prompt) > 1800:
+        raise HTTPException(413, "Image prompt is too long (maximum 1800 characters).")
+    account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+    if not account_id or not token:
+        raise HTTPException(503, "AI इमेज सेवा अभी सेटअप नहीं है। Render Environment में Cloudflare credentials जोड़ें।")
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/@cf/black-forest-labs/flux-1-schnell"
+    try:
+        async with httpx.AsyncClient(timeout=120) as client:
+            response = await client.post(
+                url,
+                headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+                json={"prompt": prompt, "steps": 4}
+            )
+            response.raise_for_status()
+            data = response.json()
+        result = data.get("result") or {}
+        image_data = result.get("image") if isinstance(result, dict) else result
+        if not image_data or not isinstance(image_data, str):
+            raise HTTPException(502, "Image provider ने usable image नहीं लौटाई।")
+        return {"image_base64": image_data, "mime_type": "image/jpeg", "model": "@cf/black-forest-labs/flux-1-schnell"}
+    except HTTPException:
+        raise
+    except httpx.HTTPStatusError as exc:
+        print(f"Cloudflare image HTTP error {exc.response.status_code}: {exc.response.text[:800]}", flush=True)
+        if exc.response.status_code in (401, 403):
+            raise HTTPException(502, "Cloudflare token या Workers AI permission सही नहीं है।")
+        if exc.response.status_code == 429:
+            raise HTTPException(429, "Cloudflare की free daily limit या rate limit पूरी हो गई है। बाद में कोशिश करें।")
+        raise HTTPException(502, f"Image provider error (HTTP {exc.response.status_code}).")
+    except httpx.RequestError as exc:
+        print(f"Cloudflare image network error: {type(exc).__name__}: {str(exc)[:300]}", flush=True)
+        raise HTTPException(502, "Image service से connection नहीं हो पाया।")
+
 @app.post("/api/speech")
 async def speech(body: SpeechIn):
     key = os.getenv("ELEVENLABS_API_KEY", "")
