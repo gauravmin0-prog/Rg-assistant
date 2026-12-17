@@ -129,7 +129,7 @@ def _safe_calculate(expression: str):
 
 def _extract_math_expression(message: str):
     text = message.strip().lower()
-    text = re.sub(r"(कितना\s*होता\s*है|कितना\s*होगा|का\s*उत्तर|solve|calculate|kitna\s*hota\s*h|kitna\s*hai|answer\s*do|बताओ|निकालो)\\??", "", text)
+    text = re.sub(r"(कितना\s*होता\s*है|कितना\s*होगा|का\s*उत्तर|solve|calculate|kitna\s*hota\s*h|kitna\s*hai|answer\s*do|बताओ|निकालो)\??", "", text)
     text = text.strip(" =?।")
     match = re.search(r"[0-9][0-9,\s+*/().%×÷^\-]*", text)
     if not match:
@@ -156,7 +156,7 @@ def _math_reply(message: str):
         spoken = _number_to_hindi_words(abs(result))
         if result < 0:
             spoken = "माइनस " + spoken
-    return f"गणना का सही उत्तर: **{result_text}**।\\n\\nआवाज़ में: {spoken}।"
+    return f"गणना का सही उत्तर: **{result_text}**।\n\nआवाज़ में: {spoken}।"
 
 def needs_live_search(query: str) -> bool:
     text = query.strip().lower()
