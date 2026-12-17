@@ -4,6 +4,7 @@ const SESSION_KEY="rg_current_session_v1";
 let sessionId=localStorage.getItem(SESSION_KEY)||"default";
 let chatMessages=[];
 let currentAudio=null;
+let imageMode=false;
 
 function storageKey(){return "rg_chat_"+sessionId;}
 function saveChat(){try{localStorage.setItem(storageKey(),JSON.stringify(chatMessages));}catch(e){console.warn("Chat history could not be saved",e);}}
@@ -115,7 +116,34 @@ function speak(text,button,automatic=false){
 function cleanGreeting(text){
   return text.replace(/^\s*(राधे\s*राधे|Radhe\s*Radhe|Hello!\s*Namaste\.?)(\s*🙏)?[\s,।!:-]*/i,"").trim();
 }
+async function sendImage(prompt){
+  append("user",prompt);
+  input.value="";
+  imageMode=false;
+  const waiting=document.createElement("div");
+  waiting.className="bubble assistant";
+  waiting.textContent="इमेज बना रही हूँ…";
+  box.appendChild(waiting);
+  box.scrollTop=box.scrollHeight;
+  try{
+    const r=await fetch(API+"/api/image",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt})});
+    const j=await r.json();
+    if(!r.ok) throw Error(j.detail||"Image generation failed");
+    if(!j.image_base64) throw Error("इमेज डेटा नहीं मिला।");
+    waiting.textContent="आपकी इमेज तैयार है ✨";
+    const image=document.createElement("img");
+    image.src="data:"+(j.mime_type||"image/jpeg")+";base64,"+j.image_base64;
+    image.alt="RG AI generated image";
+    image.loading="lazy";
+    image.style.cssText="display:block;width:100%;max-width:640px;border-radius:14px;margin:10px 0;";
+    waiting.appendChild(image);
+    box.scrollTop=box.scrollHeight;
+  }catch(e){
+    waiting.textContent="इमेज नहीं बन पाई: "+e.message;
+  }
+}
 async function send(text){
+  if(imageMode){await sendImage(text);return;}
   append("user",text);input.value="";
   const waiting=document.createElement("div");waiting.className="bubble assistant";waiting.textContent="सोच रही हूँ…";box.appendChild(waiting);box.scrollTop=box.scrollHeight;
   try{
@@ -124,7 +152,7 @@ async function send(text){
     let reply=String(j.reply||"").trim();
     const isFirstAssistant=!chatMessages.some(m=>m.role==="assistant");
     reply=cleanGreeting(reply);
-    if(isFirstAssistant)reply="राधे राधे 🙏"+(reply?"\n\n"+reply:"");
+    if(isFirstAssistant)reply="राधे राधे 🙏"+(reply?"\\n\\n"+reply:"");
     waiting.remove();
     const item=append("assistant",reply);
     const b=box.lastElementChild?.querySelector(".speak");
@@ -153,7 +181,8 @@ function openTool(name){
  panel.querySelector(".panel-close").onclick=()=>{panel.hidden=true;};
  panel.querySelector(".panel-use").onclick=()=>{
    input.placeholder=info.placeholder;
-   input.value=info.prompt;
+   imageMode=(name==="image");
+   input.value=imageMode?"":info.prompt;
    input.focus();
    panel.hidden=true;
    if(name==="chat") input.value="";
