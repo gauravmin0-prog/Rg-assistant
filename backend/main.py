@@ -51,7 +51,7 @@ async def generate_ai_horde_image(prompt: str):
         start.raise_for_status()
         job_id = (start.json() or {}).get("id")
         if not job_id: raise RuntimeError("AI Horde did not return a job id")
-        for _ in range(30):
+        for _ in range(15):
             await asyncio.sleep(4)
             check = await client.get(f"https://aihorde.net/api/v2/generate/check/{job_id}", headers=headers)
             check.raise_for_status()
@@ -68,7 +68,7 @@ async def generate_ai_horde_image(prompt: str):
                 mime_type = image_response.headers.get("content-type", "image/webp").split(";")[0]
                 image_base64 = base64.b64encode(image_response.content).decode("ascii")
                 return {"image_base64": image_base64, "mime_type": mime_type, "model": generations[0].get("model", "AI Horde community model"), "provider": "AI Horde"}
-        raise TimeoutError("AI Horde queue is busy; try again shortly")
+        raise TimeoutError("Free image queue did not start within 60 seconds; try again later")
 
 
 def record_cloud_usage(session_id: str, model: str, usage: dict):
