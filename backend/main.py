@@ -146,7 +146,17 @@ LIVE INTERNET SEARCH:
                 reply = r.json()["choices"][0]["message"]["content"]
         except httpx.HTTPStatusError as e:
             # Log provider status/body for diagnosis without ever logging the API key.
-            print(f"LLM provider HTTP error {e.response.status_code}: {e.response.text[:1200]}", flush=True)
+            provider_body = e.response.text[:1200]
+            print(f"LLM provider HTTP error {e.response.status_code}: {provider_body}", flush=True)
+            if e.response.status_code == 429:
+                retry_after = e.response.headers.get("retry-after", "")
+                try:
+                    provider_error = e.response.json().get("error", {})
+                    provider_message = provider_error.get("message", "") if isinstance(provider_error, dict) else str(provider_error)
+                except Exception:
+                    provider_message = ""
+                print(f"LLM rate limit detail: {provider_message[:500]}; retry-after={retry_after}", flush=True)
+                raise HTTPException(429, "Groq AI की अभी rate limit पूरी हो गई है। कृपया 30–60 सेकंड बाद फिर कोशिश करें। अगर बार-बार ऐसा हो, तो Groq Console में Limits और Usage जाँचें।")
             raise HTTPException(502, f"AI provider error (HTTP {e.response.status_code}). Render Logs me provider error check karein.")
         except httpx.RequestError as e:
             print(f"LLM provider network error: {type(e).__name__}: {str(e)[:500]}", flush=True)
