@@ -168,7 +168,7 @@ const toolInfo={
  web:{title:"वेब सर्च",desc:"Tavily के जरिए इंटरनेट पर जानकारी खोजें। जवाब में स्रोत और तारीख माँगें।",placeholder:"क्या खोजना है?",prompt:"इंटरनेट पर खोजकर जवाब दो: "},
  news:{title:"ताज़ा न्यूज़",desc:"ताज़ा खबरें खोजें। खबर की तारीख और सीधे स्रोत लिंक शामिल करें।",placeholder:"किस विषय की खबरें चाहिए?",prompt:"आज की ताज़ा खबरें इंटरनेट पर खोजो, तारीख और स्रोत लिंक सहित: "},
  trading:{title:"ट्रेडिंग रिसर्च",desc:"NIFTY, BANKNIFTY, शेयर या किसी कंपनी की उपलब्ध ताज़ा जानकारी खोजें। यह निवेश सलाह नहीं है।",placeholder:"किस मार्केट या शेयर का विश्लेषण चाहिए?",prompt:"लाइव इंटरनेट स्रोतों से यह ट्रेडिंग रिसर्च करो। डेटा की तारीख, समय और स्रोत दो; अनुमान मत लगाना: "},
- image:{title:"AI इमेज",desc:"अभी RG में इमेज जनरेशन सेवा की API कनेक्ट नहीं है। फिलहाल RG आपके लिए विस्तृत इमेज प्रॉम्प्ट और कॉन्सेप्ट तैयार कर सकती है।",placeholder:"कैसी तस्वीर बनानी है?",prompt:"मेरे लिए AI image generation का एक detailed prompt और visual concept तैयार करो: "},
+ image:{title:"AI इमेज",desc:"सीधे Cloudflare AI से तस्वीर बनाएँ। नीचे prompt लिखकर भेजें।",placeholder:"तस्वीर कैसी बनानी है? यहाँ लिखें...",prompt:""},
  video:{title:"AI वीडियो",desc:"वीडियो जनरेशन सेवा अभी RG सर्वर से कनेक्ट नहीं है। फिलहाल RG स्क्रिप्ट, शॉट लिस्ट और वीडियो प्रॉम्प्ट बना सकती है।",placeholder:"किस तरह का वीडियो बनाना है?",prompt:"मेरे लिए वीडियो की स्क्रिप्ट, shot list और generation prompt तैयार करो: "},
  music:{title:"AI म्यूजिक",desc:"म्यूजिक जनरेशन API अभी RG सर्वर से कनेक्ट नहीं है। फिलहाल RG गीत, बोल, धुन का आइडिया और म्यूजिक प्रॉम्प्ट तैयार कर सकती है।",placeholder:"कैसा गाना बनाना है?",prompt:"मेरे लिए एक ओरिजिनल गाने के बोल, संगीत शैली और music generation prompt तैयार करो: "},
  tools:{title:"AI टूल्स हब",desc:"अभी उपलब्ध: AI चैट, Tavily वेब सर्च, ताज़ा न्यूज़ रिसर्च और ट्रेडिंग रिसर्च। इमेज/वीडियो/म्यूजिक जनरेशन के लिए अलग सर्वर API जोड़नी बाकी है।",placeholder:"कौन-सा काम करना है?",prompt:"इस काम में मेरी मदद करो: "}
@@ -190,7 +190,7 @@ function openTool(name){
  };
  panel.scrollIntoView({behavior:"smooth",block:"nearest"});
 }
-box.addEventListener("click",e=>{const tile=e.target.closest("[data-tool]");if(tile)openTool(tile.dataset.tool);});
+box.addEventListener("click",e=>{const tile=e.target.closest("[data-tool]");if(!tile)return;if(tile.dataset.tool==="image"){imageMode=true;input.placeholder="तस्वीर कैसी बनानी है? यहाँ लिखें...";input.value="";input.focus();const panel=document.querySelector("#tool-panel");if(panel)panel.hidden=true;return;}imageMode=false;openTool(tile.dataset.tool);});
 document.querySelector(".menu-mark").onclick=()=>openTool("tools");
 let deferred;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;const b=document.querySelector("#install");b.hidden=false;b.onclick=()=>deferred.prompt();});
 loadChat();
