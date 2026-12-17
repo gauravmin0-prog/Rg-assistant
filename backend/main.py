@@ -62,7 +62,12 @@ async def generate_ai_horde_image(prompt: str):
                 result.raise_for_status()
                 generations = (result.json() or {}).get("generations") or []
                 if not generations or not generations[0].get("img"): raise RuntimeError("AI Horde returned no image")
-                return {"image_base64": generations[0]["img"], "mime_type": "image/webp", "model": generations[0].get("model", "AI Horde community model"), "provider": "AI Horde"}
+                image_url = generations[0]["img"]
+                image_response = await client.get(image_url, timeout=60)
+                image_response.raise_for_status()
+                mime_type = image_response.headers.get("content-type", "image/webp").split(";")[0]
+                image_base64 = base64.b64encode(image_response.content).decode("ascii")
+                return {"image_base64": image_base64, "mime_type": mime_type, "model": generations[0].get("model", "AI Horde community model"), "provider": "AI Horde"}
         raise TimeoutError("AI Horde queue is busy; try again shortly")
 
 
