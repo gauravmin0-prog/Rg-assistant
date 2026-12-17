@@ -406,6 +406,30 @@ LIVE INTERNET SEARCH:
 class ImageIn(BaseModel):
     prompt: str
 
+@app.get("/api/cloudflare-check")
+async def cloudflare_check():
+    token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+    if not token:
+        return {"ok": False, "check": "missing_token", "message": "CLOUDFLARE_API_TOKEN is not configured"}
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response = await client.get(
+                "https://api.cloudflare.com/client/v4/user/tokens/verify",
+                headers={"Authorization": "Bearer " + token}
+            )
+        try:
+            data = response.json()
+        except Exception:
+            data = {}
+        return {
+            "ok": response.status_code == 200 and bool(data.get("success")),
+            "http_status": response.status_code,
+            "cloudflare_success": bool(data.get("success")),
+            "errors": [{"code": e.get("code"), "message": e.get("message")} for e in (data.get("errors") or [])[:3]]
+        }
+    except httpx.RequestError:
+        return {"ok": False, "check": "network_error", "message": "Could not reach Cloudflare"}
+
 @app.post("/api/image")
 async def generate_image(body: ImageIn):
     prompt = body.prompt.strip()
