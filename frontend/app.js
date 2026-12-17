@@ -8,7 +8,15 @@ let currentAudio=null;
 function storageKey(){return "rg_chat_"+sessionId;}
 function saveChat(){try{localStorage.setItem(storageKey(),JSON.stringify(chatMessages));}catch(e){console.warn("Chat history could not be saved",e);}}
 function showWelcome(){
-  box.innerHTML='<div class="welcome"><div class="wave">✦</div><h2>राधे राधे 🙏</h2><p>आज मैं आपकी क्या मदद करूँ?</p></div>';
+  box.innerHTML='<div class="welcome">'+
+    '<div class="welcome-top"><span class="eyebrow">PERSONAL AI • READY</span><span class="status-pill"><i class="online-dot"></i> ONLINE</span></div>'+
+    '<div class="core-wrap"><div class="core-ring ring-one"></div><div class="core-ring ring-two"></div><div class="core-orb">RG</div><div class="core-spark">✦</div></div>'+
+    '<h2>नमस्ते! मैं RG हूँ।</h2><p class="welcome-sub">आपकी अपनी Personal AI साथी</p>'+
+    '<div class="voice-hint"><span class="sound-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>आपकी मदद के लिए तैयार</span></div>'+
+    '<div class="quick-title">आप क्या करना चाहेंगे?</div>'+
+    '<div class="tool-grid"><div class="tool-tile"><b>✧</b><span>AI चैट</span></div><div class="tool-tile"><b>⌕</b><span>वेब सर्च</span></div><div class="tool-tile"><b>▧</b><span>इमेज</span></div><div class="tool-tile"><b>▷</b><span>वीडियो</span></div><div class="tool-tile"><b>♫</b><span>म्यूजिक</span></div><div class="tool-tile"><b>⌁</b><span>ट्रेडिंग</span></div><div class="tool-tile"><b>▤</b><span>न्यूज़</span></div><div class="tool-tile"><b>⌘</b><span>टूल्स</span></div></div>'+
+    '<div class="welcome-foot"><span class="pulse-dot"></span> RG SYSTEM • आपकी बात सुन रही हूँ</div>'+
+    '</div>';
 }
 function renderMessage(item){
   const d=document.createElement("div");
