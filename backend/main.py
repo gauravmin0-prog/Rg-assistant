@@ -1,5 +1,6 @@
 import os, sqlite3, time, base64, ast, operator, re, asyncio
 from contextlib import closing
+from urllib.parse import quote
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
@@ -41,6 +42,16 @@ class ChatIn(BaseModel):
 MAX_INPUT_CHARS = max(100, int(os.getenv("RG_MAX_INPUT_CHARS", "4000")))
 MAX_OUTPUT_TOKENS = max(64, int(os.getenv("RG_MAX_OUTPUT_TOKENS", "400")))
 
+async def generate_pollinations_free_image(prompt: str):
+    """No-key classic free image API; rate-limited per IP."""
+    url = "https://image.pollinations.ai/prompt/" + quote(prompt, safe="")
+    async with httpx.AsyncClient(timeout=100, follow_redirects=True) as client:
+        response = await client.get(url, params={"width": 768, "height": 768, "nologo": "true"})
+        response.raise_for_status()
+        content_type = response.headers.get("content-type", "image/jpeg").split(";")[0]
+        if not content_type.startswith("image/"): raise RuntimeError("Pollinations did not return an image")
+        encoded = base64.b64encode(response.content).decode("ascii")
+        return {"image_base64": encoded, "mime_type": content_type, "model": "Pollinations Classic Free", "provider": "Pollinations"}
 async def generate_ai_horde_image(prompt: str):
     """Free community image fallback; anonymous jobs may wait in a shared queue."""
     headers = {"apikey": "0000000000", "Client-Agent": "RG-Assistant:2.0:anonymous", "Content-Type": "application/json"}
@@ -495,12 +506,17 @@ async def generate_image(body: ImageIn):
             if exc.response.status_code in (400, 403, 404):
                 raise HTTPException(502, f"Gemini API ने HTTP {exc.response.status_code} दिया। GEMINI_API_KEY और model जाँचें।")
             if exc.response.status_code == 429:
-                print("Gemini image quota reached; falling back to AI Horde", flush=True)
+                print("Gemini image quota reached; trying Pollinations Classic Free", flush=True)
                 try:
-                    return await generate_ai_horde_image(prompt)
-                except Exception as fallback_error:
-                    print(f"AI Horde fallback failed: {type(fallback_error).__name__}: {str(fallback_error)[:300]}", flush=True)
-                    raise HTTPException(503, "Gemini की free quota पूरी है और free image queue अभी व्यस्त है। थोड़ी देर बाद फिर कोशिश करें।")
+                    return await generate_pollinations_free_image(prompt)
+                except Exception as pollinations_error:
+                    print(f"Pollinations free image failed: {type(pollinations_error).__name__}: {str(pollinations_error)[:300]}", flush=True)
+                    print("Trying AI Horde fallback", flush=True)
+                    try:
+                        return await generate_ai_horde_image(prompt)
+                    except Exception as fallback_error:
+                        print(f"AI Horde fallback failed: {type(fallback_error).__name__}: {str(fallback_error)[:300]}", flush=True)
+                        raise HTTPException(503, "दोनों free image services अभी व्यस्त हैं या rate limit पर हैं। 45 सेकंड बाद फिर कोशिश करें।")
             raise HTTPException(502, f"Gemini image provider error (HTTP {exc.response.status_code}).")
         except httpx.RequestError as exc:
             print(f"Gemini image network error: {type(exc).__name__}: {str(exc)[:300]}", flush=True)
