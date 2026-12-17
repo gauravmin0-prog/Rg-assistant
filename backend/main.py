@@ -1,4 +1,4 @@
-import os, sqlite3, time, base64
+import os, sqlite3, time, base64, ast, operator, re
 from contextlib import closing
 import httpx
 from dotenv import load_dotenv
@@ -80,6 +80,84 @@ def prepare_hindi_speech(text: str) -> str:
     spoken = re.sub(r"\s+", " ", spoken).strip()
     return spoken
 
+
+def _format_indian_number(value: int) -> str:
+    raw = str(abs(value))
+    if len(raw) <= 3:
+        grouped = raw
+    else:
+        grouped = raw[-3:]
+        raw = raw[:-3]
+        while raw:
+            grouped = raw[-2:] + "," + grouped
+            raw = raw[:-2]
+    return ("-" if value < 0 else "") + grouped
+
+
+def _safe_calculate(expression: str):
+    expression = expression.replace(",", "").replace("×", "*").replace("÷", "/").replace("^", "**")
+    if len(expression) > 120 or not re.fullmatch(r"[0-9+*/().%\\s-]+", expression):
+        return None
+    expression = expression.replace("%", "/100")
+    try:
+        tree = ast.parse(expression, mode="eval")
+        allowed = {
+            ast.Add: operator.add, ast.Sub: operator.sub,
+            ast.Mult: operator.mul, ast.Div: operator.truediv,
+            ast.Pow: operator.pow, ast.USub: operator.neg,
+            ast.UAdd: operator.pos,
+        }
+        def evaluate(node):
+            if isinstance(node, ast.Expression): return evaluate(node.body)
+            if isinstance(node, ast.Constant) and type(node.value) in (int, float): return node.value
+            if isinstance(node, ast.BinOp) and type(node.op) in allowed:
+                left, right = evaluate(node.left), evaluate(node.right)
+                if isinstance(node.op, ast.Pow) and abs(right) > 8: raise ValueError("Exponent too large")
+                result = allowed[type(node.op)](left, right)
+                if abs(result) > 10**18: raise ValueError("Result too large")
+                return result
+            if isinstance(node, ast.UnaryOp) and type(node.op) in allowed:
+                return allowed[type(node.op)](evaluate(node.operand))
+            raise ValueError("Unsupported expression")
+        result = evaluate(tree)
+        if isinstance(result, float) and result.is_integer():
+            result = int(result)
+        return result
+    except Exception:
+        return None
+
+
+def _extract_math_expression(message: str):
+    text = message.strip().lower()
+    text = re.sub(r"(कितना\\s*होता\\s*है|कितना\\s*होगा|का\\s*उत्तर|solve|calculate|kitna\\s*hota\\s*h|kitna\\s*hai|answer\\s*do|बताओ|निकालो)\\??", "", text)
+    text = text.strip(" =?।")
+    match = re.search(r"[0-9][0-9,\\s+*/().%×÷^\-]*", text)
+    if not match:
+        return None
+    candidate = match.group(0).strip()
+    candidate = re.sub(r"\\s+", "", candidate)
+    if not re.search(r"[+*/%×÷^]", candidate) and candidate.count("-") == 0:
+        return None
+    return candidate
+
+
+def _math_reply(message: str):
+    expression = _extract_math_expression(message)
+    if not expression:
+        return None
+    result = _safe_calculate(expression)
+    if result is None:
+        return None
+    if isinstance(result, float):
+        result_text = f"{result:.8f}".rstrip("0").rstrip(".")
+        spoken = result_text.replace(".", " दशमलव ")
+    else:
+        result_text = _format_indian_number(result)
+        spoken = _number_to_hindi_words(abs(result))
+        if result < 0:
+            spoken = "माइनस " + spoken
+    return f"गणना का सही उत्तर: **{result_text}**।\\n\\nआवाज़ में: {spoken}।"
+
 def needs_live_search(query: str) -> bool:
     text = query.strip().lower()
     casual = {"hi", "hello", "hey", "ha", "haan", "yes", "no", "ok", "okay", "thanks", "thank you", "नमस्ते", "राधे राधे", "ठीक है", "धन्यवाद"}
@@ -135,6 +213,13 @@ async def chat(body: ChatIn):
     msg = body.message.strip()
     if not msg:
         raise HTTPException(400, "Message is empty")
+    math_reply = _math_reply(msg)
+    if math_reply:
+        with closing(sqlite3.connect(DB)) as con:
+            con.execute("INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)", ("user", msg, int(time.time()), body.session_id))
+            con.execute("INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)", ("assistant", math_reply, int(time.time()), body.session_id))
+            con.commit()
+        return {"reply": math_reply}
     with closing(sqlite3.connect(DB)) as con:
         rows = con.execute("SELECT role, content FROM messages WHERE session_id=? ORDER BY id DESC LIMIT 16", (body.session_id,)).fetchall()
         context = [{"role": r, "content": c} for r, c in reversed(rows)]
