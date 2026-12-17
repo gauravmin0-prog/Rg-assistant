@@ -16,7 +16,11 @@ def init_db():
     with closing(sqlite3.connect(DB)) as con:
         con.execute("""CREATE TABLE IF NOT EXISTS messages
           (id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL,
-           content TEXT NOT NULL, created_at INTEGER NOT NULL)""")
+           content TEXT NOT NULL, created_at INTEGER NOT NULL,
+           session_id TEXT NOT NULL DEFAULT 'default')""")
+        columns = [row[1] for row in con.execute("PRAGMA table_info(messages)").fetchall()]
+        if "session_id" not in columns:
+            con.execute("ALTER TABLE messages ADD COLUMN session_id TEXT NOT NULL DEFAULT 'default'")
         con.commit()
 
 @app.on_event("startup")
@@ -25,6 +29,7 @@ def startup():
 
 class ChatIn(BaseModel):
     message: str
+    session_id: str = "default"
 
 class SpeechIn(BaseModel):
     text: str
@@ -34,9 +39,9 @@ def health():
     return {"ok": True, "app": "RG Assistant"}
 
 @app.get("/api/history")
-def history():
+def history(session_id: str = "default"):
     with closing(sqlite3.connect(DB)) as con:
-        rows = con.execute("SELECT role, content, created_at FROM messages ORDER BY id DESC LIMIT 60").fetchall()
+        rows = con.execute("SELECT role, content, created_at FROM messages WHERE session_id=? ORDER BY id DESC LIMIT 100", (session_id,)).fetchall()
     return {"messages": [{"role": r, "content": c, "created_at": t} for r, c, t in reversed(rows)]}
 
 @app.post("/api/chat")
@@ -45,9 +50,9 @@ async def chat(body: ChatIn):
     if not msg:
         raise HTTPException(400, "Message is empty")
     with closing(sqlite3.connect(DB)) as con:
-        rows = con.execute("SELECT role, content FROM messages ORDER BY id DESC LIMIT 16").fetchall()
+        rows = con.execute("SELECT role, content FROM messages WHERE session_id=? ORDER BY id DESC LIMIT 16", (body.session_id,)).fetchall()
         context = [{"role": r, "content": c} for r, c in reversed(rows)]
-        con.execute("INSERT INTO messages(role,content,created_at) VALUES(?,?,?)", ("user", msg, int(time.time())))
+        con.execute("INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)", ("user", msg, int(time.time()), body.session_id))
         con.commit()
     base = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
     if not base:
@@ -64,7 +69,7 @@ LANGUAGE AND VOICE:
 - Keep the tone soothing and affectionate without flirting. Use gentle phrases such as "जी, बताइए", "अच्छा, समझ गई", "चलिए, इसे साथ में ठीक करते हैं".
 - Write in short, conversational paragraphs. Answer the exact question first. Usually keep replies concise; do not produce long numbered lists unless the user asks for detail.
 - If asked what you can do, give a brief, friendly overview with a few examples, not a huge catalogue.
-- At the beginning of every new reply, greet the user with exactly “राधे राधे 🙏” instead of “नमस्ते”. Do this naturally in every response, including short answers, but do not repeat it multiple times within the same reply. If the user explicitly asks for a response without a greeting, follow that request.
+- Do not add a greeting automatically to every reply. The app adds “राधे राधे 🙏” only to the first assistant reply of a new chat. In all later replies, continue the conversation naturally without repeating the greeting.
 - Do not repeatedly say "मैं आपका personal assistant हूँ" or repeat greetings in every reply.
 
 BEHAVIOUR:
@@ -94,18 +99,10 @@ Your goal is for every reply to sound like natural, gentle spoken Hindi from a k
         except Exception as e:
             print(f"LLM response processing error: {type(e).__name__}: {str(e)[:500]}", flush=True)
             raise HTTPException(502, "AI provider ka response process nahi ho paya. Render Logs check karein.")
-    # Enforce RG's required greeting even if the language model omits it.
-    greeting = "राधे राधे 🙏"
     reply = reply.strip()
-    for old_greeting in ("Hello! Namaste. 🙏", "Hello! Namaste.", "नमस्ते 🙏", "नमस्ते"):
-        if reply.startswith(old_greeting):
-            reply = reply[len(old_greeting):].lstrip(" \n,।!")
-            break
-    if not reply.startswith(greeting):
-        reply = greeting + ("\n\n" + reply if reply else "")
 
     with closing(sqlite3.connect(DB)) as con:
-        con.execute("INSERT INTO messages(role,content,created_at) VALUES(?,?,?)", ("assistant", reply, int(time.time())))
+        con.execute("INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)", ("assistant", reply, int(time.time()), body.session_id))
         con.commit()
     return {"reply": reply}
 
