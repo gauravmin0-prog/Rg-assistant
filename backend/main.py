@@ -74,10 +74,10 @@ def prepare_hindi_speech(text: str) -> str:
         except ValueError:
             pass
         return raw
-    spoken = re.sub(r"(?<![\\w.])\\d{1,3}(?:,\\d{2,3})*(?![\\w.])|(?<![\\w.])\\d+(?![\\w.])", replace_number, text)
+    spoken = re.sub(r"(?<![\w.])\d{1,3}(?:,\d{2,3})*(?![\w.])|(?<![\w.])\d+(?![\w.])", replace_number, text)
     for symbol, words in [("×","गुणा"),("*","गुणा"),("÷","भाग"),("/","भाग"),("+","जोड़"),("−","माइनस"),("-","माइनस"),("=","बराबर"),("%","प्रतिशत"),("₹","रुपये")]:
         spoken = spoken.replace(symbol, " " + words + " ")
-    spoken = re.sub(r"\\s+", " ", spoken).strip()
+    spoken = re.sub(r"\s+", " ", spoken).strip()
     return spoken
 
 def needs_live_search(query: str) -> bool:
