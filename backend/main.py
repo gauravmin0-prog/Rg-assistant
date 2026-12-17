@@ -381,7 +381,31 @@ async def speech(body: SpeechIn):
                 headers={"xi-api-key": key, "Content-Type": "application/json"},
                 json={"text": prepare_hindi_speech(body.text), "model_id": "eleven_multilingual_v2",
                       "voice_settings": {"stability": 0.5, "similarity_boost": 0.8}})
-            r.raise_for_status()
+            if r.is_error:
+                # Keep credentials private; log only provider status and a short response body.
+                print(f"ElevenLabs HTTP error {r.status_code}: {r.text[:1000]}", flush=True)
+                if r.status_code == 401:
+                    detail = "ElevenLabs API key अमान्य है। Render Environment में ELEVENLABS_API_KEY जाँचें।"
+                elif r.status_code == 404:
+                    detail = "ElevenLabs Voice ID नहीं मिला। Render Environment में ELEVENLABS_VOICE_ID जाँचें।"
+                elif r.status_code == 402:
+                    detail = "ElevenLabs खाते में क्रेडिट या प्लान की समस्या है।"
+                elif r.status_code == 429:
+                    detail = "ElevenLabs की rate limit या usage limit पूरी हो गई है।"
+                elif r.status_code == 422:
+                    detail = "ElevenLabs ने टेक्स्ट या voice settings स्वीकार नहीं कीं।"
+                else:
+                    detail = f"ElevenLabs ने HTTP {r.status_code} त्रुटि दी।"
+                raise HTTPException(502, detail)
             return {"audio_base64": base64.b64encode(r.content).decode(), "mime_type": "audio/mpeg"}
-    except Exception:
-        raise HTTPException(502, "ElevenLabs speech request failed")
+    except HTTPException:
+        raise
+    except httpx.TimeoutException:
+        print("ElevenLabs request timed out", flush=True)
+        raise HTTPException(504, "ElevenLabs से जवाब आने में समय लग गया। दोबारा कोशिश करें।")
+    except httpx.RequestError as exc:
+        print(f"ElevenLabs network error: {type(exc).__name__}: {str(exc)[:300]}", flush=True)
+        raise HTTPException(502, "RG सर्वर ElevenLabs से कनेक्ट नहीं हो पाया।")
+    except Exception as exc:
+        print(f"ElevenLabs unexpected error: {type(exc).__name__}: {str(exc)[:300]}", flush=True)
+        raise HTTPException(502, "आवाज़ बनाते समय RG सर्वर में त्रुटि हुई।")
