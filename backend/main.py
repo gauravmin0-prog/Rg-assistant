@@ -86,6 +86,16 @@ Your goal is for every reply to sound like natural, gentle spoken Hindi from a k
                 reply = r.json()["choices"][0]["message"]["content"]
         except Exception:
             raise HTTPException(502, "AI provider se connection nahi hua. Render me LLM_API_KEY, model aur provider settings check karein.")
+    # Enforce RG's required greeting even if the language model omits it.
+    greeting = "राधे राधे 🙏"
+    reply = reply.strip()
+    for old_greeting in ("Hello! Namaste. 🙏", "Hello! Namaste.", "नमस्ते 🙏", "नमस्ते"):
+        if reply.startswith(old_greeting):
+            reply = reply[len(old_greeting):].lstrip(" \n,।!")
+            break
+    if not reply.startswith(greeting):
+        reply = greeting + ("\n\n" + reply if reply else "")
+
     with closing(sqlite3.connect(DB)) as con:
         con.execute("INSERT INTO messages(role,content,created_at) VALUES(?,?,?)", ("assistant", reply, int(time.time())))
         con.commit()
