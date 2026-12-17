@@ -71,22 +71,38 @@ async function loadChat(){
   renderChat();
 }
 async function speak(text,button,automatic=false){
-  if(button){button.disabled=true;button.textContent="आवाज़ बना रही हूँ…";}
+  if(button){button.disabled=true;button.textContent="आवाज़ बना रही हूँ…";button.title="";}
+  let audioUrl=null;
   try{
     const r=await fetch(API+"/api/speech",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});
-    const j=await r.json();if(!r.ok)throw Error(j.detail||"Speech error");
-    if(!j.audio_base64)throw Error("Audio response खाली है");
+    let j={};
+    try{j=await r.json();}catch(_){throw Error("सर्वर से सही जवाब नहीं मिला (HTTP "+r.status+")");}
+    if(!r.ok)throw Error(j.detail||("Speech API error (HTTP "+r.status+")"));
+    if(!j.audio_base64)throw Error("सर्वर ने ऑडियो नहीं भेजा");
     if(currentAudio){currentAudio.pause();currentAudio=null;}
-    currentAudio=new Audio("data:"+(j.mime_type||"audio/mpeg")+";base64,"+j.audio_base64);
+    const binary=atob(j.audio_base64),bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    const blob=new Blob([bytes],{type:j.mime_type||"audio/mpeg"});
+    audioUrl=URL.createObjectURL(blob);
+    currentAudio=new Audio(audioUrl);
+    currentAudio.onended=()=>{currentAudio=null;URL.revokeObjectURL(audioUrl);};
+    currentAudio.onerror=()=>{if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";button.title="ऑडियो चलाने में समस्या हुई";}currentAudio=null;URL.revokeObjectURL(audioUrl);};
     await currentAudio.play();
     if(button){button.textContent="🔊 फिर सुनें";button.disabled=false;}
-    currentAudio.onended=()=>{currentAudio=null;};
   }catch(e){
-    if(button){button.textContent="🔊 Aananya की आवाज़ में सुनें";button.disabled=false;button.title=e.message;}
+    if(audioUrl)URL.revokeObjectURL(audioUrl);
+    const message=String(e?.message||e||"Unknown error");
+    if(button){button.textContent="🔊 दोबारा सुनें";button.disabled=false;button.title=message;}
+    let note=button?.parentElement?.querySelector(".speech-error");
+    if(!note && button?.parentElement){note=document.createElement("div");note.className="speech-error";button.parentElement.appendChild(note);}
+    if(note)note.textContent="आवाज़ नहीं चल पाई: "+message;
     if(automatic){
-      const note=document.createElement("div");note.className="speech-note";note.textContent="ऑटो आवाज़ browser ने रोक दी। नीचे बटन दबाकर सुनें।";
-      const b=document.createElement("button");b.type="button";b.className="speak";b.textContent="🔊 Aananya की आवाज़ में सुनें";b.onclick=()=>speak(text,b,false);note.appendChild(b);box.appendChild(note);box.scrollTop=box.scrollHeight;
+      const note=document.createElement("div");note.className="speech-note";
+      note.textContent="ऑटो आवाज़ नहीं चल पाई। नीचे बटन दबाकर दोबारा कोशिश करें। ";
+      const b=document.createElement("button");b.type="button";b.className="speak";b.textContent="🔊 Aananya की आवाज़ में सुनें";
+      b.onclick=()=>speak(text,b,false);note.appendChild(b);box.appendChild(note);box.scrollTop=box.scrollHeight;
     }
+    console.error("RG speech playback failed:",message);
   }
 }
 function cleanGreeting(text){
