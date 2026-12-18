@@ -3,7 +3,7 @@ from contextlib import closing
 from urllib.parse import quote
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -350,7 +350,7 @@ def ai_status():
     return {"router": "RG Smart Router", "providers": providers}
 
 @app.get("/api/admin/overview")
-def admin_overview(authorization: str = ""):
+def admin_overview(authorization: str = Header(default="")):
     """Owner-only aggregate usage view. Requires RG_ADMIN_TOKEN in server env."""
     expected = os.getenv("RG_ADMIN_TOKEN", "").strip()
     supplied = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
