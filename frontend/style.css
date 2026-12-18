@@ -188,3 +188,40 @@ input,.mic-button,.send,.new-chat{transition:border-color .2s ease,box-shadow .2
  .word-rg{opacity:1!important}
  .word-redgold,.word-number{display:none!important}
 }
+
+
+/* Character-by-character logo reveal: R -> G, then Red Gold, then 13740 */
+.core-word{
+ display:flex;align-items:center;justify-content:center;gap:.035em;
+ opacity:1!important;transform:none!important;filter:none!important;
+ animation:none!important;
+}
+.core-word>span{
+ display:inline-block;opacity:0;transform:translateY(9px) scale(.9);
+ filter:blur(5px);
+ animation:rg-letter-reveal 18s ease-in-out infinite;
+ animation-delay:calc(var(--stage-delay,0s) + var(--letter-delay,0s));
+ will-change:opacity,transform,filter;
+}
+.core-word>span:nth-child(1){--letter-delay:0s}
+.core-word>span:nth-child(2){--letter-delay:.38s}
+.core-word>span:nth-child(3){--letter-delay:.76s}
+.core-word>span:nth-child(4){--letter-delay:1.14s}
+.core-word>span:nth-child(5){--letter-delay:1.52s}
+.core-word>span:nth-child(6){--letter-delay:1.90s}
+.core-word>span:nth-child(7){--letter-delay:2.28s}
+.core-word>span:nth-child(8){--letter-delay:2.66s}
+.word-rg>span{font-size:1em;font-weight:900;letter-spacing:2px;color:#fff;text-shadow:0 0 10px #f5d0fe,0 0 24px #d879ff,0 3px 12px #4c1d95}
+.word-redgold>span{font-size:clamp(19px,5.4vw,27px);font-weight:900;letter-spacing:1.1px;font-family:Georgia,'Times New Roman',serif;background:linear-gradient(110deg,#fff4c2 5%,#facc15 35%,#fff0a6 55%,#d97706 90%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 14px #f59e0b33}
+.word-redgold .letter-space{width:.28em}
+.word-number>span{font-size:clamp(27px,7vw,36px);font-weight:900;letter-spacing:3px;font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#fff 0%,#e9d5ff 35%,#a855f7 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+@keyframes rg-letter-reveal{
+ 0%,2.5%{opacity:0;transform:translateY(9px) scale(.9);filter:blur(5px)}
+ 5%,27%{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}
+ 30%,100%{opacity:0;transform:translateY(-7px) scale(1.04);filter:blur(4px)}
+}
+@media(prefers-reduced-motion:reduce){
+ .core-word>span{animation:none!important;opacity:0!important;filter:none!important;transform:none!important}
+ .word-rg>span:first-child{opacity:1!important}
+ .word-rg>span:nth-child(2){opacity:1!important}
+}
