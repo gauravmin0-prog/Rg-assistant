@@ -18,7 +18,7 @@ function saveChat(){try{localStorage.setItem(storageKey(),JSON.stringify(chatMes
 function showWelcome(){
   box.innerHTML='<div class="welcome">'+
     '<div class="welcome-top"><span class="eyebrow">PERSONAL AI • READY</span><span class="status-pill"><i class="online-dot"></i> ONLINE</span></div>'+
-    '<div class="core-wrap"><div class="core-ring ring-one"></div><div class="core-ring ring-two"></div><div class="core-orb">RG</div><div class="core-spark">✦</div></div>'+
+    '<div class="core-wrap"><div class="core-ring ring-one"></div><div class="core-ring ring-two"></div><div class="core-orb" aria-label="RG Red Gold 13740"><span class="core-word word-rg">RG</span><span class="core-word word-redgold">Red Gold</span><span class="core-word word-number">13740</span></div><div class="core-spark">✦</div></div>'+
     '<h2>नमस्ते! मैं RG हूँ।</h2><p class="welcome-sub">आपकी अपनी Personal AI साथी</p>'+
     '<div class="voice-hint"><span class="sound-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>आपकी मदद के लिए तैयार</span></div>'+
     '<div class="quick-title">आप क्या करना चाहेंगे?</div>'+
