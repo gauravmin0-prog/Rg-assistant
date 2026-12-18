@@ -20,7 +20,9 @@ Superpowers-style Planning, and Skill Creator.
 - Skills are selected from the user's message and added as response guidance.
 - These packs do not independently run external tools, install Claude Code, or grant
   Claude/API access. Provider access remains Groq -> Gemini with the free-first policy.
-- Unit tests: `python -m unittest backend/test_rg_skills.py` (run from repository root).
+- Skill, workflow, and router unit tests run in GitHub Actions via `.github/workflows/rg-backend-tests.yml`.
+- The software workflow is a structured inspect → plan → implement → test → report process. RG must not claim it edited a repository or ran tests unless an actual connected tool performed that action.
+- RG's own backend does not yet have GitHub write credentials or a sandboxed code-execution service. Autonomous code edits from inside the RG chat require a separately secured GitHub App/OAuth integration and isolated runner; do not place a personal access token in chat or expose it to the model.
 
 ## Backend setup
 Use Python 3.11+ on a server/computer:
