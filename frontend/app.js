@@ -6,6 +6,13 @@ let chatMessages=[];
 let currentAudio=null;
 let imageMode=false;
 
+function setCoreState(state="idle"){
+  const core=document.querySelector(".core-wrap");
+  if(!core)return;
+  core.classList.remove("is-listening","is-speaking","is-thinking");
+  if(state!=="idle")core.classList.add("is-"+state);
+}
+
 function storageKey(){return "rg_chat_"+sessionId;}
 function saveChat(){try{localStorage.setItem(storageKey(),JSON.stringify(chatMessages));}catch(e){console.warn("Chat history could not be saved",e);}}
 function showWelcome(){
@@ -154,6 +161,7 @@ function speak(text,button,automatic=false){
     const speechText=String(text||"").replace(/\\n/g," ").replace(/\*\*/g,"").replace(/\*/g,"").replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u20E3\u{1F1E6}-\u{1F1FF}]/gu," ").replace(/\s+/g," ").trim();
     if(!speechText){if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";}return;}
     const utterance=new SpeechSynthesisUtterance(speechText);
+    setCoreState("speaking");
     const voice=getHindiVoice();
     if(voice) utterance.voice=voice;
     utterance.lang=voice?.lang||"hi-IN";
@@ -161,8 +169,9 @@ function speak(text,button,automatic=false){
     utterance.pitch=1.06;
     utterance.volume=1;
     if(button){button.disabled=true;button.textContent="🔊 बोल रही हूँ…";button.title=voice?("फोन की आवाज़: "+voice.name):"फोन की डिफ़ॉल्ट आवाज़";}
-    utterance.onend=()=>{if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";}};
+    utterance.onend=()=>{setCoreState("idle");if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";}};
     utterance.onerror=(event)=>{
+      setCoreState("idle");
       if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";button.title="आवाज़ चलाने में समस्या: "+(event.error||"unknown");}
       console.warn("RG device speech error:",event.error);
     };
@@ -172,6 +181,7 @@ function speak(text,button,automatic=false){
       setTimeout(()=>{if(!synth.speaking){const retryVoice=getHindiVoice();if(retryVoice){utterance.voice=retryVoice; synth.speak(utterance);}}},300);
     }
   }catch(e){
+    setCoreState("idle");
     if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";button.title=String(e.message||e);}
     console.error("RG device speech failed:",e);
   }
@@ -212,6 +222,7 @@ async function sendImage(prompt){
 async function send(text){
   if(imageMode){await sendImage(text);return;}
   append("user",text);input.value="";
+  setCoreState("thinking");
   const waiting=document.createElement("div");waiting.className="bubble assistant";waiting.textContent="सोच रही हूँ…";box.appendChild(waiting);box.scrollTop=box.scrollHeight;
   try{
     const r=await fetch(API+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text,session_id:sessionId})});
@@ -224,11 +235,11 @@ async function send(text){
     const item=append("assistant",reply,{provider:j.provider||null,model:j.model||null,fallback:!!j.fallback});
     const b=box.lastElementChild?.querySelector(".speak");
     speak(item.text,b,true);
-  }catch(e){waiting.textContent="अभी RG से कनेक्शन में समस्या है: "+e.message;}
+  }catch(e){setCoreState("idle");waiting.textContent="अभी RG से कनेक्शन में समस्या है: "+e.message;}
 }
 form.addEventListener("submit",e=>{e.preventDefault();if(input.value.trim())send(input.value.trim());});
 window.rgSendToChat = (text) => { input.value = String(text || ""); send(input.value.trim()); };
-document.querySelector("#mic").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){append("assistant","इस browser में voice input उपलब्ध नहीं है।");return;}const s=new SR();s.lang="hi-IN";s.onresult=e=>{input.value=e.results[0][0].transcript;};s.start();};
+document.querySelector("#mic").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){append("assistant","इस browser में voice input उपलब्ध नहीं है।");return;}const s=new SR();s.lang="hi-IN";s.onstart=()=>setCoreState("listening");s.onresult=e=>{input.value=e.results[0][0].transcript;};s.onerror=()=>setCoreState("idle");s.onend=()=>setCoreState("idle");s.start();};
 document.querySelector("#new-chat").onclick=newSession;
 
 const toolInfo={
