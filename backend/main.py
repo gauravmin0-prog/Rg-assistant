@@ -609,26 +609,54 @@ class ImageIn(BaseModel):
 
 
 async def prepare_image_prompt(raw_prompt: str) -> str:
-    """Compress oversized image prompts while preserving their essential requirements."""
-    prompt = re.sub(r"\s+", " ", str(raw_prompt or "")).strip()
-    if len(prompt) <= 1800:
+    """
+    Turn any user's image request into a clear, generator-ready prompt without
+    imposing a fixed subject, style, composition, or template.
+    """
+    prompt = re.sub(r"\\s+", " ", str(raw_prompt or "")).strip()
+    if not prompt:
         return prompt
-    compact = await get_ai_response([
+
+    optimized_result = await get_ai_response([
         {"role": "system", "content": (
-            "Compress this image prompt to at most 1700 characters. Preserve every named deity, "
-            "the number/group of subjects, foreground/background hierarchy, important visual "
-            "attributes, aspect ratio, style, and negative constraints. Remove repetition only. "
-            "Do not invent subjects or alter religious iconography. Return ONLY the prompt."
+            "You are a universal image-prompt editor. Rewrite the user's request as a "
+            "clear, detailed prompt for an image-generation model. This must work for ANY "
+            "subject or genre: portraits, people, family and wedding photos, products, "
+            "logos, posters, landscapes, architecture, animals, food, devotional art, "
+            "illustration, cartoons, fantasy, diagrams, and other valid image requests. "
+            "There is NO default subject, religion, art style, camera look, aspect ratio, "
+            "or composition. Follow the user's requested subject, purpose, style, mood, "
+            "framing, colors, and format only. Preserve every explicitly named subject, "
+            "object, person, deity, count, relationship, action, and foreground/background "
+            "placement. Preserve the user's requested visual hierarchy and all explicit "
+            "constraints, including what must not appear. Never silently omit requested "
+            "elements, replace the main subject, change a specified count, or turn a group "
+            "scene into a single-subject image. Do not invent extra people, objects, text, "
+            "symbols, religious attributes, or story details. Do not force photorealism or "
+            "any other style unless requested. Add only neutral visual clarity that helps "
+            "render the stated request. If a detail is unspecified, leave it open rather "
+            "than guessing. Remove repetition only. Keep the final prompt under 1800 "
+            "characters. Return ONLY the final image prompt, with no explanation."
         )},
         {"role": "user", "content": prompt},
     ])
-    if compact.get("fallback"):
-        raise HTTPException(503, "Prompt बहुत लंबा है और free AI अभी उसे छोटा नहीं कर सका। छोटा prompt भेजें या बाद में कोशिश करें।")
-    optimized = re.sub(r"\s+", " ", str(compact.get("reply") or "")).strip().strip(chr(34))
-    if not optimized or len(optimized) > 1800:
-        raise HTTPException(422, "Prompt को सुरक्षित रूप से 1800 characters में व्यवस्थित नहीं किया जा सका। छोटा prompt भेजें।")
-    return optimized
 
+    if optimized_result.get("fallback"):
+        # Do not block image generation or substitute a guessed prompt if the
+        # prompt-editing model is unavailable.
+        return prompt
+
+    optimized = re.sub(
+        r"\\s+", " ", str(optimized_result.get("reply") or "")
+    ).strip().strip(chr(34))
+    if not optimized:
+        return prompt
+    if len(optimized) > 1800:
+        raise HTTPException(
+            422,
+            "Image prompt बहुत विस्तृत है। कृपया इसे थोड़ा छोटा करें ताकि सभी जरूरी विवरण सुरक्षित रहें।"
+        )
+    return optimized
 
 @app.get("/api/cloudflare-check")
 async def cloudflare_check():
