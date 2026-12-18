@@ -34,6 +34,15 @@ function renderMessage(item){
   d.textContent=String(item.text||"").replace(/\\n/g,"\n");
   box.appendChild(d);
   if(item.role==="assistant" && item.text){
+    if(item.provider || item.model || item.fallback){
+      const meta=document.createElement("small");
+      meta.className="provider-meta";
+      meta.textContent=item.fallback
+        ? "AI Provider: Fallback"
+        : "AI Provider: "+(item.provider==="groq"?"Groq":item.provider==="gemini"?"Gemini":item.provider==="local"?"RG Local":"Unknown")+(item.model?" • "+item.model:"");
+      meta.style.cssText="display:block;opacity:.68;font-size:11px;margin-top:7px;overflow-wrap:anywhere;";
+      d.appendChild(meta);
+    }
     const b=document.createElement("button");b.type="button";b.className="speak";b.textContent="🔊 फिर सुनें";
     b.onclick=()=>speak(item.text,b,false);
     d.appendChild(document.createElement("br"));d.appendChild(b);
@@ -45,8 +54,8 @@ function renderChat(){
   chatMessages.forEach(renderMessage);
   box.scrollTop=box.scrollHeight;
 }
-function append(role,text){
-  const item={role,text,created_at:Date.now()};
+function append(role,text,metadata={}){
+  const item={role,text,created_at:Date.now(),...metadata};
   chatMessages.push(item);saveChat();renderMessage(item);box.scrollTop=box.scrollHeight;
   return item;
 }
@@ -180,7 +189,7 @@ async function send(text){
     reply=cleanGreeting(reply);
     if(isFirstAssistant)reply="राधे राधे 🙏"+(reply?"\n\n"+reply:"");
     waiting.remove();
-    const item=append("assistant",reply);
+    const item=append("assistant",reply,{provider:j.provider||null,model:j.model||null,fallback:!!j.fallback});
     const b=box.lastElementChild?.querySelector(".speak");
     speak(item.text,b,true);
   }catch(e){waiting.textContent="अभी RG से कनेक्शन में समस्या है: "+e.message;}
