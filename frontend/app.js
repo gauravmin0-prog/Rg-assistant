@@ -191,7 +191,8 @@ const toolInfo={
  image:{title:"AI इमेज",desc:"सीधे Cloudflare AI से तस्वीर बनाएँ। नीचे prompt लिखकर भेजें।",placeholder:"तस्वीर कैसी बनानी है? यहाँ लिखें...",prompt:""},
  video:{title:"AI वीडियो",desc:"वीडियो जनरेशन सेवा अभी RG सर्वर से कनेक्ट नहीं है। फिलहाल RG स्क्रिप्ट, शॉट लिस्ट और वीडियो प्रॉम्प्ट बना सकती है।",placeholder:"किस तरह का वीडियो बनाना है?",prompt:"मेरे लिए वीडियो की स्क्रिप्ट, shot list और generation prompt तैयार करो: "},
  music:{title:"AI म्यूजिक",desc:"म्यूजिक जनरेशन API अभी RG सर्वर से कनेक्ट नहीं है। फिलहाल RG गीत, बोल, धुन का आइडिया और म्यूजिक प्रॉम्प्ट तैयार कर सकती है।",placeholder:"कैसा गाना बनाना है?",prompt:"मेरे लिए एक ओरिजिनल गाने के बोल, संगीत शैली और music generation prompt तैयार करो: "},
- tools:{title:"AI टूल्स हब",desc:"अभी उपलब्ध: AI चैट, Tavily वेब सर्च, ताज़ा न्यूज़ रिसर्च और ट्रेडिंग रिसर्च। इमेज/वीडियो/म्यूजिक जनरेशन के लिए अलग सर्वर API जोड़नी बाकी है।",placeholder:"कौन-सा काम करना है?",prompt:"इस काम में मेरी मदद करो: "}
+ tools:{title:"AI टूल्स हब",desc:"अभी उपलब्ध: AI चैट, Tavily वेब सर्च, ताज़ा न्यूज़ रिसर्च और ट्रेडिंग रिसर्च। इमेज/वीडियो/म्यूजिक जनरेशन के लिए अलग सर्वर API जोड़नी बाकी है।",placeholder:"कौन-सा काम करना है?",prompt:"इस काम में मेरी मदद करो: "},
+ admin:{title:"Owner Dashboard",desc:"यह निजी Admin Dashboard है। केवल RG Owner Token रखने वाला व्यक्ति इसे खोल सकता है। यहाँ AI Network और usage आँकड़े देखे जा सकते हैं।",placeholder:"",prompt:""}
 };
 function openTool(name){
  const panel=document.querySelector("#tool-panel");
@@ -200,6 +201,7 @@ function openTool(name){
  panel.innerHTML='<div class="tool-panel-head"><div><strong>'+info.title+'</strong><p>'+info.desc+'</p></div><button type="button" class="panel-close" aria-label="Close">×</button></div><div class="tool-panel-actions"><button type="button" class="panel-use">इस फीचर को शुरू करें</button></div>';
  panel.querySelector(".panel-close").onclick=()=>{panel.hidden=true;};
  panel.querySelector(".panel-use").onclick=()=>{
+   if(name==="admin"){window.location.href="admin.html";return;}
    input.placeholder=info.placeholder;
    imageMode=(name==="image");
    input.value=imageMode?"":info.prompt;
