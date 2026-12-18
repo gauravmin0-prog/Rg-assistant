@@ -461,7 +461,7 @@ LIVE INTERNET SEARCH:
     provider_configs = get_provider_configs()
     attempted = []
     reply = None
-    for provider_name in provider_order:
+    for provider_name in order:
         config = provider_configs.get(provider_name)
         if not config or not config["base"] or not config["key"] or not config["model"]:
             continue
