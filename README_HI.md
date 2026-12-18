@@ -9,6 +9,19 @@ Mobile-first Hindi/Hinglish personal assistant starter: PWA frontend + FastAPI b
 - Optional ElevenLabs speech endpoint. API keys stay on the server.
 - This repository is source code only. It is not yet deployed and is not a signed APK.
 
+## RG Free-First Skill Packs
+
+The backend includes lightweight prompt-guidance skill packs inspired by the skill
+categories in the user-provided Claude Free Map. Current packs: Coding & Debugging,
+Documents & Office Files, Design & Visual Direction, Web App Testing,
+Superpowers-style Planning, and Skill Creator.
+
+- Public catalog: `GET /api/skills`
+- Skills are selected from the user's message and added as response guidance.
+- These packs do not independently run external tools, install Claude Code, or grant
+  Claude/API access. Provider access remains Groq -> Gemini with the free-first policy.
+- Unit tests: `python -m unittest backend/test_rg_skills.py` (run from repository root).
+
 ## Backend setup
 Use Python 3.11+ on a server/computer:
 ```bash
