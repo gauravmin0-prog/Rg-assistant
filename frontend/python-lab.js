@@ -168,7 +168,6 @@ if not result.wasSuccessful():
 })();
 <\/script></body></html>`;
       activeFrame = frame;
-      document.body.append(frame);
       const onMessage = event => {
         if (event.source !== frame.contentWindow || event.data?.channel !== "rg-python-lab") return;
         const { type, value } = event.data;
@@ -192,6 +191,7 @@ if not result.wasSuccessful():
         }
       };
       window.addEventListener("message", onMessage);
+      document.body.append(frame);
       runTimer = setTimeout(() => {
         window.removeEventListener("message", onMessage);
         stopSandbox();
