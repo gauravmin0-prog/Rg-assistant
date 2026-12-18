@@ -1,4 +1,4 @@
-import os, sqlite3, time, base64, ast, operator, re, asyncio
+import os, sqlite3, time, base64, ast, operator, re, asyncio, secrets
 from contextlib import closing
 from urllib.parse import quote
 import httpx
@@ -348,6 +348,54 @@ def ai_status():
                           (os.getenv(model_name, "").strip() or default_model))
         providers.append({"provider": name, "configured": configured})
     return {"router": "RG Smart Router", "providers": providers}
+
+@app.get("/api/admin/overview")
+def admin_overview(authorization: str = ""):
+    """Owner-only aggregate usage view. Requires RG_ADMIN_TOKEN in server env."""
+    expected = os.getenv("RG_ADMIN_TOKEN", "").strip()
+    supplied = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
+    if not expected:
+        raise HTTPException(503, "Admin dashboard is locked: RG_ADMIN_TOKEN is not configured.")
+    if not supplied or not secrets.compare_digest(supplied, expected):
+        raise HTTPException(401, "Admin token is invalid.")
+
+    now = int(time.time())
+    day_ago = now - 86400
+    week_ago = now - 7 * 86400
+    with closing(sqlite3.connect(DB)) as con:
+        total = con.execute("SELECT COUNT(*), COALESCE(SUM(total_tokens),0) FROM cloud_usage").fetchone()
+        day = con.execute("SELECT COUNT(*), COALESCE(SUM(total_tokens),0) FROM cloud_usage WHERE created_at>=?", (day_ago,)).fetchone()
+        rows = con.execute(
+            """SELECT provider, model, COUNT(*), COALESCE(SUM(prompt_tokens),0),
+                      COALESCE(SUM(completion_tokens),0), COALESCE(SUM(total_tokens),0)
+               FROM cloud_usage WHERE created_at>=?
+               GROUP BY provider, model ORDER BY COUNT(*) DESC""", (week_ago,)
+        ).fetchall()
+    order = [x.strip().lower() for x in os.getenv("RG_AI_PROVIDER_ORDER", "groq,gemini,openrouter").split(",") if x.strip()]
+    known = {
+        "groq": ("LLM_API_KEY", "LLM_MODEL", "qwen/qwen3.8-27b"),
+        "gemini": ("GEMINI_API_KEY", "GEMINI_CHAT_MODEL", "gemini-2.5-flash"),
+        "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER_MODEL", ""),
+    }
+    providers = []
+    for name in order:
+        if name in known:
+            key_name, model_name, default_model = known[name]
+            providers.append({"provider": name, "configured": bool(os.getenv(key_name, "").strip() and (os.getenv(model_name, "").strip() or default_model))})
+    return {
+        "providers": providers,
+        "usage": {
+            "all_time_requests": total[0], "all_time_tokens": total[1],
+            "last_24h_requests": day[0], "last_24h_tokens": day[1],
+            "last_7d_by_provider": [
+                {"provider": r[0], "model": r[1], "requests": r[2],
+                 "prompt_tokens": r[3], "completion_tokens": r[4], "total_tokens": r[5]}
+                for r in rows
+            ],
+        },
+        "note": "Token totals are provider-reported. Currency cost is not estimated."
+    }
+
 
 @app.get("/api/history")
 def history(session_id: str = "default"):
