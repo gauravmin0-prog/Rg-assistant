@@ -138,6 +138,16 @@ def prepare_hindi_speech(text: str) -> str:
     # Convert numeric values and common math symbols only in the audio copy;
     # the on-screen answer remains unchanged.
     import re
+    # Remove emoji pictographs/flags and invisible emoji joiners from speech only.
+    # Keep the original chat text untouched for on-screen display.
+    spoken = re.sub(
+        r"[\\U0001F000-\\U0001FAFF\\U0001FC00-\\U0001FFFF\\U00002600-\\U000027BF"
+        r"\\U0001F1E6-\\U0001F1FF\\uFE0F\\u200D\\u20E3]",
+        " ",
+        str(text or ""),
+    )
+    # Convert escaped newline markers to spacing before speech synthesis.
+    spoken = spoken.replace(r"\\n", " ").replace("\\n", " ")
     def replace_number(match):
         raw = match.group(0).replace(",", "")
         try:
