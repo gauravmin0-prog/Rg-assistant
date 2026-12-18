@@ -1,8 +1,8 @@
 """Free-first AI router for RG Assistant.
 
-Only Groq and Gemini free-tier endpoints plus OpenRouter's fixed openrouter/free
-router are allowed. No paid model IDs or paid fallbacks are used. Provider quotas
-and account billing settings must still be checked by the owner.
+Only configured Groq and Gemini endpoints are used. Provider model eligibility,
+quotas, and billing settings must be checked in the provider accounts; this code
+does not intentionally enable paid fallbacks.
 """
 
 from __future__ import annotations
@@ -86,15 +86,6 @@ def _provider_configs() -> list[dict[str, str]]:
             }
         )
 
-    # Strict free-only route: model is fixed; paid model IDs cannot be configured here.
-    openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
-    if openrouter_key:
-        configs.append({
-            "name": "openrouter_free",
-            "base_url": "https://openrouter.ai/api/v1",
-            "model": "openrouter/free",
-            "api_key": openrouter_key,
-        })
     return configs
 
 
@@ -169,7 +160,6 @@ async def get_ai_response(messages: list[dict[str, Any]]) -> dict[str, Any]:
                     headers={
                         "Authorization": f"Bearer {provider['api_key']}",
                         "Content-Type": "application/json",
-                        **({"HTTP-Referer": "https://rg-assistant-web.onrender.com", "X-Title": "RG Assistant"} if name == "openrouter_free" else {}),
                     },
                     json={
                         "model": provider["model"],
@@ -227,12 +217,12 @@ def provider_status() -> list[dict[str, Any]]:
     """Safe status for dashboards; never exposes credentials."""
     now = time.monotonic()
     result = []
-    for name in ("groq", "gemini", "openrouter_free"):
+    for name in ("groq", "gemini"):
         config = next((p for p in _provider_configs() if p["name"] == name), None)
         result.append({
             "provider": name,
             "configured": bool(config and config["model"] and config["api_key"]),
-            "model": (config["model"] if config else ("openrouter/free" if name == "openrouter_free" else None)),
+            "model": (config["model"] if config else None),
             "free_only": True,
             "cooldown_seconds": max(0, int(cooldown_until.get(name, 0.0) - now)),
         })
