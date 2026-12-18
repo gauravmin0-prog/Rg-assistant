@@ -42,6 +42,39 @@ class ChatIn(BaseModel):
 MAX_INPUT_CHARS = max(100, int(os.getenv("RG_MAX_INPUT_CHARS", "4000")))
 MAX_OUTPUT_TOKENS = max(64, int(os.getenv("RG_MAX_OUTPUT_TOKENS", "400")))
 
+# Small process-local circuit breaker: avoid repeatedly waiting on a failing provider.
+_PROVIDER_FAILURES = {}
+_PROVIDER_COOLDOWNS = {}
+
+def get_provider_configs():
+    return {
+        "groq": {"base": os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1").strip(), "key": os.getenv("LLM_API_KEY", "").strip(), "model": os.getenv("LLM_MODEL", "qwen/qwen3.8-27b").strip()},
+        "gemini": {"base": os.getenv("GEMINI_OPENAI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai").strip(), "key": os.getenv("GEMINI_API_KEY", "").strip(), "model": os.getenv("GEMINI_CHAT_MODEL", "gemini-2.5-flash").strip()},
+        "openrouter": {"base": os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").strip(), "key": os.getenv("OPENROUTER_API_KEY", "").strip(), "model": os.getenv("OPENROUTER_MODEL", "").strip()},
+        "cerebras": {"base": os.getenv("CEREBRAS_BASE_URL", "https://api.cerebras.ai/v1").strip(), "key": os.getenv("CEREBRAS_API_KEY", "").strip(), "model": os.getenv("CEREBRAS_MODEL", "").strip()},
+        "sambanova": {"base": os.getenv("SAMBANOVA_BASE_URL", "https://api.sambanova.ai/v1").strip(), "key": os.getenv("SAMBANOVA_API_KEY", "").strip(), "model": os.getenv("SAMBANOVA_MODEL", "").strip()},
+        "mistral": {"base": os.getenv("MISTRAL_BASE_URL", "https://api.mistral.ai/v1").strip(), "key": os.getenv("MISTRAL_API_KEY", "").strip(), "model": os.getenv("MISTRAL_MODEL", "").strip()},
+        "deepseek": {"base": os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com").strip(), "key": os.getenv("DEEPSEEK_API_KEY", "").strip(), "model": os.getenv("DEEPSEEK_MODEL", "").strip()},
+        "together": {"base": os.getenv("TOGETHER_BASE_URL", "https://api.together.xyz/v1").strip(), "key": os.getenv("TOGETHER_API_KEY", "").strip(), "model": os.getenv("TOGETHER_MODEL", "").strip()},
+    }
+
+def provider_order():
+    default = "groq,gemini,openrouter,cerebras,sambanova,mistral,deepseek,together"
+    return [x.strip().lower() for x in os.getenv("RG_AI_PROVIDER_ORDER", default).split(",") if x.strip()]
+
+def provider_public_status():
+    configs = get_provider_configs()
+    now = time.time()
+    result = []
+    for name in provider_order():
+        config = configs.get(name)
+        if not config:
+            continue
+        configured = bool(config["base"] and config["key"] and config["model"])
+        result.append({"provider": name, "configured": configured,
+                       "cooldown_seconds": max(0, int(_PROVIDER_COOLDOWNS.get(name, 0) - now))})
+    return result
+
 async def generate_pollinations_free_image(prompt: str):
     """No-key classic free image API; rate-limited per IP."""
     url = "https://image.pollinations.ai/prompt/" + quote(prompt, safe="")
@@ -332,22 +365,8 @@ def health():
 
 @app.get("/api/ai-status")
 def ai_status():
-    """Safe readiness status only; never returns API keys or secret values."""
-    order = [x.strip().lower() for x in os.getenv("RG_AI_PROVIDER_ORDER", "groq,gemini,openrouter").split(",") if x.strip()]
-    known = {
-        "groq": ("LLM_API_KEY", "LLM_MODEL", "qwen/qwen3.8-27b"),
-        "gemini": ("GEMINI_API_KEY", "GEMINI_CHAT_MODEL", "gemini-2.5-flash"),
-        "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER_MODEL", ""),
-    }
-    providers = []
-    for name in order:
-        if name not in known:
-            continue
-        key_name, model_name, default_model = known[name]
-        configured = bool(os.getenv(key_name, "").strip() and
-                          (os.getenv(model_name, "").strip() or default_model))
-        providers.append({"provider": name, "configured": configured})
-    return {"router": "RG Smart Router", "providers": providers}
+    """Safe provider configuration and circuit-breaker status; never returns secrets."""
+    return {"router": "RG Smart Router", "providers": provider_public_status()}
 
 @app.get("/api/admin/overview")
 def admin_overview(authorization: str = Header(default="")):
@@ -371,17 +390,7 @@ def admin_overview(authorization: str = Header(default="")):
                FROM cloud_usage WHERE created_at>=?
                GROUP BY provider, model ORDER BY COUNT(*) DESC""", (week_ago,)
         ).fetchall()
-    order = [x.strip().lower() for x in os.getenv("RG_AI_PROVIDER_ORDER", "groq,gemini,openrouter").split(",") if x.strip()]
-    known = {
-        "groq": ("LLM_API_KEY", "LLM_MODEL", "qwen/qwen3.8-27b"),
-        "gemini": ("GEMINI_API_KEY", "GEMINI_CHAT_MODEL", "gemini-2.5-flash"),
-        "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER_MODEL", ""),
-    }
-    providers = []
-    for name in order:
-        if name in known:
-            key_name, model_name, default_model = known[name]
-            providers.append({"provider": name, "configured": bool(os.getenv(key_name, "").strip() and (os.getenv(model_name, "").strip() or default_model))})
+    providers = provider_public_status()
     return {
         "providers": providers,
         "usage": {
@@ -448,29 +457,15 @@ LIVE INTERNET SEARCH:
 
     # Smart Router: try configured OpenAI-compatible providers in priority order.
     # API keys remain server-side. Only explicitly configured providers are called.
-    provider_order = [x.strip().lower() for x in os.getenv("RG_AI_PROVIDER_ORDER", "groq,gemini,openrouter").split(",") if x.strip()]
-    provider_configs = {
-        "groq": {
-            "base": os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1").strip(),
-            "key": os.getenv("LLM_API_KEY", "").strip(),
-            "model": os.getenv("LLM_MODEL", "qwen/qwen3.8-27b").strip(),
-        },
-        "gemini": {
-            "base": os.getenv("GEMINI_OPENAI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai").strip(),
-            "key": os.getenv("GEMINI_API_KEY", "").strip(),
-            "model": os.getenv("GEMINI_CHAT_MODEL", "gemini-2.5-flash").strip(),
-        },
-        "openrouter": {
-            "base": os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").strip(),
-            "key": os.getenv("OPENROUTER_API_KEY", "").strip(),
-            "model": os.getenv("OPENROUTER_MODEL", "").strip(),
-        },
-    }
+    order = provider_order()
+    provider_configs = get_provider_configs()
     attempted = []
     reply = None
     for provider_name in provider_order:
         config = provider_configs.get(provider_name)
         if not config or not config["base"] or not config["key"] or not config["model"]:
+            continue
+        if _PROVIDER_COOLDOWNS.get(provider_name, 0) > time.time():
             continue
         attempted.append(provider_name)
         payload = {"model": config["model"], "max_tokens": MAX_OUTPUT_TOKENS,
@@ -486,17 +481,33 @@ LIVE INTERNET SEARCH:
                 response.raise_for_status()
                 provider_data = response.json()
             reply = provider_data["choices"][0]["message"]["content"]
+            if not isinstance(reply, str) or not reply.strip():
+                raise RuntimeError("Provider returned an empty assistant response")
+            _PROVIDER_FAILURES.pop(provider_name, None)
+            _PROVIDER_COOLDOWNS.pop(provider_name, None)
             record_cloud_usage(body.session_id, config["model"], provider_data.get("usage", {}), provider_name)
             print(f"RG Smart Router selected provider: {provider_name}", flush=True)
             break
         except httpx.HTTPStatusError as exc:
-            print(f"RG provider {provider_name} HTTP {exc.response.status_code}: {exc.response.text[:500]}", flush=True)
+            status = exc.response.status_code
+            print(f"RG provider {provider_name} HTTP {status}: {exc.response.text[:500]}", flush=True)
+            _PROVIDER_FAILURES[provider_name] = _PROVIDER_FAILURES.get(provider_name, 0) + 1
+            if status == 429:
+                _PROVIDER_COOLDOWNS[provider_name] = time.time() + 300
+            elif _PROVIDER_FAILURES[provider_name] >= 2:
+                _PROVIDER_COOLDOWNS[provider_name] = time.time() + 60
             continue
         except httpx.RequestError as exc:
             print(f"RG provider {provider_name} network error: {type(exc).__name__}", flush=True)
+            _PROVIDER_FAILURES[provider_name] = _PROVIDER_FAILURES.get(provider_name, 0) + 1
+            if _PROVIDER_FAILURES[provider_name] >= 2:
+                _PROVIDER_COOLDOWNS[provider_name] = time.time() + 60
             continue
         except Exception as exc:
             print(f"RG provider {provider_name} response error: {type(exc).__name__}: {str(exc)[:250]}", flush=True)
+            _PROVIDER_FAILURES[provider_name] = _PROVIDER_FAILURES.get(provider_name, 0) + 1
+            if _PROVIDER_FAILURES[provider_name] >= 2:
+                _PROVIDER_COOLDOWNS[provider_name] = time.time() + 60
             continue
 
     if reply is None:
