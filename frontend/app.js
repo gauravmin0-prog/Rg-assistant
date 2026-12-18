@@ -20,8 +20,7 @@ function startLogoSequence(){
   if(!orb)return;
   const stages=[
     {text:"RG",className:"logo-rg"},
-    {text:"Red Gold",className:"logo-redgold"},
-    {text:"13740",className:"logo-number"}
+    {text:"Red Gold",className:"logo-redgold"}
   ];
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   (async()=>{
@@ -33,12 +32,12 @@ function startLogoSequence(){
         for(const char of stage.text){
           if(!orb.isConnected)return;
           orb.textContent+=char;
-          await wait(520);
+          await wait(650);
         }
-        await wait(1900);
+        await wait(2400);
         if(!orb.isConnected)return;
         orb.classList.add("logo-fade");
-        await wait(650);
+        await wait(850);
       }
     }
   })();
@@ -46,7 +45,7 @@ function startLogoSequence(){
 function showWelcome(){
   box.innerHTML='<div class="welcome">'+
     '<div class="welcome-top"><span class="eyebrow">PERSONAL AI • READY</span><span class="status-pill"><i class="online-dot"></i> ONLINE</span></div>'+
-    '<div class="core-wrap"><div class="core-ring ring-one"></div><div class="core-ring ring-two"></div><div class="core-orb" aria-label="RG Red Gold 13740"><span class="core-word logo-typewriter" aria-live="off">R</span></div><div class="core-spark">✦</div></div>'+
+    '<div class="core-wrap"><div class="core-ring ring-one"></div><div class="core-ring ring-two"></div><div class="core-orb" aria-label="RG Red Gold"><span class="core-word logo-typewriter" aria-live="off">R</span></div><div class="core-spark">✦</div></div>'+
     '<h2>नमस्ते! मैं RG हूँ।</h2><p class="welcome-sub">आपकी अपनी Personal AI साथी</p>'+
     '<div class="voice-hint"><span class="sound-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>आपकी मदद के लिए तैयार</span></div>'+
     '<div class="quick-title">आप क्या करना चाहेंगे?</div>'+
