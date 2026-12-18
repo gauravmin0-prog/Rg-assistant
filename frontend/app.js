@@ -15,10 +15,38 @@ function setCoreState(state="idle"){
 
 function storageKey(){return "rg_chat_"+sessionId;}
 function saveChat(){try{localStorage.setItem(storageKey(),JSON.stringify(chatMessages));}catch(e){console.warn("Chat history could not be saved",e);}}
+function startLogoSequence(){
+  const orb=document.querySelector(".logo-typewriter");
+  if(!orb)return;
+  const stages=[
+    {text:"RG",className:"logo-rg"},
+    {text:"Red Gold",className:"logo-redgold"},
+    {text:"13740",className:"logo-number"}
+  ];
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  (async()=>{
+    while(orb.isConnected){
+      for(const stage of stages){
+        if(!orb.isConnected)return;
+        orb.className="core-word logo-typewriter "+stage.className;
+        orb.textContent="";
+        for(const char of stage.text){
+          if(!orb.isConnected)return;
+          orb.textContent+=char;
+          await wait(520);
+        }
+        await wait(1900);
+        if(!orb.isConnected)return;
+        orb.classList.add("logo-fade");
+        await wait(650);
+      }
+    }
+  })();
+}
 function showWelcome(){
   box.innerHTML='<div class="welcome">'+
     '<div class="welcome-top"><span class="eyebrow">PERSONAL AI • READY</span><span class="status-pill"><i class="online-dot"></i> ONLINE</span></div>'+
-    '<div class="core-wrap"><div class="core-ring ring-one"></div><div class="core-ring ring-two"></div><div class="core-orb" aria-label="RG Red Gold 13740"><span class="core-word word-rg" style="--stage-delay:0s"><span>R</span><span>G</span></span><span class="core-word word-redgold" style="--stage-delay:6s"><span>R</span><span>e</span><span>d</span><span class="letter-space"></span><span>G</span><span>o</span><span>l</span><span>d</span></span><span class="core-word word-number" style="--stage-delay:12s"><span>1</span><span>3</span><span>7</span><span>4</span><span>0</span></span></div><div class="core-spark">✦</div></div>'+
+    '<div class="core-wrap"><div class="core-ring ring-one"></div><div class="core-ring ring-two"></div><div class="core-orb" aria-label="RG Red Gold 13740"><span class="core-word logo-typewriter" aria-live="off">R</span></div><div class="core-spark">✦</div></div>'+
     '<h2>नमस्ते! मैं RG हूँ।</h2><p class="welcome-sub">आपकी अपनी Personal AI साथी</p>'+
     '<div class="voice-hint"><span class="sound-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>आपकी मदद के लिए तैयार</span></div>'+
     '<div class="quick-title">आप क्या करना चाहेंगे?</div>'+
@@ -34,6 +62,7 @@ function showWelcome(){
     '</div><div id="tool-panel" class="tool-panel" hidden></div>'+
     '<div class="welcome-foot"><span class="pulse-dot"></span> RG SYSTEM • आपकी बात सुन रही हूँ</div>'+
     '</div>';
+  startLogoSequence();
 }
 function renderMessage(item){
   const d=document.createElement("div");
