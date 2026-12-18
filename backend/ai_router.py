@@ -27,6 +27,11 @@ REQUEST_TIMEOUT_SECONDS = 15.0
 DEFAULT_429_COOLDOWN_SECONDS = 60.0
 MAX_RETRY_AFTER_SECONDS = 3600.0
 
+# Fixed model IDs selected for the providers' free-tier routes.
+# Render environment variables cannot override these model selections.
+GROQ_FREE_MODEL = "qwen/qwen3.8-27b"
+GEMINI_FREE_MODEL = "gemini-3.5-flash-lite"
+
 # In-memory cooldowns. These reset when the Python process restarts.
 cooldown_until: dict[str, float] = {}
 
@@ -70,7 +75,7 @@ def _provider_configs() -> list[dict[str, str]]:
             {
                 "name": "groq",
                 "base_url": "https://api.groq.com/openai/v1",
-                "model": os.getenv("LLM_MODEL", "llama-3.3-70b-versatile").strip(),
+                "model": GROQ_FREE_MODEL,
                 "api_key": groq_key,
             }
         )
@@ -81,7 +86,7 @@ def _provider_configs() -> list[dict[str, str]]:
             {
                 "name": "gemini",
                 "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
-                "model": os.getenv("GEMINI_CHAT_MODEL", "gemini-2.5-flash").strip(),
+                "model": GEMINI_FREE_MODEL,
                 "api_key": gemini_key,
             }
         )
