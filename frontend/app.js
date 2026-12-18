@@ -174,7 +174,7 @@ async function send(text){
     let reply=String(j.reply||"").trim();
     const isFirstAssistant=!chatMessages.some(m=>m.role==="assistant");
     reply=cleanGreeting(reply);
-    if(isFirstAssistant)reply="राधे राधे 🙏"+(reply?"\\n\\n"+reply:"");
+    if(isFirstAssistant)reply="राधे राधे 🙏"+(reply?"\n\n"+reply:"");
     waiting.remove();
     const item=append("assistant",reply);
     const b=box.lastElementChild?.querySelector(".speak");
