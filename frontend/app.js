@@ -195,6 +195,7 @@ async function send(text){
   }catch(e){waiting.textContent="अभी RG से कनेक्शन में समस्या है: "+e.message;}
 }
 form.addEventListener("submit",e=>{e.preventDefault();if(input.value.trim())send(input.value.trim());});
+window.rgSendToChat = (text) => { input.value = String(text || ""); send(input.value.trim()); };
 document.querySelector("#mic").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){append("assistant","इस browser में voice input उपलब्ध नहीं है।");return;}const s=new SR();s.lang="hi-IN";s.onresult=e=>{input.value=e.results[0][0].transcript;};s.start();};
 document.querySelector("#new-chat").onclick=newSession;
 
@@ -241,6 +242,7 @@ menu.addEventListener("click",e=>{
   if(action==="admin"){window.location.href="admin.html";return;}
   if(action==="user-dashboard"){window.location.href="user-dashboard.html";return;}
   if(action==="new-chat"){newSession();return;}
+  if(action==="python-lab"){window.RGPythonLab?.open();return;}
   if(action==="tools"){if(!chatMessages.length){openTool("tools");}else{append("assistant","AI टूल्स इस्तेमाल करने के लिए चैट स्क्रीन के ऊपर मेन्यू में AI टूल्स चुनें।");}return;}
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeRgMenu();});
