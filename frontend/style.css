@@ -66,3 +66,31 @@ footer{height:36px;flex-shrink:0;display:flex;align-items:center;justify-content
 .rg-menu-head{display:flex;align-items:center;justify-content:space-between;color:#f0abfc;padding:4px 4px 12px}
 .rg-menu-head button{font-size:24px;background:transparent;color:#fff;border:0}
 .rg-menu>button:not(.rg-menu-head button){display:block;width:100%;text-align:left;margin:5px 0;padding:14px;border:1px solid #ffffff18;border-radius:12px;background:#ffffff0a;color:#f8f3ff;font-size:14px}
+
+
+/* RG Python Coding Lab */
+.rg-python-lab{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:12px;background:#05020bdc;backdrop-filter:blur(8px)}
+.rg-python-lab[hidden]{display:none}
+.rg-python-panel{width:min(760px,100%);max-height:94dvh;overflow:auto;padding:16px;border:1px solid #a855f799;border-radius:20px;background:linear-gradient(150deg,#21122f,#0b0712);box-shadow:0 20px 70px #000c}
+.rg-python-head,.rg-python-output-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rg-python-head strong{font-size:19px;color:#f5d0fe}
+.rg-python-head p{margin:5px 0 12px;color:#c8b4d9;font-size:12px}
+.rg-python-close{width:34px;height:34px;flex-shrink:0;border:1px solid #a855f766;border-radius:50%;background:#32164b;color:white;font-size:24px}
+.rg-python-note{margin:4px 0 14px;padding:10px;border:1px solid #4ade8044;border-radius:12px;background:#10251d;color:#bbf7d0;font-size:11px;line-height:1.55}
+.rg-python-panel label{display:block;margin:12px 0 6px;color:#e9d5ff;font-size:12px;font-weight:700}
+.rg-python-panel textarea{display:block;width:100%;min-height:190px;resize:vertical;padding:12px;border:1px solid #75439a;border-radius:12px;background:#090610;color:#f5eaff;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:4;outline:none}
+.rg-python-panel textarea:focus{border-color:#e879f9;box-shadow:0 0 0 2px #a855f733}
+.rg-python-panel .rg-python-tests{min-height:170px}
+.rg-python-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.rg-python-actions button{padding:10px 12px;border:1px solid #c084fc66;border-radius:12px;color:#fff;background:#32164b;font-size:12px}
+.rg-python-actions .rg-python-run{background:linear-gradient(135deg,#7e22ce,#a855f7)}
+.rg-python-actions .rg-python-test{background:linear-gradient(135deg,#166534,#15803d)}
+.rg-python-actions .rg-python-ask{background:linear-gradient(135deg,#4c1d95,#6b21a8)}
+.rg-python-output-head{margin-top:8px;color:#f5d0fe;font-size:12px}
+.rg-python-status{padding:5px 9px;border:1px solid #ffffff22;border-radius:20px;color:#d8c4eb;font-size:10px}
+.rg-python-status[data-state="success"]{border-color:#4ade8066;color:#86efac}
+.rg-python-status[data-state="error"]{border-color:#fb718566;color:#fda4af}
+.rg-python-status[data-state="running"]{border-color:#fbbf2466;color:#fde68a}
+.rg-python-output{min-height:100px;max-height:230px;overflow:auto;margin:8px 0;padding:12px;border:1px solid #ffffff20;border-radius:12px;background:#05030a;color:#d1fae5;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
+.rg-python-foot{margin:8px 0 0;color:#a995ba;font-size:10px;line-height:1.5}
+@media(max-width:480px){.rg-python-panel{padding:12px;border-radius:16px}.rg-python-panel textarea{min-height:160px}.rg-python-actions button{flex:1}.rg-python-head strong{font-size:17px}}
