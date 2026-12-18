@@ -12,6 +12,10 @@ services:
         value: 3.11.11
       - key: DATABASE_PATH
         value: /tmp/rg_memory.db
+      - key: RG_MEMORY_API_URL
+        value: https://rg-assistant-memory.gauravmin0.workers.dev
+      - key: RG_MEMORY_API_KEY
+        sync: false
       - key: LLM_BASE_URL
         value: https://api.groq.com/openai/v1
       - key: LLM_MODEL
