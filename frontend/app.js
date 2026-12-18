@@ -33,6 +33,38 @@ function renderMessage(item){
   d.className="bubble "+item.role;
   d.textContent=String(item.text||"").replace(/\\n/g,"\n");
   box.appendChild(d);
+  if(item.text){
+    const copy=document.createElement("button");
+    copy.type="button";
+    copy.className="copy-message";
+    copy.textContent="📋 कॉपी करें";
+    copy.setAttribute("aria-label","इस संदेश को कॉपी करें");
+    copy.addEventListener("click",async()=>{
+      const original=copy.textContent;
+      try{
+        if(navigator.clipboard && window.isSecureContext){
+          await navigator.clipboard.writeText(String(item.text));
+        }else{
+          const area=document.createElement("textarea");
+          area.value=String(item.text);
+          area.setAttribute("readonly","");
+          area.style.cssText="position:fixed;left:-9999px;top:0;opacity:0";
+          document.body.appendChild(area);
+          area.select();
+          const ok=document.execCommand("copy");
+          area.remove();
+          if(!ok)throw new Error("copy command failed");
+        }
+        copy.textContent="✓ कॉपी हो गया";
+      }catch(error){
+        copy.textContent="कॉपी नहीं हुआ";
+        console.warn("RG copy failed",error);
+      }
+      setTimeout(()=>{copy.textContent=original;},1800);
+    });
+    d.appendChild(document.createElement("br"));
+    d.appendChild(copy);
+  }
   if(item.role==="assistant" && item.text){
     if(item.provider || item.model || item.fallback){
       const meta=document.createElement("small");
