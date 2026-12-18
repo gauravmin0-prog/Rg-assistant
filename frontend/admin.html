@@ -42,7 +42,7 @@ async function load(){
     if(!r.ok)throw new Error(data.detail||"Dashboard load failed");
     $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");
     const providers=$("providers");providers.replaceChildren();
-    (data.providers||[]).forEach(p=>{const row=cell("div","");row.className="provider";row.append(cell("strong",p.provider),cell("span",p.configured?"Configured":"Not configured",p.configured?"ok":"off"));providers.append(row);});
+    (data.providers||[]).forEach(p=>{const row=cell("div","");row.className="provider";row.append(cell("strong",p.provider),cell("span",!p.configured?"Not configured":(p.cooldown_seconds>0?"Cooling down · "+p.cooldown_seconds+"s":"Configured"),p.configured&&p.cooldown_seconds===0?"ok":"off"));providers.append(row);});
     const u=data.usage||{};
     const cards=[["All-time requests",u.all_time_requests],["All-time tokens",u.all_time_tokens],["Last 24h requests",u.last_24h_requests],["Last 24h tokens",u.last_24h_tokens]];
     const metrics=$("metrics");metrics.replaceChildren();
