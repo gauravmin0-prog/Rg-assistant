@@ -224,6 +224,7 @@ menu.addEventListener("click",e=>{
   if(!action)return;
   closeRgMenu();
   if(action==="admin"){window.location.href="admin.html";return;}
+  if(action==="user-dashboard"){window.location.href="user-dashboard.html";return;}
   if(action==="new-chat"){newSession();return;}
   if(action==="tools"){if(!chatMessages.length){openTool("tools");}else{append("assistant","AI टूल्स इस्तेमाल करने के लिए चैट स्क्रीन के ऊपर मेन्यू में AI टूल्स चुनें।");}return;}
 });
