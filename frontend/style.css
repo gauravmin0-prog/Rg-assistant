@@ -253,3 +253,29 @@ input,.mic-button,.send,.new-chat{transition:border-color .2s ease,box-shadow .2
  -webkit-background-clip:text;background-clip:text;color:transparent;
 }
 .core-orb .logo-typewriter.logo-fade{opacity:0;transform:translateY(-5px) scale(.96)}
+
+
+/* Premium text finish for the two-stage RG / Red Gold wordmark */
+.core-orb .logo-typewriter.logo-rg{
+ color:#fff;
+ text-shadow:0 0 5px #fff,0 0 12px #e9a8ff,0 0 26px #c026d3,0 0 42px #7e22ce;
+ animation:rg-neon-breathe 2.8s ease-in-out infinite alternate;
+}
+.core-orb .logo-typewriter.logo-redgold{
+ background:linear-gradient(105deg,#9a5b05 0%,#ffe9a3 18%,#f4b82c 34%,#fff8d6 50%,#d68b0c 68%,#fff0b3 84%,#9a5b05 100%);
+ background-size:220% 100%;
+ -webkit-background-clip:text;background-clip:text;color:transparent;
+ -webkit-text-fill-color:transparent;
+ filter:drop-shadow(0 0 5px #fbbf2488) drop-shadow(0 0 14px #d9770688);
+ animation:rg-gold-shimmer 3.2s ease-in-out infinite,rg-gold-float 2.6s ease-in-out infinite;
+}
+.core-orb .logo-typewriter.logo-fade{opacity:0;transform:translateY(-7px) scale(.94);filter:blur(4px)}
+@keyframes rg-neon-breathe{
+ from{text-shadow:0 0 5px #fff,0 0 12px #e9a8ff,0 0 22px #c026d3}
+ to{text-shadow:0 0 8px #fff,0 0 18px #f0abfc,0 0 34px #a855f7,0 0 48px #7e22ce}
+}
+@keyframes rg-gold-shimmer{0%,100%{background-position:100% 50%}50%{background-position:0% 50%}}
+@keyframes rg-gold-float{0%,100%{text-shadow:0 0 8px #f59e0b55}50%{text-shadow:0 0 16px #fbbf24aa}}
+@media(prefers-reduced-motion:reduce){
+ .core-orb .logo-typewriter.logo-rg,.core-orb .logo-typewriter.logo-redgold{animation:none!important}
+}
