@@ -1,8 +1,8 @@
-"""Free-only AI router for RG Assistant.
+"""Free-first AI router for RG Assistant.
 
-This module is intentionally standalone. It does not modify or replace backend/main.py.
-Only the approved Groq and Gemini OpenAI-compatible endpoints are allowed.
-Provider account billing/free-tier status must still be verified in each provider console.
+Only Groq and Gemini free-tier endpoints plus OpenRouter's fixed openrouter/free
+router are allowed. No paid model IDs or paid fallbacks are used. Provider quotas
+and account billing settings must still be checked by the owner.
 """
 
 from __future__ import annotations
@@ -169,6 +169,7 @@ async def get_ai_response(messages: list[dict[str, Any]]) -> dict[str, Any]:
                     headers={
                         "Authorization": f"Bearer {provider['api_key']}",
                         "Content-Type": "application/json",
+                        **({"HTTP-Referer": "https://rg-assistant-web.onrender.com", "X-Title": "RG Assistant"} if name == "openrouter_free" else {}),
                     },
                     json={
                         "model": provider["model"],
@@ -197,7 +198,7 @@ async def get_ai_response(messages: list[dict[str, Any]]) -> dict[str, Any]:
                 return {
                     "reply": answer.strip(),
                     "provider": name,
-                    "model": provider["model"],
+                    "model": data.get("model") or provider["model"],
                     "usage": data.get("usage", {}),
                     "fallback": False,
                 }
@@ -231,6 +232,8 @@ def provider_status() -> list[dict[str, Any]]:
         result.append({
             "provider": name,
             "configured": bool(config and config["model"] and config["api_key"]),
+            "model": (config["model"] if config else ("openrouter/free" if name == "openrouter_free" else None)),
+            "free_only": True,
             "cooldown_seconds": max(0, int(cooldown_until.get(name, 0.0) - now)),
         })
     return result
