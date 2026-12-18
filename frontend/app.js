@@ -1,17 +1,57 @@
 const API=(window.RG_CONFIG?.API_BASE_URL||"").replace(/\/$/,"");
 const box=document.querySelector("#messages"),form=document.querySelector("#composer"),input=document.querySelector("#prompt");
 const SESSION_KEY="rg_current_session_v1";
+const USER_KEY="rg_persistent_user_v1";
+let userId=localStorage.getItem(USER_KEY);
+if(!userId){
+  userId=window.crypto?.randomUUID?.()||("rg-user-"+Date.now()+"-"+Math.random().toString(16).slice(2));
+  localStorage.setItem(USER_KEY,userId);
+}
 let sessionId=localStorage.getItem(SESSION_KEY)||"default";
 let chatMessages=[];
 let currentAudio=null;
 let imageMode=false;
 
+function setCoreState(state="idle"){
+  const core=document.querySelector(".core-wrap");
+  if(!core)return;
+  core.classList.remove("is-listening","is-speaking","is-thinking");
+  if(state!=="idle")core.classList.add("is-"+state);
+}
+
 function storageKey(){return "rg_chat_"+sessionId;}
 function saveChat(){try{localStorage.setItem(storageKey(),JSON.stringify(chatMessages));}catch(e){console.warn("Chat history could not be saved",e);}}
+function startLogoSequence(){
+  const orb=document.querySelector(".logo-typewriter");
+  if(!orb)return;
+  const stages=[
+    {text:"RG",className:"logo-rg"},
+    {text:"Red Gold",className:"logo-redgold"}
+  ];
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  (async()=>{
+    while(orb.isConnected){
+      for(const stage of stages){
+        if(!orb.isConnected)return;
+        orb.className="core-word logo-typewriter "+stage.className;
+        orb.textContent="";
+        for(const char of stage.text){
+          if(!orb.isConnected)return;
+          orb.textContent+=char;
+          await wait(650);
+        }
+        await wait(2400);
+        if(!orb.isConnected)return;
+        orb.classList.add("logo-fade");
+        await wait(850);
+      }
+    }
+  })();
+}
 function showWelcome(){
   box.innerHTML='<div class="welcome">'+
     '<div class="welcome-top"><span class="eyebrow">PERSONAL AI • READY</span><span class="status-pill"><i class="online-dot"></i> ONLINE</span></div>'+
-    '<div class="core-wrap"><div class="core-ring ring-one"></div><div class="core-ring ring-two"></div><div class="core-orb">RG</div><div class="core-spark">✦</div></div>'+
+    '<div class="core-wrap"><div class="core-ring ring-one"></div><div class="core-ring ring-two"></div><div class="core-orb" aria-label="RG Red Gold"><span class="core-word logo-typewriter" aria-live="off">R</span></div><div class="core-spark">✦</div></div>'+
     '<h2>नमस्ते! मैं RG हूँ।</h2><p class="welcome-sub">आपकी अपनी Personal AI साथी</p>'+
     '<div class="voice-hint"><span class="sound-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>आपकी मदद के लिए तैयार</span></div>'+
     '<div class="quick-title">आप क्या करना चाहेंगे?</div>'+
@@ -27,6 +67,7 @@ function showWelcome(){
     '</div><div id="tool-panel" class="tool-panel" hidden></div>'+
     '<div class="welcome-foot"><span class="pulse-dot"></span> RG SYSTEM • आपकी बात सुन रही हूँ</div>'+
     '</div>';
+  startLogoSequence();
 }
 function renderMessage(item){
   const d=document.createElement("div");
@@ -154,6 +195,7 @@ function speak(text,button,automatic=false){
     const speechText=String(text||"").replace(/\\n/g," ").replace(/\*\*/g,"").replace(/\*/g,"").replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u20E3\u{1F1E6}-\u{1F1FF}]/gu," ").replace(/\s+/g," ").trim();
     if(!speechText){if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";}return;}
     const utterance=new SpeechSynthesisUtterance(speechText);
+    setCoreState("speaking");
     const voice=getHindiVoice();
     if(voice) utterance.voice=voice;
     utterance.lang=voice?.lang||"hi-IN";
@@ -161,8 +203,9 @@ function speak(text,button,automatic=false){
     utterance.pitch=1.06;
     utterance.volume=1;
     if(button){button.disabled=true;button.textContent="🔊 बोल रही हूँ…";button.title=voice?("फोन की आवाज़: "+voice.name):"फोन की डिफ़ॉल्ट आवाज़";}
-    utterance.onend=()=>{if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";}};
+    utterance.onend=()=>{setCoreState("idle");if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";}};
     utterance.onerror=(event)=>{
+      setCoreState("idle");
       if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";button.title="आवाज़ चलाने में समस्या: "+(event.error||"unknown");}
       console.warn("RG device speech error:",event.error);
     };
@@ -172,6 +215,7 @@ function speak(text,button,automatic=false){
       setTimeout(()=>{if(!synth.speaking){const retryVoice=getHindiVoice();if(retryVoice){utterance.voice=retryVoice; synth.speak(utterance);}}},300);
     }
   }catch(e){
+    setCoreState("idle");
     if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";button.title=String(e.message||e);}
     console.error("RG device speech failed:",e);
   }
@@ -212,9 +256,10 @@ async function sendImage(prompt){
 async function send(text){
   if(imageMode){await sendImage(text);return;}
   append("user",text);input.value="";
+  setCoreState("thinking");
   const waiting=document.createElement("div");waiting.className="bubble assistant";waiting.textContent="सोच रही हूँ…";box.appendChild(waiting);box.scrollTop=box.scrollHeight;
   try{
-    const r=await fetch(API+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text,session_id:sessionId})});
+    const r=await fetch(API+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text,session_id:sessionId,user_id:userId})});
     const j=await r.json();if(!r.ok)throw Error(j.detail||"Server error");
     let reply=String(j.reply||"").trim();
     const isFirstAssistant=!chatMessages.some(m=>m.role==="assistant");
@@ -224,11 +269,11 @@ async function send(text){
     const item=append("assistant",reply,{provider:j.provider||null,model:j.model||null,fallback:!!j.fallback});
     const b=box.lastElementChild?.querySelector(".speak");
     speak(item.text,b,true);
-  }catch(e){waiting.textContent="अभी RG से कनेक्शन में समस्या है: "+e.message;}
+  }catch(e){setCoreState("idle");waiting.textContent="अभी RG से कनेक्शन में समस्या है: "+e.message;}
 }
 form.addEventListener("submit",e=>{e.preventDefault();if(input.value.trim())send(input.value.trim());});
 window.rgSendToChat = (text) => { input.value = String(text || ""); send(input.value.trim()); };
-document.querySelector("#mic").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){append("assistant","इस browser में voice input उपलब्ध नहीं है।");return;}const s=new SR();s.lang="hi-IN";s.onresult=e=>{input.value=e.results[0][0].transcript;};s.start();};
+document.querySelector("#mic").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){append("assistant","इस browser में voice input उपलब्ध नहीं है।");return;}const s=new SR();s.lang="hi-IN";s.onstart=()=>setCoreState("listening");s.onresult=e=>{input.value=e.results[0][0].transcript;};s.onerror=()=>setCoreState("idle");s.onend=()=>setCoreState("idle");s.start();};
 document.querySelector("#new-chat").onclick=newSession;
 
 const toolInfo={
