@@ -144,29 +144,84 @@ async def _ask_provider(
     return answer.strip()
 
 
-async def get_ai_reply(
-    messages: list[dict[str, Any]],
-) -> str:
-    """Try Groq, then Gemini; return a safe fallback if both are unavailable."""
+async def get_ai_response(messages: list[dict[str, Any]]) -> dict[str, Any]:
+    """Try Groq, then Gemini; return reply metadata or a safe fallback."""
     providers = _provider_configs()
-
-    if not providers:
-        return FALLBACK_MESSAGE
-
     timeout = httpx.Timeout(REQUEST_TIMEOUT_SECONDS)
     async with httpx.AsyncClient(timeout=timeout) as client:
         for provider in providers:
             name = provider["name"]
-            until = cooldown_until.get(name, 0.0)
-
-            if until > time.monotonic():
-                # Skip this provider immediately while its cooldown is active.
+            if cooldown_until.get(name, 0.0) > time.monotonic():
                 continue
-
             try:
-                return await _ask_provider(client, provider, messages)
+                url = provider["base_url"].rstrip("/") + "/chat/completions"
+                response = await client.post(
+                    url,
+                    headers={
+                        "Authorization": f"Bearer {provider['api_key']}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": provider["model"],
+                        "messages": messages,
+                        "temperature": 0.7,
+                        "max_tokens": 500,
+                    },
+                )
+                if response.status_code == 429:
+                    wait_seconds = _retry_after_seconds(response.headers.get("Retry-After"))
+                    cooldown_until[name] = time.monotonic() + wait_seconds
+                    raise ProviderError(f"{name} rate limited")
+                if response.status_code >= 500:
+                    cooldown_until[name] = time.monotonic() + 30.0
+                    raise ProviderError(f"{name} server error")
+                if response.is_error:
+                    raise ProviderError(f"{name} request failed ({response.status_code})")
+                try:
+                    data = response.json()
+                    answer = data["choices"][0]["message"]["content"]
+                except (ValueError, KeyError, IndexError, TypeError) as exc:
+                    raise ProviderError(f"{name} returned an invalid response") from exc
+                if not isinstance(answer, str) or not answer.strip():
+                    raise ProviderError(f"{name} returned an empty response")
+                cooldown_until.pop(name, None)
+                return {
+                    "reply": answer.strip(),
+                    "provider": name,
+                    "model": provider["model"],
+                    "usage": data.get("usage", {}),
+                    "fallback": False,
+                }
+            except httpx.TimeoutException:
+                cooldown_until[name] = time.monotonic() + 15.0
+            except httpx.RequestError:
+                cooldown_until[name] = time.monotonic() + 15.0
             except ProviderError:
-                # Never log API keys, request headers, or provider response bodies.
                 continue
 
-    return FALLBACK_MESSAGE
+    return {
+        "reply": FALLBACK_MESSAGE,
+        "provider": None,
+        "model": None,
+        "usage": {},
+        "fallback": True,
+    }
+
+
+async def get_ai_reply(messages: list[dict[str, Any]]) -> str:
+    """Backward-compatible text-only wrapper."""
+    return (await get_ai_response(messages))["reply"]
+
+
+def provider_status() -> list[dict[str, Any]]:
+    """Safe status for dashboards; never exposes credentials."""
+    now = time.monotonic()
+    result = []
+    for name in ("groq", "gemini"):
+        config = next((p for p in _provider_configs() if p["name"] == name), None)
+        result.append({
+            "provider": name,
+            "configured": bool(config and config["model"] and config["api_key"]),
+            "cooldown_seconds": max(0, int(cooldown_until.get(name, 0.0) - now)),
+        })
+    return result
