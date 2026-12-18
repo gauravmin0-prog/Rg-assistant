@@ -213,7 +213,21 @@ function openTool(name){
  panel.scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 box.addEventListener("click",e=>{const tile=e.target.closest("[data-tool]");if(!tile)return;if(tile.dataset.tool==="image"){imageMode=true;input.placeholder="तस्वीर कैसी बनानी है? यहाँ लिखें...";input.value="";input.focus();const panel=document.querySelector("#tool-panel");if(panel)panel.hidden=true;return;}imageMode=false;openTool(tile.dataset.tool);});
-document.querySelector(".menu-mark").onclick=()=>openTool("tools");
+const menu=document.querySelector("#rg-menu"),menuBackdrop=document.querySelector("#rg-menu-backdrop");
+function closeRgMenu(){menu.hidden=true;menuBackdrop.hidden=true;}
+function openRgMenu(){menu.hidden=false;menuBackdrop.hidden=false;}
+document.querySelector(".menu-mark").onclick=openRgMenu;
+document.querySelector("#rg-menu-close").onclick=closeRgMenu;
+menuBackdrop.onclick=closeRgMenu;
+menu.addEventListener("click",e=>{
+  const action=e.target.closest("[data-menu-action]")?.dataset.menuAction;
+  if(!action)return;
+  closeRgMenu();
+  if(action==="admin"){window.location.href="admin.html";return;}
+  if(action==="new-chat"){newSession();return;}
+  if(action==="tools"){if(!chatMessages.length){openTool("tools");}else{append("assistant","AI टूल्स इस्तेमाल करने के लिए चैट स्क्रीन के ऊपर मेन्यू में AI टूल्स चुनें।");}return;}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeRgMenu();});
 let deferred;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;const b=document.querySelector("#install");b.hidden=false;b.onclick=()=>deferred.prompt();});
 loadChat();
 loadAiNetworkStatus();
