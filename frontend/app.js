@@ -110,7 +110,9 @@ function speak(text,button,automatic=false){
   try{
     const synth=window.speechSynthesis;
     synth.cancel();
-    const speechText=String(text||"").replace(/\\n/g," ").replace(/\*\*/g,"").replace(/\*/g,"").replace(/[\\p{Extended_Pictographic}\\uFE0F\\u200D\\u20E3\\u{1F1E6}-\\u{1F1FF}]/gu," ").replace(/\\s+/g," ").trim();\n    if(!speechText){if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";}return;}\n    const utterance=new SpeechSynthesisUtterance(speechText);
+    const speechText=String(text||"").replace(/\\n/g," ").replace(/\*\*/g,"").replace(/\*/g,"").replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u20E3\u{1F1E6}-\u{1F1FF}]/gu," ").replace(/\s+/g," ").trim();
+    if(!speechText){if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";}return;}
+    const utterance=new SpeechSynthesisUtterance(speechText);
     const voice=getHindiVoice();
     if(voice) utterance.voice=voice;
     utterance.lang=voice?.lang||"hi-IN";
