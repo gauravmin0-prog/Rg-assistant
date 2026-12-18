@@ -86,6 +86,15 @@ def _provider_configs() -> list[dict[str, str]]:
             }
         )
 
+    # Strict free-only route: model is fixed; paid model IDs cannot be configured here.
+    openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+    if openrouter_key:
+        configs.append({
+            "name": "openrouter_free",
+            "base_url": "https://openrouter.ai/api/v1",
+            "model": "openrouter/free",
+            "api_key": openrouter_key,
+        })
     return configs
 
 
@@ -217,7 +226,7 @@ def provider_status() -> list[dict[str, Any]]:
     """Safe status for dashboards; never exposes credentials."""
     now = time.monotonic()
     result = []
-    for name in ("groq", "gemini"):
+    for name in ("groq", "gemini", "openrouter_free"):
         config = next((p for p in _provider_configs() if p["name"] == name), None)
         result.append({
             "provider": name,
