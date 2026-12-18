@@ -72,9 +72,9 @@ if not result.wasSuccessful():
     tests.value = starterTests;
 
     const actions = el("div", { className: "rg-python-actions" });
-    const runCode = el("button", { type: "button", className: "rg-python-run" }, "▶ कोड चलाएँ");
-    const runTests = el("button", { type: "button", className: "rg-python-test" }, "✓ टेस्ट चलाएँ");
-    const askRg = el("button", { type: "button", className: "rg-python-ask" }, "RG से Debug कराएँ");
+    const runCode = el("button", { type: "button", className: "rg-python-run", "data-rg-action": "run" }, "▶ कोड चलाएँ");
+    const runTests = el("button", { type: "button", className: "rg-python-test", "data-rg-action": "test" }, "✓ टेस्ट चलाएँ");
+    const askRg = el("button", { type: "button", className: "rg-python-ask", "data-rg-action": "debug" }, "RG से Debug कराएँ");
     actions.append(runCode, runTests, askRg);
 
     const outputHead = el("div", { className: "rg-python-output-head" });
@@ -88,9 +88,14 @@ if not result.wasSuccessful():
     modal.addEventListener("click", event => { if (event.target === modal) closeLab(); });
     document.body.append(modal);
 
-    runCode.addEventListener("click", () => execute(false));
-    runTests.addEventListener("click", () => execute(true));
-    askRg.addEventListener("click", () => {
+    modal.addEventListener("click", event => {
+      const action = event.target.closest("[data-rg-action]")?.dataset.rgAction;
+      if (!action) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (action === "run") { execute(false); return; }
+      if (action === "test") { execute(true); return; }
+      if (action !== "debug") return;
       const status = document.getElementById("rg-python-status")?.textContent || "UNKNOWN";
       const report = output.textContent.trim();
       if (!["COMPLETE", "EXECUTED", "ERROR", "TIMEOUT"].includes(status) || !report || report === "यहाँ वास्तविक Python output दिखाई देगा।") {
