@@ -504,11 +504,11 @@ async def chat(body: ChatIn):
     if len(msg) > MAX_INPUT_CHARS:
         raise HTTPException(413, f"Message is too long. Maximum allowed length is {MAX_INPUT_CHARS} characters.")
     # Save only when the user explicitly asks RG to remember something.
-    remember_match = re.search(r"(?:इसे|इसे भी|ये|यह)?\\s*(?:याद\\s*रखना|याद\\s*रखो|याद\\s*कर\\s*लेना|remember\\s+(?:this|that)|save\\s+(?:this|it))\\s*[.!।]*$", msg, re.I)
+    remember_match = re.search(r"(?:इसे|इसे भी|ये|यह)?\s*(?:याद\s*रखना|याद\s*रखो|याद\s*कर\s*लेना|remember\s+(?:this|that)|save\s+(?:this|it))\s*[.!।]*$", msg, re.I)
     memory_saved = False
     if remember_match:
         memory_text = msg[:remember_match.start()].strip(" ,.!।-")
-        memory_text = re.sub(r"^(?:please\\s+)?(?:मुझे\\s+)?(?:याद\\s+रखना\\s+कि|remember\\s+that)\\s*", "", memory_text, flags=re.I).strip()
+        memory_text = re.sub(r"^(?:please\s+)?(?:मुझे\s+)?(?:याद\s+रखना\s+कि|remember\s+that)\s*", "", memory_text, flags=re.I).strip()
         if memory_text:
             saved = await cloudflare_memory_request(
                 "POST", _memory_owner_id(body.user_id),
