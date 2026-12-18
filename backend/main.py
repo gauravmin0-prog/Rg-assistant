@@ -505,7 +505,7 @@ async def chat(body: ChatIn):
         raise HTTPException(413, f"Message is too long. Maximum allowed length is {MAX_INPUT_CHARS} characters.")
     # Save only when the user explicitly asks RG to remember something.
     remember_match = re.search(
-        r"(?:इसे\s+भी?|यह|ये)?\s*(?:(?:हमेशा|सदा|हमेशा\s+ही)\s+)?"
+        r"(?:इसे(?:\s+भी)?|यह|ये)?\s*(?:(?:हमेशा|सदा)(?:\s+ही)?\s+)?"
         r"(?:याद\s*रखना|याद\s*रखो|याद\s*कर\s*लेना|remember\s+(?:this|that)|save\s+(?:this|it))\s*[.!।]*$",
         msg, re.I
     )
