@@ -91,7 +91,13 @@ if not result.wasSuccessful():
     runCode.addEventListener("click", () => execute(false));
     runTests.addEventListener("click", () => execute(true));
     askRg.addEventListener("click", () => {
-      const prompt = "मेरे Python कोड को debug करो। नीचे कोड और वास्तविक execution/test output है। कारण बताओ, न्यूनतम सुधार सुझाओ और updated test cases दो।\n\nCODE:\n" + code.value + "\n\nTESTS:\n" + tests.value + "\n\nEXECUTION OUTPUT:\n" + output.textContent;
+      const status = document.getElementById("rg-python-status")?.textContent || "UNKNOWN";
+      const report = output.textContent.trim();
+      if (!["COMPLETE", "EXECUTED", "ERROR", "TIMEOUT"].includes(status) || !report || report === "यहाँ वास्तविक Python output दिखाई देगा।") {
+        setStatus("पहले Code या Tests चलाएँ", "error");
+        return;
+      }
+      const prompt = "RG_PYTHON_LAB_EXECUTION_REPORT\\nExecution status: " + status + "\\nThe following output was captured from the RG browser Python Lab sandbox. You did not run it independently in chat. Distinguish code execution from unit-test execution and do not claim tests passed unless their unittest results are visible.\\n\\nCODE:\\n" + code.value + "\\n\\nTEST CASES:\\n" + tests.value + "\\n\\nCAPTURED EXECUTION OUTPUT:\\n" + report + "\\n\\nइस वास्तविक execution report का विश्लेषण करो। अगर report केवल RUN CODE का है तो उसे unit tests का PASS मत बताना। अगर output अधूरा है तो साफ बताना। कारण, न्यूनतम सुधार और आवश्यक अगला test बताओ।";
       if (typeof window.rgSendToChat === "function") {
         closeLab();
         window.rgSendToChat(prompt);
