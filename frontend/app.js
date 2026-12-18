@@ -31,7 +31,7 @@ function showWelcome(){
 function renderMessage(item){
   const d=document.createElement("div");
   d.className="bubble "+item.role;
-  d.textContent=item.text;
+  d.textContent=String(item.text||"").replace(/\\n/g,"\n");
   box.appendChild(d);
   if(item.role==="assistant" && item.text){
     const b=document.createElement("button");b.type="button";b.className="speak";b.textContent="🔊 फिर सुनें";
@@ -110,7 +110,7 @@ function speak(text,button,automatic=false){
   try{
     const synth=window.speechSynthesis;
     synth.cancel();
-    const utterance=new SpeechSynthesisUtterance(String(text||"").replace(/\*\*/g,"").replace(/\*/g,""));
+    const speechText=String(text||"").replace(/\\n/g," ").replace(/\*\*/g,"").replace(/\*/g,"").replace(/[\\p{Extended_Pictographic}\\uFE0F\\u200D\\u20E3\\u{1F1E6}-\\u{1F1FF}]/gu," ").replace(/\\s+/g," ").trim();\n    if(!speechText){if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";}return;}\n    const utterance=new SpeechSynthesisUtterance(speechText);
     const voice=getHindiVoice();
     if(voice) utterance.voice=voice;
     utterance.lang=voice?.lang||"hi-IN";
