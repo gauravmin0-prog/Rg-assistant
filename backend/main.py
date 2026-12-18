@@ -7,6 +7,11 @@ from fastapi import FastAPI, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+try:
+    from .ai_router import get_ai_response, provider_status
+except ImportError:
+    from ai_router import get_ai_response, provider_status
+
 load_dotenv()
 DB = os.getenv("DATABASE_PATH", "rg_memory.db")
 app = FastAPI(title="RG Assistant API")
@@ -40,40 +45,10 @@ class ChatIn(BaseModel):
 
 
 MAX_INPUT_CHARS = max(100, int(os.getenv("RG_MAX_INPUT_CHARS", "4000")))
-MAX_OUTPUT_TOKENS = max(64, int(os.getenv("RG_MAX_OUTPUT_TOKENS", "400")))
-
-# Small process-local circuit breaker: avoid repeatedly waiting on a failing provider.
-_PROVIDER_FAILURES = {}
-_PROVIDER_COOLDOWNS = {}
-
-def get_provider_configs():
-    return {
-        "groq": {"base": os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1").strip(), "key": os.getenv("LLM_API_KEY", "").strip(), "model": os.getenv("LLM_MODEL", "qwen/qwen3.8-27b").strip()},
-        "gemini": {"base": os.getenv("GEMINI_OPENAI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai").strip(), "key": os.getenv("GEMINI_API_KEY", "").strip(), "model": os.getenv("GEMINI_CHAT_MODEL", "gemini-2.5-flash").strip()},
-        "openrouter": {"base": os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").strip(), "key": os.getenv("OPENROUTER_API_KEY", "").strip(), "model": os.getenv("OPENROUTER_MODEL", "").strip()},
-        "cerebras": {"base": os.getenv("CEREBRAS_BASE_URL", "https://api.cerebras.ai/v1").strip(), "key": os.getenv("CEREBRAS_API_KEY", "").strip(), "model": os.getenv("CEREBRAS_MODEL", "").strip()},
-        "sambanova": {"base": os.getenv("SAMBANOVA_BASE_URL", "https://api.sambanova.ai/v1").strip(), "key": os.getenv("SAMBANOVA_API_KEY", "").strip(), "model": os.getenv("SAMBANOVA_MODEL", "").strip()},
-        "mistral": {"base": os.getenv("MISTRAL_BASE_URL", "https://api.mistral.ai/v1").strip(), "key": os.getenv("MISTRAL_API_KEY", "").strip(), "model": os.getenv("MISTRAL_MODEL", "").strip()},
-        "deepseek": {"base": os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com").strip(), "key": os.getenv("DEEPSEEK_API_KEY", "").strip(), "model": os.getenv("DEEPSEEK_MODEL", "").strip()},
-        "together": {"base": os.getenv("TOGETHER_BASE_URL", "https://api.together.xyz/v1").strip(), "key": os.getenv("TOGETHER_API_KEY", "").strip(), "model": os.getenv("TOGETHER_MODEL", "").strip()},
-    }
-
-def provider_order():
-    default = "groq,gemini,openrouter,cerebras,sambanova,mistral,deepseek,together"
-    return [x.strip().lower() for x in os.getenv("RG_AI_PROVIDER_ORDER", default).split(",") if x.strip()]
-
 def provider_public_status():
-    configs = get_provider_configs()
-    now = time.time()
-    result = []
-    for name in provider_order():
-        config = configs.get(name)
-        if not config:
-            continue
-        configured = bool(config["base"] and config["key"] and config["model"])
-        result.append({"provider": name, "configured": configured,
-                       "cooldown_seconds": max(0, int(_PROVIDER_COOLDOWNS.get(name, 0) - now))})
-    return result
+    """Free-only Groq/Gemini status for user and admin dashboards."""
+    return provider_status()
+
 
 async def generate_pollinations_free_image(prompt: str):
     """No-key classic free image API; rate-limited per IP."""
@@ -455,69 +430,22 @@ LIVE INTERNET SEARCH:
         model_messages.append({"role": "system", "content": web_context})
     model_messages.append({"role": "user", "content": msg})
 
-    # Smart Router: try configured OpenAI-compatible providers in priority order.
-    # API keys remain server-side. Only explicitly configured providers are called.
-    order = provider_order()
-    provider_configs = get_provider_configs()
-    attempted = []
-    configured_count = 0
-    reply = None
-    for provider_name in order:
-        config = provider_configs.get(provider_name)
-        if not config or not config["base"] or not config["key"] or not config["model"]:
-            continue
-        configured_count += 1
-        if _PROVIDER_COOLDOWNS.get(provider_name, 0) > time.time():
-            continue
-        attempted.append(provider_name)
-        payload = {"model": config["model"], "max_tokens": MAX_OUTPUT_TOKENS,
-                   "messages": model_messages, "temperature": 0.7}
-        headers = {"Authorization": "Bearer " + config["key"], "Content-Type": "application/json"}
-        if provider_name == "openrouter":
-            headers["HTTP-Referer"] = os.getenv("OPENROUTER_SITE_URL", "https://rg-assistant-web.onrender.com")
-            headers["X-Title"] = "RG Assistant"
-        try:
-            async with httpx.AsyncClient(timeout=90) as client:
-                response = await client.post(config["base"].rstrip("/") + "/chat/completions",
-                    headers=headers, json=payload)
-                response.raise_for_status()
-                provider_data = response.json()
-            reply = provider_data["choices"][0]["message"]["content"]
-            if not isinstance(reply, str) or not reply.strip():
-                raise RuntimeError("Provider returned an empty assistant response")
-            _PROVIDER_FAILURES.pop(provider_name, None)
-            _PROVIDER_COOLDOWNS.pop(provider_name, None)
-            record_cloud_usage(body.session_id, config["model"], provider_data.get("usage", {}), provider_name)
-            print(f"RG Smart Router selected provider: {provider_name}", flush=True)
-            break
-        except httpx.HTTPStatusError as exc:
-            status = exc.response.status_code
-            print(f"RG provider {provider_name} HTTP {status}: {exc.response.text[:500]}", flush=True)
-            _PROVIDER_FAILURES[provider_name] = _PROVIDER_FAILURES.get(provider_name, 0) + 1
-            if status == 429:
-                _PROVIDER_COOLDOWNS[provider_name] = time.time() + 300
-            elif _PROVIDER_FAILURES[provider_name] >= 2:
-                _PROVIDER_COOLDOWNS[provider_name] = time.time() + 60
-            continue
-        except httpx.RequestError as exc:
-            print(f"RG provider {provider_name} network error: {type(exc).__name__}", flush=True)
-            _PROVIDER_FAILURES[provider_name] = _PROVIDER_FAILURES.get(provider_name, 0) + 1
-            if _PROVIDER_FAILURES[provider_name] >= 2:
-                _PROVIDER_COOLDOWNS[provider_name] = time.time() + 60
-            continue
-        except Exception as exc:
-            print(f"RG provider {provider_name} response error: {type(exc).__name__}: {str(exc)[:250]}", flush=True)
-            _PROVIDER_FAILURES[provider_name] = _PROVIDER_FAILURES.get(provider_name, 0) + 1
-            if _PROVIDER_FAILURES[provider_name] >= 2:
-                _PROVIDER_COOLDOWNS[provider_name] = time.time() + 60
-            continue
+    # Free-only Smart Router: Groq -> Gemini -> safe fallback.
+    ai_result = await get_ai_response(model_messages)
+    reply = ai_result["reply"]
+    if ai_result.get("fallback"):
+        raise HTTPException(
+            503,
+            "Groq और Gemini अभी उपलब्ध नहीं हैं या उनकी free limits पूरी हैं। कुछ देर बाद फिर कोशिश करें।"
+        )
+    record_cloud_usage(
+        body.session_id,
+        ai_result["model"] or "unknown",
+        ai_result.get("usage", {}),
+        ai_result["provider"] or "unknown",
+    )
+    print(f"RG Free Router selected provider: {ai_result['provider']}", flush=True)
 
-    if reply is None:
-        if configured_count == 0:
-            raise HTTPException(503, "RG में अभी कोई AI provider configured नहीं है। Server environment में provider API key और model सेट करें।")
-        if not attempted:
-            raise HTTPException(503, "सभी configured AI providers थोड़ी देर के लिए cooldown में हैं। कुछ समय बाद फिर कोशिश करें।")
-        raise HTTPException(503, "RG के सभी configured AI providers अभी unavailable हैं या उनकी limits पूरी हैं। थोड़ी देर बाद फिर कोशिश करें।")
     reply = reply.strip()
 
     with closing(sqlite3.connect(DB)) as con:
