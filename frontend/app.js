@@ -159,6 +159,10 @@ async function sendImage(prompt){
     image.loading="lazy";
     image.style.cssText="display:block;width:100%;max-width:640px;border-radius:14px;margin:10px 0;";
     waiting.appendChild(image);
+    const source=document.createElement("small");
+    source.textContent="Provider: "+(j.provider||"Image service")+(j.model?" • "+j.model:"");
+    source.style.cssText="display:block;opacity:.65;font-size:12px;margin-top:6px;";
+    waiting.appendChild(source);
     box.scrollTop=box.scrollHeight;
   }catch(e){
     waiting.textContent="इमेज नहीं बन पाई: "+e.message;
