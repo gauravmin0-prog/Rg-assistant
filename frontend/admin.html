@@ -30,7 +30,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 </section></main>
 <script src="config.js"></script>
 <script>
-const API=(window.RG_CONFIG?.API_BASE_URL||"").replace(/\\/$/,"");
+const API=(window.RG_CONFIG?.API_BASE_URL||"").replace(/\/$/,"");
 let ownerToken="";
 const $=id=>document.getElementById(id);
 function cell(tag,text,className){const el=document.createElement(tag);el.textContent=String(text??"");if(className)el.className=className;return el;}
