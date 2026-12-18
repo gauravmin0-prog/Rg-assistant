@@ -26,7 +26,7 @@ async function refresh(){
   items.forEach(p=>{
    const card=document.createElement("div");card.className="provider";
    const name=document.createElement("strong");name.textContent=p.provider;
-   const state=document.createElement("span");state.className="state"+(p.configured?" ready":"");state.textContent=p.configured?"Configured":"Not configured";
+   const state=document.createElement("span");state.className="state"+(p.configured?" ready":"");state.textContent=!p.configured?"Not configured":(p.cooldown_seconds>0?"Retry in "+p.cooldown_seconds+"s":"Configured");
    card.append(name,state);root.append(card);
   });
   $("updated").textContent="अंतिम जाँच: "+new Date().toLocaleString("hi-IN");
