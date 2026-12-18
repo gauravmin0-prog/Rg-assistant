@@ -460,11 +460,13 @@ LIVE INTERNET SEARCH:
     order = provider_order()
     provider_configs = get_provider_configs()
     attempted = []
+    configured_count = 0
     reply = None
     for provider_name in order:
         config = provider_configs.get(provider_name)
         if not config or not config["base"] or not config["key"] or not config["model"]:
             continue
+        configured_count += 1
         if _PROVIDER_COOLDOWNS.get(provider_name, 0) > time.time():
             continue
         attempted.append(provider_name)
@@ -511,8 +513,10 @@ LIVE INTERNET SEARCH:
             continue
 
     if reply is None:
-        if not attempted:
+        if configured_count == 0:
             raise HTTPException(503, "RG में अभी कोई AI provider configured नहीं है। Server environment में provider API key और model सेट करें।")
+        if not attempted:
+            raise HTTPException(503, "सभी configured AI providers थोड़ी देर के लिए cooldown में हैं। कुछ समय बाद फिर कोशिश करें।")
         raise HTTPException(503, "RG के सभी configured AI providers अभी unavailable हैं या उनकी limits पूरी हैं। थोड़ी देर बाद फिर कोशिश करें।")
     reply = reply.strip()
 
