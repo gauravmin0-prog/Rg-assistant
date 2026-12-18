@@ -1,3 +1,4 @@
+# RG Premium 2.1 frontend-compatible release marker (no backend behavior change)
 import os, sqlite3, time, base64, ast, operator, re, asyncio, secrets, hashlib
 from contextlib import closing
 from urllib.parse import quote
