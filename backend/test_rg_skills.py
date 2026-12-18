@@ -1,5 +1,5 @@
 import unittest
-from rg_skills import select_skills, public_skill_catalog
+from backend.rg_skills import select_skills, public_skill_catalog
 
 class SkillRouterTests(unittest.TestCase):
     def test_coding_also_selects_planning(self):
