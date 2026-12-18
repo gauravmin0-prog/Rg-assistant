@@ -21,11 +21,9 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
                 "choices": [{"message": {"content": "Namaste"}}],
                 "usage": {"total_tokens": 7},
             })
-        transport = httpx.MockTransport(handler)
-        async with httpx.AsyncClient(transport=transport) as client, patch.dict(
-            os.environ, {"LLM_API_KEY": "test-groq", "GEMINI_API_KEY": "test-gemini"}
-        ):
-            result = await ai_router.get_ai_response([{"role": "user", "content": "hi"}], client)
+        with patch.dict(os.environ, {"LLM_API_KEY": "test-groq", "GEMINI_API_KEY": "test-gemini"}):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                result = await ai_router.get_ai_response([{"role": "user", "content": "hi"}], client)
         self.assertEqual(result["provider"], "groq")
         self.assertEqual(result["reply"], "Namaste")
         self.assertFalse(result["fallback"])
@@ -40,18 +38,16 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
                 "model": "test-gemini-model",
                 "choices": [{"message": {"content": "Gemini reply"}}],
             })
-        transport = httpx.MockTransport(handler)
-        async with httpx.AsyncClient(transport=transport) as client, patch.dict(
-            os.environ, {"LLM_API_KEY": "test-groq", "GEMINI_API_KEY": "test-gemini"}
-        ):
-            result = await ai_router.get_ai_response([{"role": "user", "content": "hi"}], client)
+        with patch.dict(os.environ, {"LLM_API_KEY": "test-groq", "GEMINI_API_KEY": "test-gemini"}):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                result = await ai_router.get_ai_response([{"role": "user", "content": "hi"}], client)
         self.assertEqual(result["provider"], "gemini")
         self.assertIn("api.groq.com", calls)
         self.assertGreater(ai_router.cooldown_until["groq"], time.monotonic())
         self.assertEqual(ai_router.last_error["groq"], "rate_limited")
 
     async def test_no_configured_providers_returns_safe_fallback(self):
-        with patch.dict(os.environ, {"LLM_API_KEY": "", "GEMINI_API_KEY": ""}, clear=False):
+        with patch.dict(os.environ, {"LLM_API_KEY": "", "GEMINI_API_KEY": ""}):
             result = await ai_router.get_ai_response([])
         self.assertTrue(result["fallback"])
         self.assertIsNone(result["provider"])
@@ -64,10 +60,9 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(200, json={
                 "choices": [{"message": {"content": "ok"}}]
             })
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client, patch.dict(
-            os.environ, {"LLM_API_KEY": "test-groq", "GEMINI_API_KEY": "test-gemini"}
-        ):
-            result = await ai_router.get_ai_response([], client)
+        with patch.dict(os.environ, {"LLM_API_KEY": "test-groq", "GEMINI_API_KEY": "test-gemini"}):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                result = await ai_router.get_ai_response([], client)
         self.assertEqual(result["provider"], "gemini")
         self.assertEqual(calls, ["generativelanguage.googleapis.com"])
 
