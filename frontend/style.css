@@ -94,3 +94,9 @@ footer{height:36px;flex-shrink:0;display:flex;align-items:center;justify-content
 .rg-python-output{min-height:100px;max-height:230px;overflow:auto;margin:8px 0;padding:12px;border:1px solid #ffffff20;border-radius:12px;background:#05030a;color:#d1fae5;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
 .rg-python-foot{margin:8px 0 0;color:#a995ba;font-size:10px;line-height:1.5}
 @media(max-width:480px){.rg-python-panel{padding:12px;border-radius:16px}.rg-python-panel textarea{min-height:160px}.rg-python-actions button{flex:1}.rg-python-head strong{font-size:17px}}
+
+
+/* Copy action for each chat message */
+.copy-message{display:inline-flex;align-items:center;gap:6px;margin-top:9px;padding:6px 11px;border:1px solid #a855f766;border-radius:10px;background:#28123d;color:#e9d5ff;font-size:11px;line-height:1.4;cursor:pointer;touch-action:manipulation}
+.copy-message:active{transform:scale(.97);background:#4c1d95}
+.copy-message:focus-visible{outline:2px solid #e879f9;outline-offset:2px}
