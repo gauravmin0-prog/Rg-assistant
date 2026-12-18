@@ -225,3 +225,31 @@ input,.mic-button,.send,.new-chat{transition:border-color .2s ease,box-shadow .2
  .word-rg>span:first-child{opacity:1!important}
  .word-rg>span:nth-child(2){opacity:1!important}
 }
+
+
+/* Single-element sequential RG typewriter: prevents overlapping words */
+.core-orb .logo-typewriter{
+ position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+ width:100%;height:100%;padding:0 8px;white-space:nowrap;
+ opacity:1;transform:translateY(0) scale(1);filter:none;
+ animation:none!important;transition:opacity .55s ease,transform .55s ease;
+ font-family:Georgia,'Times New Roman',serif;font-weight:900;
+}
+.core-orb .logo-typewriter.logo-rg{
+ font-family:Arial,sans-serif;font-size:clamp(48px,15vw,64px);
+ letter-spacing:2px;color:#fff;
+ text-shadow:0 0 10px #f5d0fe,0 0 24px #d879ff,0 3px 12px #4c1d95;
+}
+.core-orb .logo-typewriter.logo-redgold{
+ font-size:clamp(22px,6vw,30px);letter-spacing:1px;
+ background:linear-gradient(110deg,#fff4c2 5%,#facc15 35%,#fff0a6 55%,#d97706 90%);
+ -webkit-background-clip:text;background-clip:text;color:transparent;
+ filter:drop-shadow(0 0 9px #f59e0b88);
+}
+.core-orb .logo-typewriter.logo-number{
+ font-family:Arial,sans-serif;font-size:clamp(32px,9vw,42px);
+ letter-spacing:4px;font-variant-numeric:tabular-nums;
+ background:linear-gradient(180deg,#fff 0%,#e9d5ff 35%,#a855f7 100%);
+ -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.core-orb .logo-typewriter.logo-fade{opacity:0;transform:translateY(-5px) scale(.96)}
