@@ -148,3 +148,21 @@ input,.mic-button,.send,.new-chat{transition:border-color .2s ease,box-shadow .2
  .ring-one,.ring-two,.core-orb::after,.core-spark,.core-wrap::before,.core-wrap::after,.sound-bars i{animation:none!important}
  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important}
 }
+
+
+/* RG identity sequence: RG -> Red Gold -> 13740 -> repeat */
+.core-orb{overflow:hidden;position:relative}
+.core-word{position:absolute;inset:0;display:grid;place-items:center;width:100%;height:100%;padding:0 8px;white-space:nowrap;text-align:center;opacity:0;transform:scale(.82);animation:rg-word-cycle 9s ease-in-out infinite;font-size:inherit;letter-spacing:inherit}
+.word-rg{animation-delay:0s;font-size:1em;letter-spacing:-2px}
+.word-redgold{animation-delay:3s;font-size:clamp(19px,5.4vw,27px);letter-spacing:-.7px}
+.word-number{animation-delay:6s;font-size:clamp(27px,7vw,36px);letter-spacing:1px;font-variant-numeric:tabular-nums}
+@keyframes rg-word-cycle{
+  0%,4%{opacity:0;transform:scale(.82)}
+  10%,25%{opacity:1;transform:scale(1)}
+  31%,100%{opacity:0;transform:scale(1.12)}
+}
+@media(prefers-reduced-motion:reduce){
+ .core-word{animation:none!important}
+ .word-rg{opacity:1!important;transform:none!important}
+ .word-redgold,.word-number{display:none!important}
+}
