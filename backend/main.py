@@ -10,9 +10,11 @@ from pydantic import BaseModel
 try:
     from .ai_router import get_ai_response, provider_status
     from .rg_skills import select_skills, public_skill_catalog
+    from .rg_workflows import build_workflow
 except ImportError:
     from ai_router import get_ai_response, provider_status
     from rg_skills import select_skills, public_skill_catalog
+    from rg_workflows import build_workflow
 
 load_dotenv()
 DB = os.getenv("DATABASE_PATH", "rg_memory.db")
@@ -429,6 +431,7 @@ async def chat(body: ChatIn):
         con.commit()
     web_context = await tavily_search(msg) if needs_live_search(msg) else ""
     active_skills = select_skills(msg)
+    active_workflow = build_workflow([skill["id"] for skill in active_skills])
     model_messages = [{"role": "system", "content": """You are RG, a warm, gentle, friendly FEMALE personal assistant. Your personality is soft-spoken, sweet, caring, calm, respectful and naturally cheerful — like a kind real-life companion, never robotic, rude, bossy, overly formal or harsh.
 
 LANGUAGE AND VOICE:
@@ -453,6 +456,13 @@ LIVE INTERNET SEARCH:
             f"- {skill['name']}: {skill['instruction']}" for skill in active_skills
         )
         model_messages.append({"role": "system", "content": skill_note})
+    model_messages.append({
+        "role": "system",
+        "content": "ACTIVE RG WORKFLOW (follow these stages; report only actions actually completed):\\n"
+                   + active_workflow["title"] + "\\n"
+                   + "\\n".join(f"- {stage['label']}" for stage in active_workflow["stages"])
+                   + "\\nBoundaries: " + " ".join(active_workflow["boundaries"]),
+    })
     if web_context:
         model_messages.append({"role": "system", "content": web_context})
     model_messages.append({"role": "user", "content": msg})
@@ -483,6 +493,8 @@ LIVE INTERNET SEARCH:
         "provider": ai_result.get("provider"),
         "model": ai_result.get("model"),
         "fallback": bool(ai_result.get("fallback", False)),
+        "active_skills": [skill["id"] for skill in active_skills],
+        "workflow": active_workflow["id"],
     }
 
 
