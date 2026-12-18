@@ -54,7 +54,7 @@ async def generate_pollinations_free_image(prompt: str):
     """No-key classic free image API; rate-limited per IP."""
     url = "https://image.pollinations.ai/prompt/" + quote(prompt, safe="")
     # Keep panoramic prompts panoramic instead of forcing every result to a square.
-    wide = bool(re.search(r"(16\\s*:\\s*9|panoramic|wide|landscape)", prompt, re.I))
+    wide = bool(re.search(r"(16\s*:\s*9|panoramic|wide|landscape)", prompt, re.I))
     width, height = (1024, 576) if wide else (768, 768)
     async with httpx.AsyncClient(timeout=100, follow_redirects=True) as client:
         response = await client.get(url, params={"width": width, "height": height, "nologo": "true"})
@@ -473,7 +473,7 @@ class ImageIn(BaseModel):
 
 async def prepare_image_prompt(raw_prompt: str) -> str:
     """Compress oversized image prompts while preserving their essential requirements."""
-    prompt = re.sub(r"\\s+", " ", str(raw_prompt or "")).strip()
+    prompt = re.sub(r"\s+", " ", str(raw_prompt or "")).strip()
     if len(prompt) <= 1800:
         return prompt
     compact = await get_ai_response([
@@ -487,7 +487,7 @@ async def prepare_image_prompt(raw_prompt: str) -> str:
     ])
     if compact.get("fallback"):
         raise HTTPException(503, "Prompt बहुत लंबा है और free AI अभी उसे छोटा नहीं कर सका। छोटा prompt भेजें या बाद में कोशिश करें।")
-    optimized = re.sub(r"\\s+", " ", str(compact.get("reply") or "")).strip().strip(chr(34))
+    optimized = re.sub(r"\s+", " ", str(compact.get("reply") or "")).strip().strip(chr(34))
     if not optimized or len(optimized) > 1800:
         raise HTTPException(422, "Prompt को सुरक्षित रूप से 1800 characters में व्यवस्थित नहीं किया जा सका। छोटा prompt भेजें।")
     return optimized
@@ -535,7 +535,7 @@ async def generate_image(body: ImageIn):
                     headers={"Content-Type": "application/json"},
                     json={
                         "contents": [{"role": "user", "parts": [{"text": "Generate an image. Return an image, not just a text description. " + prompt}]}],
-                        "generationConfig": {"responseModalities": ["TEXT", "IMAGE"], "imageConfig": {"aspectRatio": "16:9"} if re.search(r"(16\\s*:\\s*9|panoramic|wide|landscape)", prompt, re.I) else {}}
+                        "generationConfig": {"responseModalities": ["TEXT", "IMAGE"], "imageConfig": {"aspectRatio": "16:9"} if re.search(r"(16\s*:\s*9|panoramic|wide|landscape)", prompt, re.I) else {}}
                     }
                 )
                 response.raise_for_status()
