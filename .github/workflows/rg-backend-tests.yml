@@ -24,4 +24,4 @@ jobs:
       - name: Install backend requirements
         run: python -m pip install -r backend/requirements.txt
       - name: Run RG unit tests
-        run: python -m unittest backend.test_ai_router backend.test_rg_skills
+        run: python -m unittest backend.test_ai_router backend.test_rg_skills backend.test_rg_workflows
