@@ -3,7 +3,7 @@
 
   const PYODIDE_VERSION = "0.27.7";
   const MAX_SOURCE_CHARS = 20000;
-  const RUN_TIMEOUT_MS = 12000;
+  const RUN_TIMEOUT_MS = 90000;
   let activeFrame = null;
   let runTimer = null;
   let busy = false;
@@ -207,7 +207,7 @@ if not result.wasSuccessful():
         window.removeEventListener("message", onMessage);
         stopSandbox();
         const out = document.getElementById("rg-python-output");
-        if (out) out.textContent += "\nTIMEOUT: 12 सेकंड की सीमा पार हुई; sandbox बंद कर दिया गया।";
+        if (out) out.textContent += "\nTIMEOUT: 90 सेकंड की सीमा पार हुई; sandbox बंद कर दिया गया।";
         setStatus("TIMEOUT", "error");
         reject(new Error("Execution timed out"));
       }, RUN_TIMEOUT_MS);
