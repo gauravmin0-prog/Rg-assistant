@@ -56,6 +56,26 @@ function newSession(){
   chatMessages=[];saveChat();showWelcome();
   if(currentAudio){currentAudio.pause();currentAudio=null;}
 }
+async function loadAiNetworkStatus(){
+  const badge=document.querySelector("#ai-network-status");
+  if(!badge)return;
+  try{
+    const response=await fetch(API+"/api/ai-status",{cache:"no-store"});
+    if(!response.ok)throw new Error("status unavailable");
+    const data=await response.json();
+    const providers=data.providers||[];
+    const ready=providers.filter(p=>p.configured);
+    badge.textContent=ready.length+" AI configured";
+    badge.title=ready.length
+      ? "Configured providers: "+ready.map(p=>p.provider).join(", ")+" (live availability is checked when a request runs)"
+      : "अभी कोई AI provider configured नहीं है";
+    badge.classList.toggle("is-empty",ready.length===0);
+  }catch(e){
+    badge.textContent="AI नेटवर्क स्थिति अज्ञात";
+    badge.title="AI network status could not be loaded";
+    badge.classList.add("is-empty");
+  }
+}
 async function loadChat(){
   try{
     const saved=localStorage.getItem(storageKey());
@@ -194,4 +214,5 @@ box.addEventListener("click",e=>{const tile=e.target.closest("[data-tool]");if(!
 document.querySelector(".menu-mark").onclick=()=>openTool("tools");
 let deferred;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;const b=document.querySelector("#install");b.hidden=false;b.onclick=()=>deferred.prompt();});
 loadChat();
+loadAiNetworkStatus();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
