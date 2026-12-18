@@ -147,7 +147,7 @@ def prepare_hindi_speech(text: str) -> str:
         str(text or ""),
     )
     # Convert escaped newline markers to spacing before speech synthesis.
-    spoken = spoken.replace(r"\\n", " ").replace("\\n", " ")
+    spoken = spoken.replace(r"\n", " ").replace("\n", " ")
     def replace_number(match):
         raw = match.group(0).replace(",", "")
         try:
@@ -156,7 +156,7 @@ def prepare_hindi_speech(text: str) -> str:
         except ValueError:
             pass
         return raw
-    spoken = re.sub(r"(?<![\w.])\d{1,3}(?:,\d{2,3})*(?![\w.])|(?<![\w.])\d+(?![\w.])", replace_number, text)
+    spoken = re.sub(r"(?<![\w.])\d{1,3}(?:,\d{2,3})*(?![\w.])|(?<![\w.])\d+(?![\w.])", replace_number, spoken)
     for symbol, words in [("×","गुणा"),("*","गुणा"),("÷","भाग"),("/","भाग"),("+","जोड़"),("−","माइनस"),("-","माइनस"),("=","बराबर"),("%","प्रतिशत"),("₹","रुपये")]:
         spoken = spoken.replace(symbol, " " + words + " ")
     spoken = re.sub(r"\s+", " ", spoken).strip()
