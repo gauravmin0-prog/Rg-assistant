@@ -141,8 +141,8 @@ def prepare_hindi_speech(text: str) -> str:
     # Remove emoji pictographs/flags and invisible emoji joiners from speech only.
     # Keep the original chat text untouched for on-screen display.
     spoken = re.sub(
-        r"[\\U0001F000-\\U0001FAFF\\U0001FC00-\\U0001FFFF\\U00002600-\\U000027BF"
-        r"\\U0001F1E6-\\U0001F1FF\\uFE0F\\u200D\\u20E3]",
+        r"[\U0001F000-\U0001FAFF\U0001FC00-\U0001FFFF\U00002600-\U000027BF"
+        r"\U0001F1E6-\U0001F1FF\uFE0F\u200D\u20E3]",
         " ",
         str(text or ""),
     )
