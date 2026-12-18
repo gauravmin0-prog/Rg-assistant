@@ -1,6 +1,12 @@
 const API=(window.RG_CONFIG?.API_BASE_URL||"").replace(/\/$/,"");
 const box=document.querySelector("#messages"),form=document.querySelector("#composer"),input=document.querySelector("#prompt");
 const SESSION_KEY="rg_current_session_v1";
+const USER_KEY="rg_persistent_user_v1";
+let userId=localStorage.getItem(USER_KEY);
+if(!userId){
+  userId=window.crypto?.randomUUID?.()||("rg-user-"+Date.now()+"-"+Math.random().toString(16).slice(2));
+  localStorage.setItem(USER_KEY,userId);
+}
 let sessionId=localStorage.getItem(SESSION_KEY)||"default";
 let chatMessages=[];
 let currentAudio=null;
@@ -253,7 +259,7 @@ async function send(text){
   setCoreState("thinking");
   const waiting=document.createElement("div");waiting.className="bubble assistant";waiting.textContent="सोच रही हूँ…";box.appendChild(waiting);box.scrollTop=box.scrollHeight;
   try{
-    const r=await fetch(API+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text,session_id:sessionId})});
+    const r=await fetch(API+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text,session_id:sessionId,user_id:userId})});
     const j=await r.json();if(!r.ok)throw Error(j.detail||"Server error");
     let reply=String(j.reply||"").trim();
     const isFirstAssistant=!chatMessages.some(m=>m.role==="assistant");
