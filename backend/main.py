@@ -504,7 +504,11 @@ async def chat(body: ChatIn):
     if len(msg) > MAX_INPUT_CHARS:
         raise HTTPException(413, f"Message is too long. Maximum allowed length is {MAX_INPUT_CHARS} characters.")
     # Save only when the user explicitly asks RG to remember something.
-    remember_match = re.search(r"(?:इसे|इसे भी|ये|यह)?\s*(?:याद\s*रखना|याद\s*रखो|याद\s*कर\s*लेना|remember\s+(?:this|that)|save\s+(?:this|it))\s*[.!।]*$", msg, re.I)
+    remember_match = re.search(
+        r"(?:इसे\s+भी?|यह|ये)?\s*(?:(?:हमेशा|सदा|हमेशा\s+ही)\s+)?"
+        r"(?:याद\s*रखना|याद\s*रखो|याद\s*कर\s*लेना|remember\s+(?:this|that)|save\s+(?:this|it))\s*[.!।]*$",
+        msg, re.I
+    )
     memory_saved = False
     if remember_match:
         memory_text = msg[:remember_match.start()].strip(" ,.!।-")
@@ -514,7 +518,8 @@ async def chat(body: ChatIn):
                 "POST", _memory_owner_id(body.user_id),
                 payload={"memory": memory_text[:2000], "category": "user"},
             )
-            memory_saved = isinstance(saved, dict) and bool(saved.get("memory") or saved.get("success") or saved.get("id"))
+            # Worker returns {ok: true, id: ...} after the D1 INSERT succeeds.
+            memory_saved = isinstance(saved, dict) and bool(saved.get("ok") or saved.get("success") or saved.get("id") or saved.get("memory"))
     math_reply = _math_reply(msg)
     if math_reply:
         with closing(sqlite3.connect(DB)) as con:
