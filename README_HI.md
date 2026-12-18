@@ -22,7 +22,9 @@ Superpowers-style Planning, and Skill Creator.
   Claude/API access. Provider access remains Groq -> Gemini with the free-first policy.
 - Skill, workflow, and router unit tests run in GitHub Actions via `.github/workflows/rg-backend-tests.yml`.
 - The software workflow is a structured inspect → plan → implement → test → report process. RG must not claim it edited a repository or ran tests unless an actual connected tool performed that action.
-- RG's own backend does not yet have GitHub write credentials or a sandboxed code-execution service. Autonomous code edits from inside the RG chat require a separately secured GitHub App/OAuth integration and isolated runner; do not place a personal access token in chat or expose it to the model.
+- The frontend includes RG Python Lab (`frontend/python-lab.js`): Pyodide runs Python in a sandboxed, opaque-origin iframe with a 12-second timeout, 20,000-character input cap, no local file access, and CSP-restricted network access. The Python runtime loads from jsDelivr on first use; internet/CDN access is required. Only the standard library is supported by default; package installation is not enabled.
+- The Python Lab can run code, run editable `unittest` cases, display stdout/stderr/errors, and send code plus observed output to RG for debugging. This is browser-side execution, not server-side execution and not autonomous repository editing. The iframe is discarded after each run. Never treat model-generated expected output as an executed test.
+- Autonomous code edits from inside RG chat still require a separately secured GitHub App/OAuth integration and a separately isolated CI runner; do not place a personal access token in chat or expose it to the model.
 
 ## Backend setup
 Use Python 3.11+ on a server/computer:
