@@ -413,7 +413,7 @@ async def chat(body: ChatIn):
             con.execute("INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)", ("user", msg, int(time.time()), body.session_id))
             con.execute("INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)", ("assistant", math_reply, int(time.time()), body.session_id))
             con.commit()
-        return {"reply": math_reply}
+        return {"reply": math_reply, "provider": "local", "model": "RG Calculator", "fallback": False}
     with closing(sqlite3.connect(DB)) as con:
         rows = con.execute("SELECT role, content FROM messages WHERE session_id=? ORDER BY id DESC LIMIT 16", (body.session_id,)).fetchall()
         context = [{"role": r, "content": c} for r, c in reversed(rows)]
@@ -464,7 +464,12 @@ LIVE INTERNET SEARCH:
     with closing(sqlite3.connect(DB)) as con:
         con.execute("INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)", ("assistant", reply, int(time.time()), body.session_id))
         con.commit()
-    return {"reply": reply}
+    return {
+        "reply": reply,
+        "provider": ai_result.get("provider"),
+        "model": ai_result.get("model"),
+        "fallback": bool(ai_result.get("fallback", False)),
+    }
 
 
 class ImageIn(BaseModel):
