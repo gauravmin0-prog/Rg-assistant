@@ -53,8 +53,11 @@ def provider_public_status():
 async def generate_pollinations_free_image(prompt: str):
     """No-key classic free image API; rate-limited per IP."""
     url = "https://image.pollinations.ai/prompt/" + quote(prompt, safe="")
+    # Keep panoramic prompts panoramic instead of forcing every result to a square.
+    wide = bool(re.search(r"(16\\s*:\\s*9|panoramic|wide|landscape)", prompt, re.I))
+    width, height = (1024, 576) if wide else (768, 768)
     async with httpx.AsyncClient(timeout=100, follow_redirects=True) as client:
-        response = await client.get(url, params={"width": 768, "height": 768, "nologo": "true"})
+        response = await client.get(url, params={"width": width, "height": height, "nologo": "true"})
         response.raise_for_status()
         content_type = response.headers.get("content-type", "image/jpeg").split(";")[0]
         if not content_type.startswith("image/"): raise RuntimeError("Pollinations did not return an image")
@@ -467,6 +470,29 @@ LIVE INTERNET SEARCH:
 class ImageIn(BaseModel):
     prompt: str
 
+
+async def prepare_image_prompt(raw_prompt: str) -> str:
+    """Compress oversized image prompts while preserving their essential requirements."""
+    prompt = re.sub(r"\\s+", " ", str(raw_prompt or "")).strip()
+    if len(prompt) <= 1800:
+        return prompt
+    compact = await get_ai_response([
+        {"role": "system", "content": (
+            "Compress this image prompt to at most 1700 characters. Preserve every named deity, "
+            "the number/group of subjects, foreground/background hierarchy, important visual "
+            "attributes, aspect ratio, style, and negative constraints. Remove repetition only. "
+            "Do not invent subjects or alter religious iconography. Return ONLY the prompt."
+        )},
+        {"role": "user", "content": prompt},
+    ])
+    if compact.get("fallback"):
+        raise HTTPException(503, "Prompt बहुत लंबा है और free AI अभी उसे छोटा नहीं कर सका। छोटा prompt भेजें या बाद में कोशिश करें।")
+    optimized = re.sub(r"\\s+", " ", str(compact.get("reply") or "")).strip().strip(chr(34))
+    if not optimized or len(optimized) > 1800:
+        raise HTTPException(422, "Prompt को सुरक्षित रूप से 1800 characters में व्यवस्थित नहीं किया जा सका। छोटा prompt भेजें।")
+    return optimized
+
+
 @app.get("/api/cloudflare-check")
 async def cloudflare_check():
     token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
@@ -496,8 +522,7 @@ async def generate_image(body: ImageIn):
     prompt = body.prompt.strip()
     if not prompt:
         raise HTTPException(400, "Image prompt is empty")
-    if len(prompt) > 1800:
-        raise HTTPException(413, "Image prompt is too long (maximum 1800 characters).")
+    prompt = await prepare_image_prompt(prompt)
     # Prefer Gemini image generation when configured; keep Cloudflare as fallback.
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
     if gemini_key:
@@ -510,7 +535,7 @@ async def generate_image(body: ImageIn):
                     headers={"Content-Type": "application/json"},
                     json={
                         "contents": [{"role": "user", "parts": [{"text": "Generate an image. Return an image, not just a text description. " + prompt}]}],
-                        "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]}
+                        "generationConfig": {"responseModalities": ["TEXT", "IMAGE"], "imageConfig": {"aspectRatio": "16:9"} if re.search(r"(16\\s*:\\s*9|panoramic|wide|landscape)", prompt, re.I) else {}}
                     }
                 )
                 response.raise_for_status()
@@ -564,7 +589,7 @@ async def generate_image(body: ImageIn):
         image_data = result.get("image") if isinstance(result, dict) else result
         if not image_data or not isinstance(image_data, str):
             raise HTTPException(502, "Image provider ने usable image नहीं लौटाई।")
-        return {"image_base64": image_data, "mime_type": "image/png", "model": "@cf/black-forest-labs/flux-1-schnell"}
+        return {"image_base64": image_data, "mime_type": "image/png", "model": "@cf/black-forest-labs/flux-1-schnell", "provider": "Cloudflare Workers AI"}
     except HTTPException:
         raise
     except httpx.HTTPStatusError as exc:
