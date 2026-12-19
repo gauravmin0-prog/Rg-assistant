@@ -99,3 +99,9 @@
 - If health check or retry fails, the UI gives a more specific diagnostic and preserves the message in local chat history for manual resend.
 - Best-effort recovery only; it cannot guarantee recovery from Render outages, provider limits, CORS/configuration faults, or network loss. POST retry can theoretically duplicate a request if the first request reached the backend but its response was lost; backend idempotency is not implemented yet.
 - Staging branch only. Production was not changed. Validate with a real chat request, not health check alone.
+
+## Backend reliability hardening (2026-12-19)
+- Fixed the missing `classify_conversation_context` import in both package and Render top-level fallback import paths; this was the confirmed cause of the prior `/api/chat` NameError while `/api/health` stayed healthy.
+- Chat history now writes the user+assistant pair only after a successful response (local calculator still writes immediately), avoiding orphaned user-only turns when AI providers fail.
+- Knowledge-graph enrichment errors are isolated and logged by exception type so an optional graph write cannot fail an otherwise usable chat request.
+- Staging deployment and automated policy checks are pending verification for this commit. A successful health check alone is not proof that `/api/chat` works. Production remains untouched.
