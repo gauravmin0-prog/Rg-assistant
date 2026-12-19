@@ -57,10 +57,51 @@ export default {
         return Response.json({ok:true,linked:true}, {headers});
       }
 
+      const resolvedOwner = await resolveOwner(owner);
+
+      // Additive hybrid Knowledge Graph; existing memory records remain intact.
+      await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS memory_entities (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, entity_type TEXT NOT NULL, canonical_name TEXT NOT NULL, display_name TEXT NOT NULL, metadata_json TEXT NOT NULL DEFAULT '{}', source_memory_id TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(owner_id, entity_type, canonical_name))").run();
+      await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_memory_entities_owner ON memory_entities(owner_id, entity_type)").run();
+      await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS memory_relations (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, source_entity_id TEXT NOT NULL, relation_type TEXT NOT NULL, target_entity_id TEXT NOT NULL, source_memory_id TEXT, confidence REAL NOT NULL DEFAULT 0.8, created_at INTEGER NOT NULL, UNIQUE(owner_id, source_entity_id, relation_type, target_entity_id))").run();
+      await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_memory_relations_owner ON memory_relations(owner_id)").run();
+
+      if (url.pathname === "/graph" && request.method === "GET") {
+        const entities = await env.MEMORIES_DB.prepare("SELECT id,entity_type,canonical_name,display_name,metadata_json,source_memory_id,created_at,updated_at FROM memory_entities WHERE owner_id=? ORDER BY updated_at DESC LIMIT 300").bind(resolvedOwner).all();
+        const relations = await env.MEMORIES_DB.prepare("SELECT id,source_entity_id,relation_type,target_entity_id,source_memory_id,confidence,created_at FROM memory_relations WHERE owner_id=? ORDER BY created_at DESC LIMIT 500").bind(resolvedOwner).all();
+        return Response.json({entities: entities.results || [], relations: relations.results || []}, {headers});
+      }
+
+      if (url.pathname === "/graph/entity" && request.method === "POST") {
+        const body = await request.json();
+        const entityType = String(body.entity_type || "person").trim().toLowerCase().slice(0, 40);
+        const displayName = String(body.display_name || "").trim().slice(0, 160);
+        const canonicalName = String(body.canonical_name || displayName).trim().toLowerCase().slice(0, 160);
+        if (!displayName || !canonicalName || !/^[\p{L}\p{N} _.-]+$/u.test(displayName)) return Response.json({error:"Invalid entity"}, {status:400,headers});
+        const id = crypto.randomUUID();
+        const now = Math.floor(Date.now()/1000);
+        await env.MEMORIES_DB.prepare("INSERT INTO memory_entities(id,owner_id,entity_type,canonical_name,display_name,metadata_json,source_memory_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(owner_id,entity_type,canonical_name) DO UPDATE SET display_name=excluded.display_name,metadata_json=excluded.metadata_json,source_memory_id=COALESCE(excluded.source_memory_id,memory_entities.source_memory_id),updated_at=excluded.updated_at").bind(id,resolvedOwner,entityType,canonicalName,displayName,JSON.stringify(body.metadata && typeof body.metadata==="object" ? body.metadata : {}),String(body.source_memory_id || "").slice(0,80)||null,now,now).run();
+        const row = await env.MEMORIES_DB.prepare("SELECT id,entity_type,canonical_name,display_name FROM memory_entities WHERE owner_id=? AND entity_type=? AND canonical_name=?").bind(resolvedOwner,entityType,canonicalName).first();
+        return Response.json({ok:true,entity:row}, {status:201,headers});
+      }
+
+      if (url.pathname === "/graph/relation" && request.method === "POST") {
+        const body = await request.json();
+        const sourceId=String(body.source_entity_id || ""), targetId=String(body.target_entity_id || "");
+        const relationType=String(body.relation_type || "").trim().toLowerCase().slice(0,60);
+        if (!sourceId || !targetId || sourceId===targetId || !/^[a-z0-9_-]{2,60}$/.test(relationType)) return Response.json({error:"Invalid relation"}, {status:400,headers});
+        const source=await env.MEMORIES_DB.prepare("SELECT id FROM memory_entities WHERE id=? AND owner_id=?").bind(sourceId,resolvedOwner).first();
+        const target=await env.MEMORIES_DB.prepare("SELECT id FROM memory_entities WHERE id=? AND owner_id=?").bind(targetId,resolvedOwner).first();
+        if (!source || !target) return Response.json({error:"Entity not found for this owner"}, {status:404,headers});
+        const id=crypto.randomUUID();
+        const confidence=Math.max(0,Math.min(1,Number(body.confidence ?? 0.8)));
+        await env.MEMORIES_DB.prepare("INSERT OR IGNORE INTO memory_relations(id,owner_id,source_entity_id,relation_type,target_entity_id,source_memory_id,confidence,created_at) VALUES(?,?,?,?,?,?,?,?)").bind(id,resolvedOwner,sourceId,relationType,targetId,String(body.source_memory_id || "").slice(0,80)||null,confidence,Math.floor(Date.now()/1000)).run();
+        const row=await env.MEMORIES_DB.prepare("SELECT id,source_entity_id,relation_type,target_entity_id,confidence FROM memory_relations WHERE owner_id=? AND source_entity_id=? AND relation_type=? AND target_entity_id=?").bind(resolvedOwner,sourceId,relationType,targetId).first();
+        return Response.json({ok:true,relation:row}, {status:201,headers});
+      }
+
       if (url.pathname !== "/memory") {
         return Response.json({ error: "Not found" }, { status: 404, headers });
       }
-      const resolvedOwner = await resolveOwner(owner);
       if (request.method === "GET") {
         const { results } = await env.MEMORIES_DB.prepare(
           "SELECT id,memory,category,created_at,updated_at FROM memories WHERE owner_id=? ORDER BY updated_at DESC LIMIT 40"
