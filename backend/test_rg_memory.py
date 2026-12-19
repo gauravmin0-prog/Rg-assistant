@@ -22,6 +22,19 @@ class AutomaticMemoryExtractionTests(unittest.IsolatedAsyncioTestCase):
         result = await extract_memory_candidates("I lost ten rupees", [], ai)
         self.assertEqual(result, [])
         ai.assert_awaited_once()
+    async def test_updates_existing_memory_when_later_context_enriches_it(self):
+        ai = AsyncMock(return_value={
+            "reply": '{"memories":[{"action":"update","existing_id":"mem-786","memory":"User lost a note identified by serial number 786","category":"event"}]}',
+            "fallback": False,
+        })
+        result = await extract_memory_candidates(
+            "The lost note's serial number was 786",
+            [{"id": "mem-786", "memory": "User lost a note"}], ai,
+            recent_context=[{"role": "user", "content": "I lost a note yesterday"}],
+        )
+        self.assertEqual(result[0]["action"], "update")
+        self.assertEqual(result[0]["existing_id"], "mem-786")
+
     async def test_keeps_user_report_attributed_and_passes_recent_context(self):
         ai = AsyncMock(return_value={
             "reply": '{"memories":[{"memory":"User reported that Sumit took money; user felt betrayed","category":"relationship"}]}',
