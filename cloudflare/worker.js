@@ -87,7 +87,7 @@ export default {
         const id = crypto.randomUUID();
         await env.MEMORIES_DB.prepare(
           "INSERT INTO memories(id,owner_id,memory,category) VALUES(?,?,?,?)"
-        ).bind(id, owner, memory, category).run();
+        ).bind(id, resolvedOwner, memory, category).run();
         return Response.json({ ok: true, id, duplicate: false, created: true }, { status: 201, headers });
       }
 
