@@ -92,3 +92,10 @@
 - Frontend उसी mood के अनुसार browser Speech Synthesis की rate/pitch बदलता है और replay पर भी mood रखता है।
 - Voice modulation डिवाइस/browser की उपलब्ध Speech Synthesis voice के rate/pitch तक सीमित है; यह ElevenLabs जैसी वास्तविक भावनात्मक voice model नहीं है।
 - CI और deploy के बाद वास्तविक playful/sad/technical chat तथा device voice का manual test आवश्यक है।
+
+## RG Chat Connection Recovery (2026-12-19)
+- Frontend chat now retries once after a browser-level network failure, but only after `/api/health` responds successfully.
+- HTTP 4xx/5xx responses are not retried; their backend detail/status is surfaced in the chat bubble.
+- If health check or retry fails, the UI gives a more specific diagnostic and preserves the message in local chat history for manual resend.
+- Best-effort recovery only; it cannot guarantee recovery from Render outages, provider limits, CORS/configuration faults, or network loss. POST retry can theoretically duplicate a request if the first request reached the backend but its response was lost; backend idempotency is not implemented yet.
+- Staging branch only. Production was not changed. Validate with a real chat request, not health check alone.
