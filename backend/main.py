@@ -17,7 +17,7 @@ except ImportError:
     from ai_router import get_ai_response, provider_status
     from rg_skills import select_skills, public_skill_catalog
     from rg_workflows import build_workflow
-    from rg_memory import extract_memory_candidates, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction
+    from rg_memory import extract_memory_candidates, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, extract_explicit_relation
 
 load_dotenv()
 DB = os.getenv("DATABASE_PATH", "rg_memory.db")
