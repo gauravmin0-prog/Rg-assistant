@@ -296,23 +296,46 @@ async function sendImage(prompt){
     waiting.textContent="इमेज नहीं बन पाई: "+e.message;
   }
 }
+async function requestWithRecovery(url,options){
+  // Retry once only after a browser-level network failure and a successful health check.
+  try{return await fetch(url,options);}
+  catch(firstError){
+    if(!(firstError instanceof TypeError))throw firstError;
+    await new Promise(resolve=>setTimeout(resolve,1200));
+    try{
+      const health=await fetch(API+"/api/health",{cache:"no-store"});
+      if(!health.ok)throw new Error("Backend health HTTP "+health.status);
+      await health.json();
+    }catch(healthError){
+      throw new Error("Backend health check असफल: "+healthError.message);
+    }
+    await new Promise(resolve=>setTimeout(resolve,700));
+    try{return await fetch(url,options);}
+    catch(secondError){throw new Error("Health OK, लेकिन chat request फिर भी connect नहीं हुई: "+secondError.message);}
+  }
+}
 async function send(text){
   if(imageMode){await sendImage(text);return;}
   append("user",text);input.value="";
   setCoreState("thinking");
   const waiting=document.createElement("div");waiting.className="bubble assistant";waiting.textContent="सोच रही हूँ…";box.appendChild(waiting);box.scrollTop=box.scrollHeight;
   try{
-    const r=await fetch(API+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text,session_id:sessionId,user_id:userId})});
-    const j=await r.json();if(!r.ok)throw Error(j.detail||"Server error");
+    const r=await requestWithRecovery(API+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text,session_id:sessionId,user_id:userId})});
+    let j={};try{j=await r.json();}catch(_){throw new Error("Backend ने valid JSON नहीं दिया (HTTP "+r.status+")");}
+    if(!r.ok)throw Error(j.detail||("Server HTTP "+r.status));
     let reply=String(j.reply||"").trim();
     const isFirstAssistant=!chatMessages.some(m=>m.role==="assistant");
     reply=cleanGreeting(reply);
-    if(isFirstAssistant)reply="राधे राधे 🙏"+(reply?"\n\n"+reply:"");
+    if(isFirstAssistant)reply="राधे राधे 🙏"+(reply?"\\n\\n"+reply:"");
     waiting.remove();
     const item=append("assistant",reply,{provider:j.provider||null,model:j.model||null,fallback:!!j.fallback,mood:j.mood||"general"});
     const b=box.lastElementChild?.querySelector(".speak");
     speak(item.text,b,true,item.mood||"general");
-  }catch(e){setCoreState("idle");waiting.textContent="अभी RG से कनेक्शन में समस्या है: "+e.message;}
+  }catch(e){
+    setCoreState("idle");
+    waiting.textContent="RG कनेक्शन जाँच: "+String(e.message||e)+"। संदेश चैट में सुरक्षित है; फिर से भेजने के लिए Send दबाएँ।";
+    console.warn("RG chat connection diagnostic:",e);
+  }
 }
 form.addEventListener("submit",e=>{e.preventDefault();if(input.value.trim())send(input.value.trim());});
 window.rgSendToChat = (text) => { input.value = String(text || ""); send(input.value.trim()); };
