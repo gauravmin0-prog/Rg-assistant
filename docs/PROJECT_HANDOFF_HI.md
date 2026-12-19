@@ -46,6 +46,16 @@
 - यह diagnosis नहीं करता और emotional labels को persistent memory में save नहीं करता।
 - उद्देश्य tone और response structure को संदर्भ के अनुसार बदलना है।
 
+## सरल भाषा और Emotional & Contextual Intelligence अपडेट
+
+- `backend/main.py` के RG system prompt में बोलचाल की सरल भाषा का नियम जोड़ा गया।
+- आम बातचीत में भारी हिंदी और बेवजह तकनीकी अंग्रेज़ी शब्दों से बचने का निर्देश जोड़ा गया।
+- जवाब छोटे, सीधे और आसानी से समझ आने वाले रखने का निर्देश जोड़ा गया।
+- तकनीकी शब्द केवल तकनीकी विषयों पर, जरूरत के अनुसार इस्तेमाल करने का निर्देश जोड़ा गया।
+- Mood-Based Voice Tone के तीन अंदाज़ prompt में शामिल किए गए: Calm & Soft, Energetic & Cheerful और Focus Mode।
+- Empathy Engine / Companion Mode में पहले ध्यान से सुनना, भावना को समझना, बिना जज किए मदद करना और झूठी तसल्ली से बचना शामिल है।
+- ये tone behaviors Emotional & Contextual Intelligence योजना का हिस्सा हैं। Prompt guidance जुड़ना अपने-आप में अलग voice-engine implementation या end-to-end voice test का प्रमाण नहीं है।
+
 ## Test और deployment स्थिति
 
 - GitHub Actions — RG Backend Tests: **success** (run #136).
