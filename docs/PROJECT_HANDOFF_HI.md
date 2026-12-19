@@ -1,0 +1,74 @@
+# RG Assistant — Project Handoff (Hindi)
+
+तारीख: 19 दिसंबर 2026  
+सक्रिय ब्रांच: `feature/rg-smart-auto-memory`  
+पर्यावरण: केवल Staging
+
+## सुरक्षा और सीमा
+
+- `main` और Production में कोई बदलाव नहीं किया गया।
+- Paid API guardrail `ALLOW_PAID_API=false` यथावत रखा गया।
+- Cloudflare Staging Worker: `rg-assistant-memory-staging`
+- Cloudflare Staging D1: `rg-assistant-memory-staging`
+- Render Staging backend: `rg-assistant-api-staging`
+- Worker के `MEMORIES_DB` D1 binding और `RG_MEMORY_API_KEY` secret binding deployment के बाद verify किए गए।
+
+## इस चरण में किए गए बदलाव
+
+### 1. Internal workflow trace
+- Workflow stage labels को model prompt से हटाकर केवल internal boundaries रखी गईं।
+- User-facing reply में exact internal trace labels के लिए cleanup जोड़ा गया।
+- Workflow response metadata अब internal workflow ID तक सीमित है।
+
+### 2. RG capabilities
+- System prompt में capabilities का स्पष्ट block जोड़ा गया।
+- ElevenLabs को connected capability नहीं बताया गया; जब तक वास्तविक active connection verify न हो, उसे claim नहीं करना है।
+- Browser speech synthesis और speech input को browser support के अनुसार describe किया गया।
+- Python Coding Lab को browser-side Pyodide बताया गया।
+- Search, image generation और free AI routing की availability provider/configuration पर निर्भर बताई गई।
+
+### 3. Hybrid Knowledge Graph
+- मौजूदा `memories` table को बदले बिना D1 में ये tables जोड़ी गईं:
+  - `memory_entities`
+  - `memory_relations`
+- Owner-scoped indexes जोड़े गए।
+- Worker routes:
+  - `GET /graph`
+  - `POST /graph/entity`
+  - `POST /graph/relation`
+- Entity और relation operations में resolved owner scope लागू है।
+- Relation creation में दोनों entities का उसी owner से होना आवश्यक है।
+- Backend में explicit relationship extraction सीमित रखा गया है; उदाहरण: “Rahul mera dost hai”.
+- सामान्य chat text से मनमाने entities/relations نہیں بنाना है; extraction conservative और deterministic रहना चाहिए।
+
+### 4. Context intelligence
+- Rule-based response-style classifier जोड़ा गया: urgency, frustration, sadness, technical और general.
+- यह diagnosis नहीं करता और emotional labels को persistent memory में save नहीं करता।
+- उद्देश्य tone और response structure को संदर्भ के अनुसार बदलना है।
+
+## Test और deployment स्थिति
+
+- GitHub Actions — RG Backend Tests: **success** (run #136).
+- GitHub Actions — RG Coding Engine Policy Tests: **success** (run #76).
+- Cloudflare Worker Staging — version 7 deployed at 100% traffic.
+- Worker settings में D1 binding और secret binding दोनों verify किए गए।
+- D1 schema query में दोनों graph tables और दोनों indexes मौजूद पाए गए।
+- Render Staging backend का latest deployment अभी queue में था; इसे Live मानकर न चलें। अगली session में Render deploy status और `/api/health` verify करें।
+- Authenticated Worker graph API और full backend-to-Worker end-to-end graph test अभी pending हैं; automated CI pass को E2E pass न समझें।
+
+## अगला काम
+
+1. Render Staging backend deployment को Live होने तक monitor करें।
+2. `/api/health` और `/api/graph?user_id=...` verify करें।
+3. Staging user के लिए entity + relation create/retrieve test करें।
+4. दो अलग owner IDs के बीच graph isolation test करें।
+5. Identity Linking के दौरान graph rows की migration/merge policy जोड़ें और test करें; अभी identity linking memory records को migrate करता है, graph migration अलग से verify नहीं हुई है।
+6. Fix A को actual chat response से verify करें कि “Understand → Answer → Verify” user को नहीं दिखता।
+7. ElevenLabs को तब तक unconnected ही report करें जब तक active voice integration का runtime test पास न हो।
+
+## ध्यान रखें
+
+- कोई Production deployment या `main` branch update बिना अलग explicit approval के नहीं करना है।
+- Existing memory data को drop या rewrite नहीं करना है।
+- Staging के temporary cross-owner exact-duplicate memory guard को Production में promote नहीं करना है।
+- किसी feature को E2E verified तभी कहें जब उसका वास्तविक request/response test सफल हो।
