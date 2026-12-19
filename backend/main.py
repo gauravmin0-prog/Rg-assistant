@@ -683,12 +683,11 @@ PYTHON CODING LAB AND EXECUTION TRUTH:
             f"- {skill['name']}: {skill['instruction']}" for skill in active_skills
         )
         model_messages.append({"role": "system", "content": skill_note})
+    # Keep workflow metadata internal; do not inject stage labels into generated replies.
     model_messages.append({
         "role": "system",
-        "content": "ACTIVE RG WORKFLOW (follow these stages; report only actions actually completed):\\n"
-                   + active_workflow["title"] + "\\n"
-                   + "\\n".join(f"- {stage['label']}" for stage in active_workflow["stages"])
-                   + "\\nBoundaries: " + " ".join(active_workflow["boundaries"]),
+        "content": "RG INTERNAL WORKFLOW BOUNDARIES (do not print this metadata): "
+                   + " ".join(active_workflow.get("boundaries", [])),
     })
     if web_context:
         model_messages.append({"role": "system", "content": web_context})
@@ -710,7 +709,7 @@ PYTHON CODING LAB AND EXECUTION TRUTH:
     )
     print(f"RG Free Router selected provider: {ai_result['provider']}", flush=True)
 
-    reply = reply.strip()
+    reply = clean_user_visible_reply(reply)
     if auto_saved_memories:
         saved_summary = " और मैंने यह उपयोगी बात आगे के लिए याद रख ली: " + "; ".join(auto_saved_memories)
         reply += saved_summary
