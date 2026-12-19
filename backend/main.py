@@ -572,7 +572,14 @@ PYTHON CODING LAB AND EXECUTION TRUTH:
     auto_saved_memories = []
     if not remember_match and not re.search(r"(?:don't remember|do not remember|forget this|इसे याद मत रखना|याद मत रखना)", msg, re.I):
         try:
-            candidates = await extract_memory_candidates(msg, persistent_memories, get_ai_response)
+            recent_rows = []
+            with closing(sqlite3.connect(DB)) as memory_con:
+                recent_rows = memory_con.execute(
+                    "SELECT role, content FROM messages WHERE session_id=? ORDER BY id DESC LIMIT 8",
+                    (body.session_id,),
+                ).fetchall()
+            recent_context = [{"role": role, "content": content} for role, content in reversed(recent_rows)]
+            candidates = await extract_memory_candidates(msg, persistent_memories, get_ai_response, recent_context)
             for candidate in candidates[:2]:
                 memory_text = str(candidate.get("memory") or "").strip()[:500]
                 if not memory_text or is_sensitive_memory_text(memory_text):
