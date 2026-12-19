@@ -72,7 +72,16 @@ function showWelcome(){
 function renderMessage(item){
   const d=document.createElement("div");
   d.className="bubble "+item.role;
-  d.textContent=String(item.text||"").replace(/\\n/g,"\n");
+  const messageText=String(item.text||"").replace(/\\n/g,"\n");
+  // Render a deliberately small, safe Markdown subset without interpreting HTML.
+  const parts=messageText.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/g);
+  for(const part of parts){
+    if(part.startsWith("**")&&part.endsWith("**")&&part.length>4){
+      const strong=document.createElement("strong");strong.textContent=part.slice(2,-2);d.appendChild(strong);
+    }else if(part.startsWith("*")&&part.endsWith("*")&&part.length>2){
+      const em=document.createElement("em");em.textContent=part.slice(1,-1);d.appendChild(em);
+    }else d.appendChild(document.createTextNode(part));
+  }
   box.appendChild(d);
   if(item.text){
     const copy=document.createElement("button");
@@ -117,7 +126,7 @@ function renderMessage(item){
       d.appendChild(meta);
     }
     const b=document.createElement("button");b.type="button";b.className="speak";b.textContent="🔊 फिर सुनें";
-    b.onclick=()=>speak(item.text,b,false);
+    b.onclick=()=>speak(item.text,b,false,item.mood||"general");
     d.appendChild(document.createElement("br"));d.appendChild(b);
   }
 }
@@ -137,6 +146,35 @@ function newSession(){
   localStorage.setItem(SESSION_KEY,sessionId);
   chatMessages=[];saveChat();showWelcome();
   if(currentAudio){currentAudio.pause();currentAudio=null;}
+}
+function openIdentityLink(){
+  const panel=document.createElement("section");
+  panel.className="bubble assistant";
+  panel.style.cssText="width:100%;box-sizing:border-box;margin:12px 0;padding:16px;border:1px solid rgba(190,150,255,.35);border-radius:14px;";
+  const heading=document.createElement("strong");heading.textContent="🔐 RG Memory Linking";panel.appendChild(heading);
+  const info=document.createElement("p");info.textContent="पुराने फोन पर कोड बनाएँ। नए फोन पर वही कोड डालें। कोड 10 मिनट में expire होगा और एक बार ही चलेगा।";panel.appendChild(info);
+  const create=document.createElement("button");create.type="button";create.textContent="इस डिवाइस के लिए लिंक कोड बनाएँ";panel.appendChild(create);
+  const codeView=document.createElement("p");codeView.style.cssText="font-size:20px;font-weight:700;letter-spacing:2px;overflow-wrap:anywhere;";panel.appendChild(codeView);
+  const divider=document.createElement("hr");divider.style.cssText="opacity:.25;margin:14px 0";panel.appendChild(divider);
+  const label=document.createElement("label");label.textContent="दूसरे डिवाइस का 16-अक्षर कोड";label.style.display="block";panel.appendChild(label);
+  const codeInput=document.createElement("input");codeInput.autocomplete="one-time-code";codeInput.maxLength=16;codeInput.placeholder="उदाहरण: A1B2C3D4E5F60708";codeInput.style.cssText="width:100%;box-sizing:border-box;margin:8px 0;padding:12px;border-radius:9px;";panel.appendChild(codeInput);
+  const claim=document.createElement("button");claim.type="button";claim.textContent="कोड verify करके Memory जोड़ें";panel.appendChild(claim);
+  const status=document.createElement("p");status.setAttribute("aria-live","polite");panel.appendChild(status);
+  const close=document.createElement("button");close.type="button";close.textContent="बंद करें";close.style.marginLeft="8px";close.onclick=()=>panel.remove();panel.appendChild(close);
+  box.appendChild(panel);box.scrollTop=box.scrollHeight;
+  create.onclick=async()=>{
+    create.disabled=true;status.textContent="कोड बनाया जा रहा है…";
+    try{const r=await fetch(API+"/api/identity/link-code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:userId})});const j=await r.json();if(!r.ok)throw Error(j.detail||"कोड नहीं बना");
+      codeView.textContent=j.code;status.textContent="यह कोड केवल पुराने डिवाइस पर दिखेगा। नए डिवाइस में डालें। 10 मिनट में expire होगा।";
+    }catch(e){status.textContent="समस्या: "+e.message;}finally{create.disabled=false;}
+  };
+  claim.onclick=async()=>{
+    const code=codeInput.value.trim().toUpperCase();if(!/^[A-F0-9]{16}$/.test(code)){status.textContent="16 अक्षर का सही कोड डालें।";return;}
+    claim.disabled=true;status.textContent="कोड verify हो रहा है…";
+    try{const r=await fetch(API+"/api/identity/claim",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:userId,code})});const j=await r.json();if(!r.ok)throw Error(j.detail||"Link नहीं हुआ");
+      status.textContent="✓ दोनों डिवाइस की RG Memory link हो गई। पेज reload करें।";codeInput.value="";
+    }catch(e){status.textContent="Link नहीं हुआ: "+e.message;}finally{claim.disabled=false;}
+  };
 }
 async function loadAiNetworkStatus(){
   const badge=document.querySelector("#ai-network-status");
@@ -183,10 +221,14 @@ function getHindiVoice(){
     || voices[0]
     || null;
 }
-function speak(text,button,automatic=false){
+function speak(text,button,automatic=false,mood="general"){
   if(!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)){
-    if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";button.title="इस ब्राउज़र में टेक्स्ट-टू-स्पीच उपलब्ध नहीं है";}
-    if(automatic) append("assistant","इस ब्राउज़र में फोन की built-in आवाज़ उपलब्ध नहीं है। Android की Text-to-speech सेटिंग में Hindi voice install करके Chrome में दोबारा कोशिश करें।");
+    const inInstagram=/Instagram/i.test(navigator.userAgent||"");
+    const note=inInstagram
+      ? "Instagram के अंदर खुले ब्राउज़र में आवाज़ चलाने की सुविधा उपलब्ध नहीं है। ऊपर ⋮ मेन्यू से ‘Open in Chrome’ चुनें; RG की आवाज़ वहाँ चलनी चाहिए।"
+      : "इस ब्राउज़र में Text-to-Speech उपलब्ध नहीं है। RG को Chrome जैसे समर्थित ब्राउज़र में खोलकर कोशिश करें।";
+    if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";button.title=note;}
+    if(automatic) append("assistant",note);
     return;
   }
   try{
@@ -199,8 +241,9 @@ function speak(text,button,automatic=false){
     const voice=getHindiVoice();
     if(voice) utterance.voice=voice;
     utterance.lang=voice?.lang||"hi-IN";
-    utterance.rate=0.94;
-    utterance.pitch=1.06;
+    const voiceStyle={sad:{rate:0.84,pitch:0.94},urgent:{rate:0.92,pitch:0.98},frustrated:{rate:0.88,pitch:0.98},technical:{rate:0.96,pitch:1.00},playful:{rate:1.04,pitch:1.13},affectionate:{rate:0.92,pitch:1.10},happy:{rate:1.03,pitch:1.12},general:{rate:1.00,pitch:1.10}}[mood]||{rate:1.00,pitch:1.08};
+    utterance.rate=voiceStyle.rate;
+    utterance.pitch=voiceStyle.pitch;
     utterance.volume=1;
     if(button){button.disabled=true;button.textContent="🔊 बोल रही हूँ…";button.title=voice?("फोन की आवाज़: "+voice.name):"फोन की डिफ़ॉल्ट आवाज़";}
     utterance.onend=()=>{setCoreState("idle");if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";}};
@@ -253,23 +296,46 @@ async function sendImage(prompt){
     waiting.textContent="इमेज नहीं बन पाई: "+e.message;
   }
 }
+async function requestWithRecovery(url,options){
+  // Retry once only after a browser-level network failure and a successful health check.
+  try{return await fetch(url,options);}
+  catch(firstError){
+    if(!(firstError instanceof TypeError))throw firstError;
+    await new Promise(resolve=>setTimeout(resolve,1200));
+    try{
+      const health=await fetch(API+"/api/health",{cache:"no-store"});
+      if(!health.ok)throw new Error("Backend health HTTP "+health.status);
+      await health.json();
+    }catch(healthError){
+      throw new Error("Backend health check असफल: "+healthError.message);
+    }
+    await new Promise(resolve=>setTimeout(resolve,700));
+    try{return await fetch(url,options);}
+    catch(secondError){throw new Error("Health OK, लेकिन chat request फिर भी connect नहीं हुई: "+secondError.message);}
+  }
+}
 async function send(text){
   if(imageMode){await sendImage(text);return;}
   append("user",text);input.value="";
   setCoreState("thinking");
   const waiting=document.createElement("div");waiting.className="bubble assistant";waiting.textContent="सोच रही हूँ…";box.appendChild(waiting);box.scrollTop=box.scrollHeight;
   try{
-    const r=await fetch(API+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text,session_id:sessionId,user_id:userId})});
-    const j=await r.json();if(!r.ok)throw Error(j.detail||"Server error");
+    const r=await requestWithRecovery(API+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text,session_id:sessionId,user_id:userId})});
+    let j={};try{j=await r.json();}catch(_){throw new Error("Backend ने valid JSON नहीं दिया (HTTP "+r.status+")");}
+    if(!r.ok)throw Error(j.detail||("Server HTTP "+r.status));
     let reply=String(j.reply||"").trim();
     const isFirstAssistant=!chatMessages.some(m=>m.role==="assistant");
     reply=cleanGreeting(reply);
-    if(isFirstAssistant)reply="राधे राधे 🙏"+(reply?"\n\n"+reply:"");
+    if(isFirstAssistant)reply="राधे राधे 🙏"+(reply?"\\n\\n"+reply:"");
     waiting.remove();
-    const item=append("assistant",reply,{provider:j.provider||null,model:j.model||null,fallback:!!j.fallback});
+    const item=append("assistant",reply,{provider:j.provider||null,model:j.model||null,fallback:!!j.fallback,mood:j.mood||"general"});
     const b=box.lastElementChild?.querySelector(".speak");
-    speak(item.text,b,true);
-  }catch(e){setCoreState("idle");waiting.textContent="अभी RG से कनेक्शन में समस्या है: "+e.message;}
+    speak(item.text,b,true,item.mood||"general");
+  }catch(e){
+    setCoreState("idle");
+    waiting.textContent="RG कनेक्शन जाँच: "+String(e.message||e)+"। संदेश चैट में सुरक्षित है; फिर से भेजने के लिए Send दबाएँ।";
+    console.warn("RG chat connection diagnostic:",e);
+  }
 }
 form.addEventListener("submit",e=>{e.preventDefault();if(input.value.trim())send(input.value.trim());});
 window.rgSendToChat = (text) => { input.value = String(text || ""); send(input.value.trim()); };
@@ -319,6 +385,7 @@ menu.addEventListener("click",e=>{
   if(action==="admin"){window.location.href="admin.html";return;}
   if(action==="user-dashboard"){window.location.href="user-dashboard.html";return;}
   if(action==="new-chat"){newSession();return;}
+  if(action==="identity-link"){openIdentityLink();return;}
   if(action==="python-lab"){window.RGPythonLab?.open();return;}
   if(action==="tools"){if(!chatMessages.length){openTool("tools");}else{append("assistant","AI टूल्स इस्तेमाल करने के लिए चैट स्क्रीन के ऊपर मेन्यू में AI टूल्स चुनें।");}return;}
 });

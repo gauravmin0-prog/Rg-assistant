@@ -1,0 +1,121 @@
+# RG Assistant — Project Handoff (Hindi)
+
+तारीख: 19 दिसंबर 2026  
+सक्रिय ब्रांच: `feature/rg-smart-auto-memory`  
+पर्यावरण: केवल Staging
+
+## सुरक्षा और सीमा
+
+- `main` और Production में कोई बदलाव नहीं किया गया।
+- Paid API guardrail `ALLOW_PAID_API=false` यथावत रखा गया।
+- Cloudflare Staging Worker: `rg-assistant-memory-staging`
+- Cloudflare Staging D1: `rg-assistant-memory-staging`
+- Render Staging backend: `rg-assistant-api-staging`
+- Worker के `MEMORIES_DB` D1 binding और `RG_MEMORY_API_KEY` secret binding deployment के बाद verify किए गए।
+
+## इस चरण में किए गए बदलाव
+
+### 1. Internal workflow trace
+- Workflow stage labels को model prompt से हटाकर केवल internal boundaries रखी गईं।
+- User-facing reply में exact internal trace labels के लिए cleanup जोड़ा गया।
+- Workflow response metadata अब internal workflow ID तक सीमित है।
+
+### 2. RG capabilities
+- System prompt में capabilities का स्पष्ट block जोड़ा गया।
+- ElevenLabs को connected capability नहीं बताया गया; जब तक वास्तविक active connection verify न हो, उसे claim नहीं करना है।
+- Browser speech synthesis और speech input को browser support के अनुसार describe किया गया।
+- Python Coding Lab को browser-side Pyodide बताया गया।
+- Search, image generation और free AI routing की availability provider/configuration पर निर्भर बताई गई।
+
+### 3. Hybrid Knowledge Graph
+- मौजूदा `memories` table को बदले बिना D1 में ये tables जोड़ी गईं:
+  - `memory_entities`
+  - `memory_relations`
+- Owner-scoped indexes जोड़े गए।
+- Worker routes:
+  - `GET /graph`
+  - `POST /graph/entity`
+  - `POST /graph/relation`
+- Entity और relation operations में resolved owner scope लागू है।
+- Relation creation में दोनों entities का उसी owner से होना आवश्यक है।
+- Backend में explicit relationship extraction सीमित रखा गया है; उदाहरण: “Rahul mera dost hai”.
+- सामान्य chat text से मनमाने entities/relations نہیں بنाना है; extraction conservative और deterministic रहना चाहिए।
+
+### 4. Context intelligence
+- Rule-based response-style classifier जोड़ा गया: urgency, frustration, sadness, technical और general.
+- यह diagnosis नहीं करता और emotional labels को persistent memory में save नहीं करता।
+- उद्देश्य tone और response structure को संदर्भ के अनुसार बदलना है।
+
+## सरल भाषा और Emotional & Contextual Intelligence अपडेट
+
+- `backend/main.py` के RG system prompt में बोलचाल की सरल भाषा का नियम जोड़ा गया।
+- आम बातचीत में भारी हिंदी और बेवजह तकनीकी अंग्रेज़ी शब्दों से बचने का निर्देश जोड़ा गया।
+- जवाब छोटे, सीधे और आसानी से समझ आने वाले रखने का निर्देश जोड़ा गया।
+- तकनीकी शब्द केवल तकनीकी विषयों पर, जरूरत के अनुसार इस्तेमाल करने का निर्देश जोड़ा गया।
+- Mood-Based Voice Tone के तीन अंदाज़ prompt में शामिल किए गए: Calm & Soft, Energetic & Cheerful और Focus Mode।
+- Empathy Engine / Companion Mode में पहले ध्यान से सुनना, भावना को समझना, बिना जज किए मदद करना और झूठी तसल्ली से बचना शामिल है।
+- ये tone behaviors Emotional & Contextual Intelligence योजना का हिस्सा हैं। Prompt guidance जुड़ना अपने-आप में अलग voice-engine implementation या end-to-end voice test का प्रमाण नहीं है।
+
+## Test और deployment स्थिति
+
+- GitHub Actions — RG Backend Tests: **success** (run #136).
+- GitHub Actions — RG Coding Engine Policy Tests: **success** (run #76).
+- Cloudflare Worker Staging — version 7 deployed at 100% traffic.
+- Worker settings में D1 binding और secret binding दोनों verify किए गए।
+- D1 schema query में दोनों graph tables और दोनों indexes मौजूद पाए गए।
+- Render Staging backend का latest deployment अभी queue में था; इसे Live मानकर न चलें। अगली session में Render deploy status और `/api/health` verify करें।
+- Authenticated Worker graph API और full backend-to-Worker end-to-end graph test अभी pending हैं; automated CI pass को E2E pass न समझें।
+
+## अगला काम
+
+1. Render Staging backend deployment को Live होने तक monitor करें।
+2. `/api/health` और `/api/graph?user_id=...` verify करें।
+3. Staging user के लिए entity + relation create/retrieve test करें।
+4. दो अलग owner IDs के बीच graph isolation test करें।
+5. Identity Linking के दौरान graph rows की migration/merge policy जोड़ें और test करें; अभी identity linking memory records को migrate करता है, graph migration अलग से verify नहीं हुई है।
+6. Fix A को actual chat response से verify करें कि “Understand → Answer → Verify” user को नहीं दिखता।
+7. ElevenLabs को तब तक unconnected ही report करें जब तक active voice integration का runtime test पास न हो।
+
+## ध्यान रखें
+
+- कोई Production deployment या `main` branch update बिना अलग explicit approval के नहीं करना है।
+- Existing memory data को drop या rewrite नहीं करना है।
+- Staging के temporary cross-owner exact-duplicate memory guard को Production में promote नहीं करना है।
+- किसी feature को E2E verified तभी कहें जब उसका वास्तविक request/response test सफल हो।
+
+
+## Mood Engine और बोलने के अंदाज़ का Staging अपडेट
+
+- Rule-based mood classifier को sad, urgent, frustrated, technical, playful, affectionate, happy और general तक बढ़ाया।
+- दुख/urgency/frustration को playful mood से प्राथमिकता मिलती है; technical messages Focus Mode लेते हैं।
+- Backend `/api/chat` response में `mood` label लौटाता है; system instructions में mood-specific व्यवहार जोड़ा गया।
+- Frontend उसी mood के अनुसार browser Speech Synthesis की rate/pitch बदलता है और replay पर भी mood रखता है।
+- Voice modulation डिवाइस/browser की उपलब्ध Speech Synthesis voice के rate/pitch तक सीमित है; यह ElevenLabs जैसी वास्तविक भावनात्मक voice model नहीं है।
+- CI और deploy के बाद वास्तविक playful/sad/technical chat तथा device voice का manual test आवश्यक है।
+
+## RG Chat Connection Recovery (2026-12-19)
+- Frontend chat now retries once after a browser-level network failure, but only after `/api/health` responds successfully.
+- HTTP 4xx/5xx responses are not retried; their backend detail/status is surfaced in the chat bubble.
+- If health check or retry fails, the UI gives a more specific diagnostic and preserves the message in local chat history for manual resend.
+- Best-effort recovery only; it cannot guarantee recovery from Render outages, provider limits, CORS/configuration faults, or network loss. POST retry can theoretically duplicate a request if the first request reached the backend but its response was lost; backend idempotency is not implemented yet.
+- Staging branch only. Production was not changed. Validate with a real chat request, not health check alone.
+
+## Backend reliability hardening (2026-12-19)
+- Fixed the missing `classify_conversation_context` import in both package and Render top-level fallback import paths; this was the confirmed cause of the prior `/api/chat` NameError while `/api/health` stayed healthy.
+- Chat history now writes the user+assistant pair only after a successful response (local calculator still writes immediately), avoiding orphaned user-only turns when AI providers fail.
+- Knowledge-graph enrichment errors are isolated and logged by exception type so an optional graph write cannot fail an otherwise usable chat request.
+- Staging deployment and automated policy checks are pending verification for this commit. A successful health check alone is not proof that `/api/chat` works. Production remains untouched.
+
+## Memory isolation and identity-link hardening (2026-12-19)
+- Worker memory duplicate detection is now scoped to the resolved owner; one user's identical text no longer blocks another user's save.
+- Identity linking now ensures graph schema exists and migrates the target owner's memories, graph entities, graph relations, identity alias, and one-time-code consumption in one D1 batch before returning success.
+- Backend no longer defaults an unset `RG_MEMORY_API_URL` to the Production Worker URL. Memory/graph/identity integrations require an explicitly configured URL and key, preventing accidental Staging-to-Production fallback.
+- These are Staging-branch code changes. Worker deployment, Backend deployment, CI, and authenticated two-owner E2E verification remain to be checked before claiming completion.
+
+
+## Memory intent/status correction (2026-12-19)
+- Backend now recognizes explicit memory save/update wording such as “Memory update करो”, “मेमोरी में सेव करो”, and “याद रखना”.
+- The assistant receives a success instruction only when the explicit save call or automatic memory extraction/update returned a successful Worker response in the current request.
+- If no successful write/update is confirmed, the assistant is instructed not to claim success.
+- This is a Staging-branch code change. CI, Render deployment, and live chat/API verification are pending; do not call the fix E2E verified.
+- Existing memory records and Production remain untouched.
