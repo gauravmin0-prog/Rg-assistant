@@ -12,10 +12,12 @@ try:
     from .ai_router import get_ai_response, provider_status
     from .rg_skills import select_skills, public_skill_catalog
     from .rg_workflows import build_workflow
+    from .rg_memory import extract_memory_candidates, is_sensitive_memory_text, is_duplicate_memory
 except ImportError:
     from ai_router import get_ai_response, provider_status
     from rg_skills import select_skills, public_skill_catalog
     from rg_workflows import build_workflow
+    from rg_memory import extract_memory_candidates, is_sensitive_memory_text, is_duplicate_memory
 
 load_dotenv()
 DB = os.getenv("DATABASE_PATH", "rg_memory.db")
@@ -564,6 +566,29 @@ PYTHON CODING LAB AND EXECUTION TRUTH:
 - Never call an expected/calculated output an executed result. Never claim all tests passed without seeing their actual test output.
 - When comparing buggy and corrected code, run or request separate executions for both versions if the user asks for old-versus-new outputs. Do not invent the old output as executed evidence."""}, *context]
     persistent_memories = await load_persistent_memories(body.user_id)
+
+    # Context-aware automatic memory: extract only durable, high-value facts.
+    # Explicit save requests continue to use the existing path above.
+    auto_saved_memories = []
+    if not remember_match and not re.search(r"(?:don't remember|do not remember|forget this|इसे याद मत रखना|याद मत रखना)", msg, re.I):
+        try:
+            candidates = await extract_memory_candidates(msg, persistent_memories, get_ai_response)
+            for candidate in candidates[:2]:
+                memory_text = str(candidate.get("memory") or "").strip()[:500]
+                if not memory_text or is_sensitive_memory_text(memory_text):
+                    continue
+                if is_duplicate_memory(memory_text, persistent_memories + [{"memory": x} for x in auto_saved_memories]):
+                    continue
+                saved = await cloudflare_memory_request(
+                    "POST", _memory_owner_id(body.user_id),
+                    payload={"memory": memory_text, "category": str(candidate.get("category") or "context")[:40]},
+                )
+                if isinstance(saved, dict) and (saved.get("ok") or saved.get("success") or saved.get("id") or saved.get("memory")):
+                    auto_saved_memories.append(memory_text)
+        except Exception as exc:
+            # Memory is best-effort and must never break an otherwise valid chat response.
+            print(f"RG automatic memory skipped: {type(exc).__name__}", flush=True)
+
     if persistent_memories:
         memory_lines = []
         for item in persistent_memories:
@@ -615,6 +640,9 @@ PYTHON CODING LAB AND EXECUTION TRUTH:
     print(f"RG Free Router selected provider: {ai_result['provider']}", flush=True)
 
     reply = reply.strip()
+    if auto_saved_memories:
+        saved_summary = " और मैंने यह उपयोगी बात आगे के लिए याद रख ली: " + "; ".join(auto_saved_memories)
+        reply += saved_summary
 
     with closing(sqlite3.connect(DB)) as con:
         con.execute("INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)", ("assistant", reply, int(time.time()), body.session_id))
@@ -626,7 +654,8 @@ PYTHON CODING LAB AND EXECUTION TRUTH:
         "fallback": bool(ai_result.get("fallback", False)),
         "active_skills": [skill["id"] for skill in active_skills],
         "workflow": active_workflow["id"],
-        "memory_saved": memory_saved,
+        "memory_saved": bool(memory_saved or auto_saved_memories),
+        "auto_memory_saved_count": len(auto_saved_memories),
     }
 
 
