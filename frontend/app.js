@@ -72,7 +72,16 @@ function showWelcome(){
 function renderMessage(item){
   const d=document.createElement("div");
   d.className="bubble "+item.role;
-  d.textContent=String(item.text||"").replace(/\\n/g,"\n");
+  const messageText=String(item.text||"").replace(/\\n/g,"\n");
+  // Render a deliberately small, safe Markdown subset without interpreting HTML.
+  const parts=messageText.split(/(\\*\\*[^*]+\\*\\*|\\*[^*\\n]+\\*)/g);
+  for(const part of parts){
+    if(part.startsWith("**")&&part.endsWith("**")&&part.length>4){
+      const strong=document.createElement("strong");strong.textContent=part.slice(2,-2);d.appendChild(strong);
+    }else if(part.startsWith("*")&&part.endsWith("*")&&part.length>2){
+      const em=document.createElement("em");em.textContent=part.slice(1,-1);d.appendChild(em);
+    }else d.appendChild(document.createTextNode(part));
+  }
   box.appendChild(d);
   if(item.text){
     const copy=document.createElement("button");
@@ -185,8 +194,12 @@ function getHindiVoice(){
 }
 function speak(text,button,automatic=false){
   if(!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)){
-    if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";button.title="इस ब्राउज़र में टेक्स्ट-टू-स्पीच उपलब्ध नहीं है";}
-    if(automatic) append("assistant","इस ब्राउज़र में फोन की built-in आवाज़ उपलब्ध नहीं है। Android की Text-to-speech सेटिंग में Hindi voice install करके Chrome में दोबारा कोशिश करें।");
+    const inInstagram=/Instagram/i.test(navigator.userAgent||"");
+    const note=inInstagram
+      ? "Instagram के अंदर खुले ब्राउज़र में आवाज़ चलाने की सुविधा उपलब्ध नहीं है। ऊपर ⋮ मेन्यू से ‘Open in Chrome’ चुनें; RG की आवाज़ वहाँ चलनी चाहिए।"
+      : "इस ब्राउज़र में Text-to-Speech उपलब्ध नहीं है। RG को Chrome जैसे समर्थित ब्राउज़र में खोलकर कोशिश करें।";
+    if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";button.title=note;}
+    if(automatic) append("assistant",note);
     return;
   }
   try{
