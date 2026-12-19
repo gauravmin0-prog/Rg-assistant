@@ -91,6 +91,45 @@ async def cloudflare_memory_request(method: str, owner_id: str, *, payload=None,
     return None
 
 
+async def cloudflare_identity_request(path: str, owner_id: str, payload=None):
+    base_url = os.getenv("RG_MEMORY_API_URL", "https://rg-assistant-memory.gauravmin0.workers.dev").strip().rstrip("/")
+    api_key = os.getenv("RG_MEMORY_API_KEY", "").strip()
+    if not api_key:
+        raise HTTPException(503, "Identity service unavailable or not configured")
+    try:
+        async with httpx.AsyncClient(timeout=12) as client:
+            response = await client.post(base_url + path, params={"owner_id": owner_id},
+                headers={"Authorization": "Bearer " + api_key}, json=payload or {})
+            if response.status_code >= 400:
+                detail = response.json().get("error", "Identity request failed")
+                raise HTTPException(response.status_code, detail)
+            return response.json()
+    except HTTPException:
+        raise
+    except (httpx.RequestError, ValueError):
+        raise HTTPException(503, "Identity service unavailable")
+
+
+class IdentityCodeIn(BaseModel):
+    user_id: str
+
+
+class IdentityClaimIn(BaseModel):
+    user_id: str
+    code: str
+
+
+@app.post("/api/identity/link-code")
+async def create_identity_link_code(body: IdentityCodeIn):
+    return await cloudflare_identity_request("/identity/link-code", _memory_owner_id(body.user_id))
+
+
+@app.post("/api/identity/claim")
+async def claim_identity_link(body: IdentityClaimIn):
+    return await cloudflare_identity_request("/identity/claim", _memory_owner_id(body.user_id),
+        {"code": body.code})
+
+
 async def load_persistent_memories(user_id: str):
     result = await cloudflare_memory_request("GET", _memory_owner_id(user_id))
     if not isinstance(result, dict):
