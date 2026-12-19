@@ -111,3 +111,11 @@
 - Identity linking now ensures graph schema exists and migrates the target owner's memories, graph entities, graph relations, identity alias, and one-time-code consumption in one D1 batch before returning success.
 - Backend no longer defaults an unset `RG_MEMORY_API_URL` to the Production Worker URL. Memory/graph/identity integrations require an explicitly configured URL and key, preventing accidental Staging-to-Production fallback.
 - These are Staging-branch code changes. Worker deployment, Backend deployment, CI, and authenticated two-owner E2E verification remain to be checked before claiming completion.
+
+
+## Memory intent/status correction (2026-12-19)
+- Backend now recognizes explicit memory save/update wording such as “Memory update करो”, “मेमोरी में सेव करो”, and “याद रखना”.
+- The assistant receives a success instruction only when the explicit save call or automatic memory extraction/update returned a successful Worker response in the current request.
+- If no successful write/update is confirmed, the assistant is instructed not to claim success.
+- This is a Staging-branch code change. CI, Render deployment, and live chat/API verification are pending; do not call the fix E2E verified.
+- Existing memory records and Production remain untouched.
