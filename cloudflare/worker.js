@@ -51,8 +51,15 @@ export default {
         if (existing) return Response.json({error:"This identity is already linked"}, {status:409,headers});
         // Move the target identity's existing memories into the canonical owner
         // before recording the alias, so both devices retain their prior history.
-        await env.MEMORIES_DB.prepare("UPDATE memories SET owner_id=? WHERE owner_id=?").bind(source,target).run();
-        await env.MEMORIES_DB.prepare("INSERT INTO identity_links(alias_owner_id,canonical_owner_id,created_at) VALUES(?,?,?)").bind(target,source,now).run();
+        // Migrate memories and graph rows atomically before linking identities.
+        const statements = [
+          env.MEMORIES_DB.prepare("UPDATE memories SET owner_id=? WHERE owner_id=?").bind(source,target),
+          env.MEMORIES_DB.prepare("UPDATE memory_entities SET owner_id=? WHERE owner_id=?").bind(source,target),
+          env.MEMORIES_DB.prepare("UPDATE memory_relations SET owner_id=? WHERE owner_id=?").bind(source,target),
+          env.MEMORIES_DB.prepare("INSERT INTO identity_links(alias_owner_id,canonical_owner_id,created_at) VALUES(?,?,?)").bind(target,source,now),
+          env.MEMORIES_DB.prepare("UPDATE identity_link_codes SET used_at=? WHERE code_hash=? AND used_at IS NULL").bind(now,codeHash),
+        ];
+        await env.MEMORIES_DB.batch(statements);
         await env.MEMORIES_DB.prepare("UPDATE identity_link_codes SET used_at=? WHERE code_hash=? AND used_at IS NULL").bind(now,codeHash).run();
         return Response.json({ok:true,linked:true}, {headers});
       }
@@ -117,13 +124,11 @@ export default {
           return Response.json({ error: "Invalid memory" }, { status: 400, headers });
         }
 
-        // TEMPORARY DEVELOPMENT GUARD: block exact duplicate memories across
-        // every staging owner_id. Do not reveal the other owner's identity and
-        // do not move, merge, or update their record. Remove this global guard
-        // when per-user identity is finalized for production.
+        // Duplicate protection is strictly owner-scoped; one user's memory
+        // must never suppress another user's independent save.
         const existing = await env.MEMORIES_DB.prepare(
-          "SELECT id FROM memories WHERE lower(trim(memory))=lower(trim(?)) LIMIT 1"
-        ).bind(memory).first();
+          "SELECT id FROM memories WHERE owner_id=? AND lower(trim(memory))=lower(trim(?)) LIMIT 1"
+        ).bind(resolvedOwner, memory).first();
         if (existing) {
           return Response.json({ ok: true, id: existing.id, duplicate: true, created: false }, { headers });
         }
