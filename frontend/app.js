@@ -74,7 +74,7 @@ function renderMessage(item){
   d.className="bubble "+item.role;
   const messageText=String(item.text||"").replace(/\\n/g,"\n");
   // Render a deliberately small, safe Markdown subset without interpreting HTML.
-  const parts=messageText.split(/(\\*\\*[^*]+\\*\\*|\\*[^*\\n]+\\*)/g);
+  const parts=messageText.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/g);
   for(const part of parts){
     if(part.startsWith("**")&&part.endsWith("**")&&part.length>4){
       const strong=document.createElement("strong");strong.textContent=part.slice(2,-2);d.appendChild(strong);
