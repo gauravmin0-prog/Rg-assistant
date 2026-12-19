@@ -68,9 +68,9 @@ def _require_memory_admin(token: str):
 
 
 async def cloudflare_memory_request(method: str, owner_id: str, *, payload=None, memory_id=None):
-    base_url = os.getenv("RG_MEMORY_API_URL", "https://rg-assistant-memory.gauravmin0.workers.dev").strip().rstrip("/")
+    base_url = os.getenv("RG_MEMORY_API_URL", "").strip().rstrip("/")
     api_key = os.getenv("RG_MEMORY_API_KEY", "").strip()
-    if not api_key:
+    if not base_url or not api_key:
         return None
     params = {"owner_id": owner_id}
     if memory_id:
@@ -92,7 +92,7 @@ async def cloudflare_memory_request(method: str, owner_id: str, *, payload=None,
 
 
 async def cloudflare_graph_request(path: str, owner_id: str, method: str = "GET", payload=None):
-    base_url = os.getenv("RG_MEMORY_API_URL", "https://rg-assistant-memory.gauravmin0.workers.dev").strip().rstrip("/")
+    base_url = os.getenv("RG_MEMORY_API_URL", "").strip().rstrip("/")
     api_key = os.getenv("RG_MEMORY_API_KEY", "").strip()
     if not api_key:
         return None
@@ -108,9 +108,9 @@ async def cloudflare_graph_request(path: str, owner_id: str, method: str = "GET"
 
 
 async def cloudflare_identity_request(path: str, owner_id: str, payload=None):
-    base_url = os.getenv("RG_MEMORY_API_URL", "https://rg-assistant-memory.gauravmin0.workers.dev").strip().rstrip("/")
+    base_url = os.getenv("RG_MEMORY_API_URL", "").strip().rstrip("/")
     api_key = os.getenv("RG_MEMORY_API_KEY", "").strip()
-    if not api_key:
+    if not base_url or not api_key:
         raise HTTPException(503, "Identity service unavailable or not configured")
     try:
         async with httpx.AsyncClient(timeout=12) as client:
