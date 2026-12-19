@@ -11,7 +11,7 @@ _SECRET_PATTERNS = [
     r"\b(?:\d[ -]?){13,19}\b",
 ]
 _SENSITIVE_TOPICS = re.compile(
-    r"\b(?:diagnosis|medical condition|medication|बीमारी|दवा|इलाज|धर्म|जाति|राजनीतिक पार्टी|यौन|sexual orientation)\b",
+    r"\b(?:diagnosis|medical condition|medication|sexual orientation)\b|(?:बीमारी|दवा|इलाज|धर्म|जाति|राजनीतिक पार्टी|यौन)",
     re.I,
 )
 
