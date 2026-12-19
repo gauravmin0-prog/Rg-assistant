@@ -147,6 +147,35 @@ function newSession(){
   chatMessages=[];saveChat();showWelcome();
   if(currentAudio){currentAudio.pause();currentAudio=null;}
 }
+function openIdentityLink(){
+  const panel=document.createElement("section");
+  panel.className="bubble assistant";
+  panel.style.cssText="width:100%;box-sizing:border-box;margin:12px 0;padding:16px;border:1px solid rgba(190,150,255,.35);border-radius:14px;";
+  const heading=document.createElement("strong");heading.textContent="🔐 RG Memory Linking";panel.appendChild(heading);
+  const info=document.createElement("p");info.textContent="पुराने फोन पर कोड बनाएँ। नए फोन पर वही कोड डालें। कोड 10 मिनट में expire होगा और एक बार ही चलेगा।";panel.appendChild(info);
+  const create=document.createElement("button");create.type="button";create.textContent="इस डिवाइस के लिए लिंक कोड बनाएँ";panel.appendChild(create);
+  const codeView=document.createElement("p");codeView.style.cssText="font-size:20px;font-weight:700;letter-spacing:2px;overflow-wrap:anywhere;";panel.appendChild(codeView);
+  const divider=document.createElement("hr");divider.style.cssText="opacity:.25;margin:14px 0";panel.appendChild(divider);
+  const label=document.createElement("label");label.textContent="दूसरे डिवाइस का 16-अक्षर कोड";label.style.display="block";panel.appendChild(label);
+  const codeInput=document.createElement("input");codeInput.autocomplete="one-time-code";codeInput.maxLength=16;codeInput.placeholder="उदाहरण: A1B2C3D4E5F60708";codeInput.style.cssText="width:100%;box-sizing:border-box;margin:8px 0;padding:12px;border-radius:9px;";panel.appendChild(codeInput);
+  const claim=document.createElement("button");claim.type="button";claim.textContent="कोड verify करके Memory जोड़ें";panel.appendChild(claim);
+  const status=document.createElement("p");status.setAttribute("aria-live","polite");panel.appendChild(status);
+  const close=document.createElement("button");close.type="button";close.textContent="बंद करें";close.style.marginLeft="8px";close.onclick=()=>panel.remove();panel.appendChild(close);
+  box.appendChild(panel);box.scrollTop=box.scrollHeight;
+  create.onclick=async()=>{
+    create.disabled=true;status.textContent="कोड बनाया जा रहा है…";
+    try{const r=await fetch(API+"/api/identity/link-code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:userId})});const j=await r.json();if(!r.ok)throw Error(j.detail||"कोड नहीं बना");
+      codeView.textContent=j.code;status.textContent="यह कोड केवल पुराने डिवाइस पर दिखेगा। नए डिवाइस में डालें। 10 मिनट में expire होगा।";
+    }catch(e){status.textContent="समस्या: "+e.message;}finally{create.disabled=false;}
+  };
+  claim.onclick=async()=>{
+    const code=codeInput.value.trim().toUpperCase();if(!/^[A-F0-9]{16}$/.test(code)){status.textContent="16 अक्षर का सही कोड डालें।";return;}
+    claim.disabled=true;status.textContent="कोड verify हो रहा है…";
+    try{const r=await fetch(API+"/api/identity/claim",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:userId,code})});const j=await r.json();if(!r.ok)throw Error(j.detail||"Link नहीं हुआ");
+      status.textContent="✓ दोनों डिवाइस की RG Memory link हो गई। पेज reload करें।";codeInput.value="";
+    }catch(e){status.textContent="Link नहीं हुआ: "+e.message;}finally{claim.disabled=false;}
+  };
+}
 async function loadAiNetworkStatus(){
   const badge=document.querySelector("#ai-network-status");
   if(!badge)return;
@@ -331,7 +360,7 @@ menu.addEventListener("click",e=>{
   closeRgMenu();
   if(action==="admin"){window.location.href="admin.html";return;}
   if(action==="user-dashboard"){window.location.href="user-dashboard.html";return;}
-  if(action==="new-chat"){newSession();return;}
+  if(action==="new-chat"){newSession();return;}\n  if(action==="identity-link"){openIdentityLink();return;}
   if(action==="python-lab"){window.RGPythonLab?.open();return;}
   if(action==="tools"){if(!chatMessages.length){openTool("tools");}else{append("assistant","AI टूल्स इस्तेमाल करने के लिए चैट स्क्रीन के ऊपर मेन्यू में AI टूल्स चुनें।");}return;}
 });
