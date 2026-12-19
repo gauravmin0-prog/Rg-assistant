@@ -602,8 +602,8 @@ async def chat(body: ChatIn):
     with closing(sqlite3.connect(DB)) as con:
         rows = con.execute("SELECT role, content FROM messages WHERE session_id=? ORDER BY id DESC LIMIT 16", (body.session_id,)).fetchall()
         context = [{"role": r, "content": c} for r, c in reversed(rows)]
-        con.execute("INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)", ("user", msg, int(time.time()), body.session_id))
-        con.commit()
+    # Do not persist the incoming user turn until a reply is ready. This prevents
+    # failed provider requests from leaving orphaned/duplicated turns in history.
     web_context = await tavily_search(msg) if needs_live_search(msg) else ""
     active_skills = select_skills(msg)
     active_workflow = build_workflow([skill["id"] for skill in active_skills])
@@ -702,18 +702,22 @@ PYTHON CODING LAB AND EXECUTION TRUTH:
     # Store only explicit, narrowly recognized relationship statements in the hybrid graph.
     explicit_relation = extract_explicit_relation(msg)
     if explicit_relation:
-        subject_name, relation_name, object_name = explicit_relation
-        graph_owner = _memory_owner_id(body.user_id)
-        subject_result = await cloudflare_graph_request("/graph/entity", graph_owner, "POST",
-            {"entity_type": "person", "display_name": subject_name})
-        object_result = await cloudflare_graph_request("/graph/entity", graph_owner, "POST",
-            {"entity_type": "person", "display_name": object_name})
-        subject = (subject_result or {}).get("entity") or {}
-        obj = (object_result or {}).get("entity") or {}
-        if subject.get("id") and obj.get("id"):
-            await cloudflare_graph_request("/graph/relation", graph_owner, "POST",
-                {"source_entity_id": subject["id"], "target_entity_id": obj["id"],
-                 "relation_type": relation_name, "confidence": 0.95})
+        try:
+            subject_name, relation_name, object_name = explicit_relation
+            graph_owner = _memory_owner_id(body.user_id)
+            subject_result = await cloudflare_graph_request("/graph/entity", graph_owner, "POST",
+                {"entity_type": "person", "display_name": subject_name})
+            object_result = await cloudflare_graph_request("/graph/entity", graph_owner, "POST",
+                {"entity_type": "person", "display_name": object_name})
+            subject = (subject_result or {}).get("entity") or {}
+            obj = (object_result or {}).get("entity") or {}
+            if subject.get("id") and obj.get("id"):
+                await cloudflare_graph_request("/graph/relation", graph_owner, "POST",
+                    {"source_entity_id": subject["id"], "target_entity_id": obj["id"],
+                     "relation_type": relation_name, "confidence": 0.95})
+        except Exception as exc:
+            # Graph enrichment must never take down ordinary chat.
+            print(f"RG graph enrichment skipped: {type(exc).__name__}", flush=True)
 
     if persistent_memories:
         memory_lines = []
@@ -771,7 +775,9 @@ PYTHON CODING LAB AND EXECUTION TRUTH:
         reply += saved_summary
 
     with closing(sqlite3.connect(DB)) as con:
-        con.execute("INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)", ("assistant", reply, int(time.time()), body.session_id))
+        now = int(time.time())
+        con.execute("INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)", ("user", msg, now, body.session_id))
+        con.execute("INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)", ("assistant", reply, now, body.session_id))
         con.commit()
     return {
         "reply": reply,
