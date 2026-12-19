@@ -407,3 +407,10 @@ Next validation steps:
 2. Review the exact Cloudflare Worker POST behavior and add safe update/dedup semantics if supported.
 3. Deploy only to an isolated staging service after approval and run the four user scenarios above.
 4. Do not merge into `feature/rg-persistent-memory` or deploy production until the owner explicitly approves.
+
+### Verification update (2026-12-19)
+- The first CI run (#93) failed because the Hindi sensitive-topic regex used English word-boundary handling around Devanagari text. This was corrected by separating English word-boundary matches from Hindi alternatives.
+- Follow-up GitHub Actions run #94 (`RG Backend Tests`) completed successfully, including all backend unit tests and frontend JavaScript syntax checks.
+- GitHub Actions run #42 (`RG Coding Engine Policy Tests`) completed successfully.
+- Draft PR #3 is open: https://github.com/gauravmin0-prog/Rg-assistant/pull/3 . Base is `feature/rg-persistent-memory`; it is not merged. No staging or production deployment has been performed from this new branch.
+- CI passing does not replace live staging validation. The four memory scenarios and Cloudflare Worker duplicate/update behavior still need staging tests before merge.
