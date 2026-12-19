@@ -1,23 +1,38 @@
 import unittest
-from backend.rg_memory import is_sensitive_memory_text, is_duplicate_memory
-
+from unittest.mock import AsyncMock
+from backend.rg_memory import extract_memory_candidates, is_sensitive_memory_text, is_duplicate_memory
 
 class AutomaticMemorySafetyTests(unittest.TestCase):
     def test_rejects_secrets_and_sensitive_topics(self):
         self.assertTrue(is_sensitive_memory_text("My API key is abc123"))
         self.assertTrue(is_sensitive_memory_text("मुझे यह बीमारी है"))
-
+        self.assertTrue(is_sensitive_memory_text("OTP 123456"))
     def test_allows_non_sensitive_relationship_context(self):
         self.assertFalse(is_sensitive_memory_text("User says Manish is a close friend"))
-
     def test_detects_duplicate_memory(self):
         existing = [{"memory": "Manish is the user's close friend"}]
         self.assertTrue(is_duplicate_memory("Manish is the user's close friend", existing))
-
     def test_does_not_flag_unrelated_memory_as_duplicate(self):
         existing = [{"memory": "Manish is the user's close friend"}]
         self.assertFalse(is_duplicate_memory("User has a Canon camera", existing))
 
+class AutomaticMemoryExtractionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_returns_empty_for_casual_chat_when_model_says_no_memory(self):
+        ai = AsyncMock(return_value={"reply": '{"memories":[]}', "fallback": False})
+        result = await extract_memory_candidates("I lost ten rupees", [], ai)
+        self.assertEqual(result, [])
+        ai.assert_awaited_once()
+    async def test_keeps_user_report_attributed_and_passes_recent_context(self):
+        ai = AsyncMock(return_value={
+            "reply": '{"memories":[{"memory":"User reported that Sumit took money; user felt betrayed","category":"relationship"}]}',
+            "fallback": False,
+        })
+        result = await extract_memory_candidates(
+            "Sumit stole my money and I feel betrayed", [], ai,
+            recent_context=[{"role": "user", "content": "I went to the market with Manish"}],
+        )
+        self.assertIn("User reported", result[0]["memory"])
+        self.assertIn("RECENT CONVERSATION", ai.await_args.args[0][1]["content"])
 
 if __name__ == "__main__":
     unittest.main()
