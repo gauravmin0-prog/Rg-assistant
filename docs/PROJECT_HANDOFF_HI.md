@@ -359,3 +359,27 @@ If GitHub access is not connected in the new ChatGPT account, connect the GitHub
 ## 20. ChatGPT conversation-length warning is not a GitHub problem
 
 The Android screenshot shared on 2026-12-19 shows ChatGPT's notice: “You've reached the maximum length for this conversation… start a new chat.” This is a limit of that ChatGPT conversation thread, not a GitHub repository/file error. It does not by itself delete, corrupt, or block the GitHub repository, commits, branches, or the handoff document. Start a new ChatGPT chat and use the exact resume phrase in section 19. The new chat can continue from the GitHub handoff after it has access to the public file and, for edits, the user's GitHub connection. The screenshot also shows an “Unable to send” message because the conversation hit its limit; do not interpret that as a GitHub failure.
+
+## 21. Approved product requirement: context-aware automatic memory
+
+The owner described the desired behavior with these examples. Treat this as an approved product requirement for the RG automatic-memory feature; it is a specification, not proof that the feature has been implemented.
+
+### Desired behavior
+- RG should infer whether a detail is likely to be useful in future conversations without requiring the user to say “remember this” or “save this”.
+- Do not save ordinary, one-off, low-value events by default (example: “I went out and lost ₹10”).
+- Save durable, useful relationship/context information when clearly relevant (example: user describes Manish as a close friend).
+- Store interpersonal allegations and opinions as attributed user reports, not verified facts (example: “User reported that Sumit took money and described him negatively”). Avoid turning a single incident into a permanent absolute label about a person.
+- Later details can change the importance of an earlier event. Example: if the user later says the lost ₹10 note was special because its serial number was 786, RG should connect this to the earlier lost-note event and may then save the event as meaningful context.
+- Merge or update related memories rather than creating duplicates; retain uncertainty and provenance where useful.
+- If the reference to an earlier event/person is ambiguous, ask a short clarification instead of attaching the memory to the wrong entity.
+
+### Memory selection and privacy guardrails
+- Prefer stable preferences, ongoing projects, long-term goals, important relationships as described by the user, and context likely to improve future assistance.
+- Do not save routine transient chatter, passwords, OTPs, API keys, access tokens, payment credentials, or other secrets.
+- Do not automatically save sensitive personal data. Ask for explicit permission where required; respect requests not to remember and requests to correct/delete.
+- Keep memories concise, factual, attributed, and scoped to the correct user owner ID.
+- Apply deduplication, relevance scoring, confidence thresholds, and recency/decay where appropriate. A low-confidence inference should not silently become a permanent fact.
+- Tell the user when a meaningful memory was saved or updated, and be honest if storage failed. Provide a way to review, correct, or delete memories.
+
+### Implementation status
+This section records the product behavior requested by the owner. Backend automatic extraction, entity/event linking, safety filtering, deduplication, update logic, and tests still need to be implemented and validated on staging. Do not describe this feature as live until those checks pass. Keep production unchanged until explicit approval.
