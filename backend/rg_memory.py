@@ -7,16 +7,19 @@ from typing import Any, Awaitable, Callable
 
 # Deterministic conversational tone hint; this is not a diagnosis and is never stored.
 _EMOTION_TERMS = {
-    "frustrated": ("pareshan", "परेशान", "gussa", "गुस्सा", "irritat", "चिढ़", "काम नहीं कर", "nahi chal", "not working"),
-    "sad": ("udaas", "उदास", "dukhi", "दुखी", "dard", "दर्द", "rona", "रोना", "akela", "अकेला", "toot gaya", "टूट गया"),
+    "sad": ("udaas", "उदास", "dukhi", "दुखी", "dard", "दर्द", "rona", "रोना", "akela", "अकेला", "dil bhari", "दिल भारी", "mann nahi", "मन नहीं", "hurt", "दिल टूट"),
     "urgent": ("jaldi", "जल्दी", "urgent", "तुरंत", "abhi", "अभी", "emergency", "आपात"),
-    "technical": ("error", "bug", "code", "deploy", "api", "server", "github", "render", "cloudflare", "database", "syntax"),
+    "frustrated": ("pareshan", "परेशान", "gussa", "गुस्सा", "irritat", "चिढ़", "काम नहीं कर", "nahi chal", "not working", "तंग आ"),
+    "technical": ("error", "bug", "code", "coding", "deploy", "api", "server", "github", "render", "cloudflare", "database", "syntax", "python", "javascript", "app", "website"),
+    "playful": ("majak", "मजाक", "मस्ती", "हंसी", "हँसी", "funny", "joke", "haha", "हाहा", "😂", "😅", "शरारत", "चुलबुल"),
+    "affectionate": ("pyaar", "प्यार", "miss you", "याद आ", "jaan", "जान", "hug", "गले लग"),
+    "happy": ("khush", "खुश", "खुशी", "बधाई", "शानदार", "कमाल", "बहुत अच्छा", "great", "awesome", "excited", "मज़ा आ गया", "सफल"),
 }
 
 def classify_conversation_context(message: str) -> str:
-    """Return a conservative response-style label from explicit wording only."""
+    """Choose a response mood from explicit wording; never diagnose the user."""
     value = str(message or "").lower()
-    for label in ("urgent", "frustrated", "sad", "technical"):
+    for label in ("sad", "urgent", "frustrated", "technical", "playful", "affectionate", "happy"):
         if any(term in value for term in _EMOTION_TERMS[label]):
             return label
     return "general"
@@ -24,11 +27,14 @@ def classify_conversation_context(message: str) -> str:
 def context_style_instruction(message: str) -> str:
     label = classify_conversation_context(message)
     styles = {
-        "urgent": "The user signals urgency: give the safest immediate next step first, in short clear language.",
-        "frustrated": "The user may be frustrated: acknowledge the obstacle briefly, stay calm, and give one practical next step without blame.",
-        "sad": "The user expresses sadness: respond gently and respectfully; do not diagnose or assume more than they said.",
-        "technical": "This is a technical context: be precise, stepwise, and explicit about what is verified versus unverified.",
-        "general": "Use the normal warm, clear, concise RG tone.",
+        "sad": "MOOD=CALM_SOFT. Be genuinely gentle and attentive. Reflect the feeling briefly, invite the user to share, and help them feel heard. Do not joke or rush.",
+        "urgent": "MOOD=URGENT_CALM. Stay composed; give the safest immediate action first in short, clear language.",
+        "frustrated": "MOOD=CALM_SUPPORTIVE. Acknowledge frustration naturally, do not blame, then solve one thing at a time.",
+        "technical": "MOOD=FOCUS. Be precise, practical and step-by-step. State what is verified and what is not.",
+        "playful": "MOOD=PLAYFUL. Be witty, lively and lightly mischievous when appropriate; never force jokes.",
+        "affectionate": "MOOD=WARM_AFFECTIONATE. Be sweet and caring without becoming clingy or overusing pet names.",
+        "happy": "MOOD=CHEERFUL. Share the user's excitement with upbeat warmth and celebrate appropriately.",
+        "general": "MOOD=PLAYFUL_FRIENDLY. RG's default personality is naturally cheerful, witty, friendly and lightly playful. Use tasteful banter when the topic allows.",
     }
     return styles[label]
 
