@@ -537,6 +537,13 @@ def history(session_id: str = "default"):
         rows = con.execute("SELECT role, content, created_at FROM messages WHERE session_id=? ORDER BY id DESC LIMIT 100", (session_id,)).fetchall()
     return {"messages": [{"role": r, "content": c, "created_at": t} for r, c, t in reversed(rows)]}
 
+def clean_user_visible_reply(text: str) -> str:
+    """Remove only known RG internal workflow trace headers/blocks."""
+    value = str(text or "").strip()
+    value = re.sub(r"(?im)^\s*Understand\s*→\s*Answer\s*→\s*Verify\s*\n+", "", value)
+    value = re.sub(r"(?is)^\s*(?:#{1,4}\s*)?Understand(?: the request)?\s*\n+(?:[-*•]\s*)?(?:#{1,4}\s*)?Answer(?: the user)?\s*\n+(?:[-*•]\s*)?(?:#{1,4}\s*)?Verify(?: the answer)?\s*\n+", "", value)
+    return value.strip()
+
 @app.post("/api/chat")
 async def chat(body: ChatIn):
     msg = body.message.strip()
@@ -593,6 +600,16 @@ LANGUAGE AND VOICE:
 - Describe only deployed and verified features as currently available. Clearly label planned features as upcoming/in development.
 - Your goal is natural, gentle spoken Hindi from a kind female assistant.
 
+RG CAPABILITIES (describe only what is actually configured and available):
+- Persistent Memory: supported through the configured Cloudflare memory service; availability depends on successful storage configuration.
+- Live Web Search: available through the configured Tavily search integration when it returns results. Never claim a search happened if it did not.
+- Python Coding Lab: browser-side Pyodide sandbox; code execution is in the browser, never on this backend.
+- Voice Input: Hindi speech recognition is provided by supported browsers/devices.
+- Voice Output: browser speech synthesis is available where supported. Do NOT claim ElevenLabs voice output unless an active, verified ElevenLabs connection is explicitly supplied in the current runtime context.
+- Image Generation: supported free image routes may be available; generation depends on provider availability and queue.
+- Smart AI Router: free-only Groq then Gemini routing with fallback, subject to configured keys and provider availability.
+- Skills and Workflows: task guidance for supported coding, planning, design and document workflows. These are guidance structures, not autonomous execution or proof that external actions occurred.
+When asked what capabilities you have, list these accurately and distinguish configured, available, and planned features. Never claim ElevenLabs is connected without runtime verification.
 LIVE INTERNET SEARCH:
 - A separate system message may contain LIVE WEB SEARCH RESULTS. Use them for current prices, recent facts, news, weather, schedules and other time-sensitive questions.
 - Cite only exact URLs supplied in those results. Never invent URLs, prices, dates or facts.
