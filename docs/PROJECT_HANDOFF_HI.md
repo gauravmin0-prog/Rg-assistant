@@ -82,3 +82,13 @@
 - Existing memory data को drop या rewrite नहीं करना है।
 - Staging के temporary cross-owner exact-duplicate memory guard को Production में promote नहीं करना है।
 - किसी feature को E2E verified तभी कहें जब उसका वास्तविक request/response test सफल हो।
+
+
+## Mood Engine और बोलने के अंदाज़ का Staging अपडेट
+
+- Rule-based mood classifier को sad, urgent, frustrated, technical, playful, affectionate, happy और general तक बढ़ाया।
+- दुख/urgency/frustration को playful mood से प्राथमिकता मिलती है; technical messages Focus Mode लेते हैं।
+- Backend `/api/chat` response में `mood` label लौटाता है; system instructions में mood-specific व्यवहार जोड़ा गया।
+- Frontend उसी mood के अनुसार browser Speech Synthesis की rate/pitch बदलता है और replay पर भी mood रखता है।
+- Voice modulation डिवाइस/browser की उपलब्ध Speech Synthesis voice के rate/pitch तक सीमित है; यह ElevenLabs जैसी वास्तविक भावनात्मक voice model नहीं है।
+- CI और deploy के बाद वास्तविक playful/sad/technical chat तथा device voice का manual test आवश्यक है।
