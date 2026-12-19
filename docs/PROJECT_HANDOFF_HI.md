@@ -414,3 +414,17 @@ Next validation steps:
 - GitHub Actions run #42 (`RG Coding Engine Policy Tests`) completed successfully.
 - Draft PR #3 is open: https://github.com/gauravmin0-prog/Rg-assistant/pull/3 . Base is `feature/rg-persistent-memory`; it is not merged. No staging or production deployment has been performed from this new branch.
 - CI passing does not replace live staging validation. The four memory scenarios and Cloudflare Worker duplicate/update behavior still need staging tests before merge.
+
+## 23. Worker deduplication and memory enrichment update (2026-12-19)
+
+Additional source changes have been added to the same draft PR #3 on `feature/rg-smart-auto-memory`:
+- `cloudflare/worker.js` is now version-controlled in GitHub (the previously deployed Worker source was not in the repository).
+- Worker POST checks for an exact same-owner duplicate before inserting; an exact duplicate reuses its existing ID and refreshes category/updated_at instead of creating another row.
+- Worker PUT supports owner-scoped update by memory ID; cross-user IDs cannot update another user's memory.
+- Backend extractor now sees existing memory IDs and may propose an explicit `action=update` with an existing ID when later context enriches an earlier event. Backend validates that ID belongs to the current user's loaded memories before issuing PUT. New entries still go through near-duplicate checks.
+- Added a unit test for the contextual update case.
+
+Important deployment boundary:
+- These Worker changes are source-only at this stage. The live Worker and production D1 have NOT been changed. Do not deploy this Worker code directly to production until a separate staging Worker + staging D1 are provisioned and tested.
+- The Worker endpoint's POST duplicate guard checks exact case-insensitive trimmed text. Near-duplicate detection remains in the backend; simultaneous identical requests could still race because the production table currently has no unique expression index.
+- Before production rollout, validate POST exact duplicate, PUT same-owner update, PUT wrong-owner rejection, DELETE owner isolation, and backend scenario tests against staging resources.
