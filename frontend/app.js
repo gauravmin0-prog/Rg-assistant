@@ -360,7 +360,8 @@ menu.addEventListener("click",e=>{
   closeRgMenu();
   if(action==="admin"){window.location.href="admin.html";return;}
   if(action==="user-dashboard"){window.location.href="user-dashboard.html";return;}
-  if(action==="new-chat"){newSession();return;}\n  if(action==="identity-link"){openIdentityLink();return;}
+  if(action==="new-chat"){newSession();return;}
+  if(action==="identity-link"){openIdentityLink();return;}
   if(action==="python-lab"){window.RGPythonLab?.open();return;}
   if(action==="tools"){if(!chatMessages.length){openTool("tools");}else{append("assistant","AI टूल्स इस्तेमाल करने के लिए चैट स्क्रीन के ऊपर मेन्यू में AI टूल्स चुनें।");}return;}
 });
