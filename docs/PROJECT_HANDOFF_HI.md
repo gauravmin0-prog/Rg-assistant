@@ -336,3 +336,14 @@ Do not start a new feature immediately. First perform a read-only status check o
 - D1 memory recall in a new chat.
 
 Then report the evidence and ask Gaurav before any production or merge action.
+
+## 18. Approved change-record workflow
+
+- Whenever the owner approves a change to RG, edit the relevant source/config/test/documentation file in the GitHub repository; do not leave an approved project change only in chat.
+- Update or add tests when the change affects behavior. Run the relevant checks and record the actual result; never mark an unrun test as passed.
+- Keep code changes on the appropriate development/staging branch and keep production `main` untouched unless the owner explicitly approves a production change.
+- Do not merge a PR or deploy to production without explicit approval.
+- For significant changes, update this handoff document with the changed files, commit/branch, verification performed, and any remaining caveats.
+- After a change, provide the owner a direct GitHub link to the changed file (and, when useful, a commit/PR link) so it can be opened, shared, or copied.
+- This public repository must contain code and non-sensitive project documentation only. Never add API keys, tokens, passwords, private personal records, or other secrets.
+
