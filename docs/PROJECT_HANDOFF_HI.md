@@ -347,3 +347,15 @@ Then report the evidence and ask Gaurav before any production or merge action.
 - After a change, provide the owner a direct GitHub link to the changed file (and, when useful, a commit/PR link) so it can be opened, shared, or copied.
 - This public repository must contain code and non-sensitive project documentation only. Never add API keys, tokens, passwords, private personal records, or other secrets.
 
+
+## 19. Quick resume phrase for a new ChatGPT chat
+
+If the current ChatGPT conversation reaches its maximum length, start a new chat and paste this exact message:
+
+> **RG PROJECT RESUME —** Hum RG Assistant project continue kar rahe hain. Sabse pehle is permanent GitHub handoff file ko poora padho: https://github.com/gauravmin0-prog/Rg-assistant/blob/docs/rg-project-handoff/docs/PROJECT_HANDOFF_HI.md . Is file ko project ka main handoff record mano. Phir GitHub repository ki current state, branches, open PR, latest commits aur staging status verify karo. Pichhli chat ki details mujhse dobara mat puchho jab tak file aur repo check na kar lo. Mujhe Hindi/Hinglish mein ek-ek step samjhao. Approved changes ko relevant project files mein commit karo, tests ka asli result batao, aur production mein bina meri clear permission kuch deploy/merge mat karna. Pehle batao hum kahan ruke the aur agla safest step kya hai.
+
+If GitHub access is not connected in the new ChatGPT account, connect the GitHub app/connector with access to this repository. The public handoff link can be opened without that connection, but editing the repository requires authenticated GitHub write permission.
+
+## 20. ChatGPT conversation-length warning is not a GitHub problem
+
+The Android screenshot shared on 2026-12-19 shows ChatGPT's notice: “You've reached the maximum length for this conversation… start a new chat.” This is a limit of that ChatGPT conversation thread, not a GitHub repository/file error. It does not by itself delete, corrupt, or block the GitHub repository, commits, branches, or the handoff document. Start a new ChatGPT chat and use the exact resume phrase in section 19. The new chat can continue from the GitHub handoff after it has access to the public file and, for edits, the user's GitHub connection. The screenshot also shows an “Unable to send” message because the conversation hit its limit; do not interpret that as a GitHub failure.
