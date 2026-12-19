@@ -49,6 +49,9 @@ export default {
         if (source === target) return Response.json({error:"These RG identities are already linked"}, {status:409,headers});
         const existing = await env.MEMORIES_DB.prepare("SELECT canonical_owner_id FROM identity_links WHERE alias_owner_id=?").bind(owner).first();
         if (existing) return Response.json({error:"This identity is already linked"}, {status:409,headers});
+        // Move the target identity's existing memories into the canonical owner
+        // before recording the alias, so both devices retain their prior history.
+        await env.MEMORIES_DB.prepare("UPDATE memories SET owner_id=? WHERE owner_id=?").bind(source,target).run();
         await env.MEMORIES_DB.prepare("INSERT INTO identity_links(alias_owner_id,canonical_owner_id,created_at) VALUES(?,?,?)").bind(target,source,now).run();
         await env.MEMORIES_DB.prepare("UPDATE identity_link_codes SET used_at=? WHERE code_hash=? AND used_at IS NULL").bind(now,codeHash).run();
         return Response.json({ok:true,linked:true}, {headers});
