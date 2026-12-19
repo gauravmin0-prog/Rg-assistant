@@ -584,11 +584,16 @@ PYTHON CODING LAB AND EXECUTION TRUTH:
                 memory_text = str(candidate.get("memory") or "").strip()[:500]
                 if not memory_text or is_sensitive_memory_text(memory_text):
                     continue
-                if is_duplicate_memory(memory_text, persistent_memories + [{"memory": x} for x in auto_saved_memories]):
+                action = candidate.get("action")
+                existing_id = str(candidate.get("existing_id") or "").strip()
+                if action != "update" and is_duplicate_memory(memory_text, persistent_memories + [{"memory": x} for x in auto_saved_memories]):
+                    continue
+                if action == "update" and existing_id not in {str(item.get("id") or "") for item in persistent_memories if isinstance(item, dict)}:
                     continue
                 saved = await cloudflare_memory_request(
-                    "POST", _memory_owner_id(body.user_id),
+                    "PUT" if action == "update" else "POST", _memory_owner_id(body.user_id),
                     payload={"memory": memory_text, "category": str(candidate.get("category") or "context")[:40]},
+                    memory_id=existing_id if action == "update" else None,
                 )
                 if isinstance(saved, dict) and (saved.get("ok") or saved.get("success") or saved.get("id") or saved.get("memory")):
                     auto_saved_memories.append(memory_text)
