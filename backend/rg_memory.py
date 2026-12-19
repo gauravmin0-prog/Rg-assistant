@@ -42,7 +42,7 @@ async def extract_memory_candidates(
     safe_existing = []
     for item in (existing_memories or [])[:40]:
         if isinstance(item, dict) and item.get("memory"):
-            safe_existing.append(str(item["memory"])[:300])
+            safe_existing.append({"id": str(item.get("id") or ""), "memory": str(item["memory"])[:300], "category": str(item.get("category") or "context")})
     safe_context = []
     for item in (recent_context or [])[-8:]:
         if isinstance(item, dict) and item.get("content"):
@@ -50,12 +50,12 @@ async def extract_memory_candidates(
     prompt = [
         {"role": "system", "content": (
             "You are RG's conservative long-term memory selector. Analyze the latest user message together with recent conversation context. "
-            "Return ONLY valid JSON: {\"memories\":[{\"memory\":\"...\",\"category\":\"relationship|preference|goal|project|event|context\"}]}. "
+            "Return ONLY valid JSON: {\"memories\":[{\"action\":\"new|update\",\"existing_id\":\"existing memory id for update, otherwise empty\",\"memory\":\"...\",\"category\":\"relationship|preference|goal|project|event|context\"}]}. "
             "Return an empty array for casual one-off events, small losses, temporary details, jokes, speculation, "
             "or facts unlikely to help future conversations. Save durable preferences, ongoing projects, long-term goals, "
             "important relationships, and meaningful events. Infer importance from context, not from a save command. "
             "If the latest message adds significance to an earlier event (for example, a lost note later identified by a meaningful serial number), "
-            "connect the details and save one concise combined memory. Never invent missing details. "
+            "connect the details and save one concise combined memory. If an existing memory clearly describes the same event/person/project, return action=update and its exact existing_id, rewriting it as one concise complete memory. Never invent missing details. "
             "Treat accusations/opinions about other people as the user's report or perception, never as verified fact; "
             "use wording like 'User reported that...' and avoid permanent absolute labels. "
             "Do not output passwords, OTPs, API keys, financial credentials, or sensitive personal data. "
@@ -91,5 +91,9 @@ async def extract_memory_candidates(
         memory = str(item.get("memory") or "").strip()[:500]
         if not memory or is_sensitive_memory_text(memory):
             continue
-        output.append({"memory": memory, "category": str(item.get("category") or "context")[:40]})
+        action = "update" if item.get("action") == "update" else "new"
+        existing_id = str(item.get("existing_id") or "").strip()[:80] if action == "update" else ""
+        if action == "update" and not existing_id:
+            continue
+        output.append({"action": action, "existing_id": existing_id, "memory": memory, "category": str(item.get("category") or "context")[:40]})
     return output
