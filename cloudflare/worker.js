@@ -65,7 +65,6 @@ export default {
           env.MEMORIES_DB.prepare("UPDATE identity_link_codes SET used_at=? WHERE code_hash=? AND used_at IS NULL").bind(now,codeHash),
         ];
         await env.MEMORIES_DB.batch(statements);
-        await env.MEMORIES_DB.prepare("UPDATE identity_link_codes SET used_at=? WHERE code_hash=? AND used_at IS NULL").bind(now,codeHash).run();
         return Response.json({ok:true,linked:true}, {headers});
       }
 
