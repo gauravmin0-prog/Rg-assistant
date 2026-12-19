@@ -12,7 +12,7 @@ try:
     from .ai_router import get_ai_response, provider_status
     from .rg_skills import select_skills, public_skill_catalog
     from .rg_workflows import build_workflow
-    from .rg_memory import extract_memory_candidates, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction
+    from .rg_memory import extract_memory_candidates, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, extract_explicit_relation
 except ImportError:
     from ai_router import get_ai_response, provider_status
     from rg_skills import select_skills, public_skill_catalog
@@ -91,6 +91,22 @@ async def cloudflare_memory_request(method: str, owner_id: str, *, payload=None,
     return None
 
 
+async def cloudflare_graph_request(path: str, owner_id: str, method: str = "GET", payload=None):
+    base_url = os.getenv("RG_MEMORY_API_URL", "https://rg-assistant-memory.gauravmin0.workers.dev").strip().rstrip("/")
+    api_key = os.getenv("RG_MEMORY_API_KEY", "").strip()
+    if not api_key:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=12) as client:
+            response = await client.request(method, base_url + path, params={"owner_id": owner_id},
+                headers={"Authorization": "Bearer " + api_key}, json=payload if payload is not None else None)
+            response.raise_for_status()
+            return response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        print(f"RG knowledge graph operation skipped: {type(exc).__name__}", flush=True)
+        return None
+
+
 async def cloudflare_identity_request(path: str, owner_id: str, payload=None):
     base_url = os.getenv("RG_MEMORY_API_URL", "https://rg-assistant-memory.gauravmin0.workers.dev").strip().rstrip("/")
     api_key = os.getenv("RG_MEMORY_API_KEY", "").strip()
@@ -142,6 +158,14 @@ class MemoryIn(BaseModel):
     session_id: str = "default"
     memory: str
     category: str = "general"
+
+
+@app.get("/api/graph")
+async def get_knowledge_graph(user_id: str = "default"):
+    result = await cloudflare_graph_request("/graph", _memory_owner_id(user_id))
+    if result is None:
+        raise HTTPException(503, "Knowledge graph service unavailable or not configured")
+    return result
 
 
 @app.get("/api/memory")
@@ -660,6 +684,22 @@ PYTHON CODING LAB AND EXECUTION TRUTH:
         except Exception as exc:
             # Memory is best-effort and must never break an otherwise valid chat response.
             print(f"RG automatic memory skipped: {type(exc).__name__}", flush=True)
+
+    # Store only explicit, narrowly recognized relationship statements in the hybrid graph.
+    explicit_relation = extract_explicit_relation(msg)
+    if explicit_relation:
+        subject_name, relation_name, object_name = explicit_relation
+        graph_owner = _memory_owner_id(body.user_id)
+        subject_result = await cloudflare_graph_request("/graph/entity", graph_owner, "POST",
+            {"entity_type": "person", "display_name": subject_name})
+        object_result = await cloudflare_graph_request("/graph/entity", graph_owner, "POST",
+            {"entity_type": "person", "display_name": object_name})
+        subject = (subject_result or {}).get("entity") or {}
+        obj = (object_result or {}).get("entity") or {}
+        if subject.get("id") and obj.get("id"):
+            await cloudflare_graph_request("/graph/relation", graph_owner, "POST",
+                {"source_entity_id": subject["id"], "target_entity_id": obj["id"],
+                 "relation_type": relation_name, "confidence": 0.95})
 
     if persistent_memories:
         memory_lines = []
