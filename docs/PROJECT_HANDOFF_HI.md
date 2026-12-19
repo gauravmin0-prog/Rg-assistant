@@ -383,3 +383,27 @@ The owner described the desired behavior with these examples. Treat this as an a
 
 ### Implementation status
 This section records the product behavior requested by the owner. Backend automatic extraction, entity/event linking, safety filtering, deduplication, update logic, and tests still need to be implemented and validated on staging. Do not describe this feature as live until those checks pass. Keep production unchanged until explicit approval.
+
+## 22. Automatic Smart Memory implementation work (2026-12-19)
+
+A first implementation pass has been committed on the isolated branch `feature/rg-smart-auto-memory` (not merged and not deployed to production).
+
+Files changed on that branch:
+- `backend/rg_memory.py`: model-assisted memory candidate extraction, recent-context support, sensitive-data filters, and near-duplicate detection.
+- `backend/main.py`: chat endpoint calls the extractor, includes up to eight recent messages from the same session so a later detail can add significance to an earlier event, stores up to two approved candidates in D1, and reports saved memories in the reply/API response. Explicit save requests keep their existing path.
+- `backend/test_rg_memory.py`: tests for secrets/sensitive-topic filtering, duplicates, casual chat, and attributed user reports.
+- `.github/workflows/rg-backend-tests.yml`: includes the new memory tests in CI.
+
+Design notes and limitations:
+- Automatic extraction currently makes an additional free-first AI-router request per eligible chat turn. This increases latency and consumes provider quota; it does not introduce a paid provider.
+- The extractor can only link an earlier casual event when that event is present in the same session's recent chat history (last eight stored messages). It cannot infer context from messages that were never stored or are outside that window.
+- Duplicate detection currently uses normalized text similarity, not semantic database upsert. More robust update/merge of existing D1 rows requires confirming/updating the Cloudflare Worker API contract.
+- Automatic extraction is best-effort: if the model, Worker, or storage is unavailable, chat should continue without claiming that memory was saved.
+- This is an initial implementation and must pass CI plus staging scenario tests (₹10 lost casually → no save; Manish close friend → save; Sumit incident → attributed report; later 786 serial detail → link/update event) before it is considered ready.
+- Latest observed CI state at documentation update: run #93 was queued. Do not report tests as passed until a completed successful run is verified.
+
+Next validation steps:
+1. Verify GitHub Actions run #93 result and fix any failures.
+2. Review the exact Cloudflare Worker POST behavior and add safe update/dedup semantics if supported.
+3. Deploy only to an isolated staging service after approval and run the four user scenarios above.
+4. Do not merge into `feature/rg-persistent-memory` or deploy production until the owner explicitly approves.
