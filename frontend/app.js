@@ -126,7 +126,7 @@ function renderMessage(item){
       d.appendChild(meta);
     }
     const b=document.createElement("button");b.type="button";b.className="speak";b.textContent="🔊 फिर सुनें";
-    b.onclick=()=>speak(item.text,b,false);
+    b.onclick=()=>speak(item.text,b,false,item.mood||"general");
     d.appendChild(document.createElement("br"));d.appendChild(b);
   }
 }
@@ -221,7 +221,7 @@ function getHindiVoice(){
     || voices[0]
     || null;
 }
-function speak(text,button,automatic=false){
+function speak(text,button,automatic=false,mood="general"){
   if(!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)){
     const inInstagram=/Instagram/i.test(navigator.userAgent||"");
     const note=inInstagram
@@ -241,8 +241,9 @@ function speak(text,button,automatic=false){
     const voice=getHindiVoice();
     if(voice) utterance.voice=voice;
     utterance.lang=voice?.lang||"hi-IN";
-    utterance.rate=0.94;
-    utterance.pitch=1.06;
+    const voiceStyle={sad:{rate:0.84,pitch:0.94},urgent:{rate:0.92,pitch:0.98},frustrated:{rate:0.88,pitch:0.98},technical:{rate:0.96,pitch:1.00},playful:{rate:1.04,pitch:1.13},affectionate:{rate:0.92,pitch:1.10},happy:{rate:1.03,pitch:1.12},general:{rate:1.00,pitch:1.10}}[mood]||{rate:1.00,pitch:1.08};
+    utterance.rate=voiceStyle.rate;
+    utterance.pitch=voiceStyle.pitch;
     utterance.volume=1;
     if(button){button.disabled=true;button.textContent="🔊 बोल रही हूँ…";button.title=voice?("फोन की आवाज़: "+voice.name):"फोन की डिफ़ॉल्ट आवाज़";}
     utterance.onend=()=>{setCoreState("idle");if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";}};
@@ -308,9 +309,9 @@ async function send(text){
     reply=cleanGreeting(reply);
     if(isFirstAssistant)reply="राधे राधे 🙏"+(reply?"\n\n"+reply:"");
     waiting.remove();
-    const item=append("assistant",reply,{provider:j.provider||null,model:j.model||null,fallback:!!j.fallback});
+    const item=append("assistant",reply,{provider:j.provider||null,model:j.model||null,fallback:!!j.fallback,mood:j.mood||"general"});
     const b=box.lastElementChild?.querySelector(".speak");
-    speak(item.text,b,true);
+    speak(item.text,b,true,item.mood||"general");
   }catch(e){setCoreState("idle");waiting.textContent="अभी RG से कनेक्शन में समस्या है: "+e.message;}
 }
 form.addEventListener("submit",e=>{e.preventDefault();if(input.value.trim())send(input.value.trim());});
