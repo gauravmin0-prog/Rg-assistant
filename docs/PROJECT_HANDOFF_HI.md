@@ -105,3 +105,9 @@
 - Chat history now writes the user+assistant pair only after a successful response (local calculator still writes immediately), avoiding orphaned user-only turns when AI providers fail.
 - Knowledge-graph enrichment errors are isolated and logged by exception type so an optional graph write cannot fail an otherwise usable chat request.
 - Staging deployment and automated policy checks are pending verification for this commit. A successful health check alone is not proof that `/api/chat` works. Production remains untouched.
+
+## Memory isolation and identity-link hardening (2026-12-19)
+- Worker memory duplicate detection is now scoped to the resolved owner; one user's identical text no longer blocks another user's save.
+- Identity linking now ensures graph schema exists and migrates the target owner's memories, graph entities, graph relations, identity alias, and one-time-code consumption in one D1 batch before returning success.
+- Backend no longer defaults an unset `RG_MEMORY_API_URL` to the Production Worker URL. Memory/graph/identity integrations require an explicitly configured URL and key, preventing accidental Staging-to-Production fallback.
+- These are Staging-branch code changes. Worker deployment, Backend deployment, CI, and authenticated two-owner E2E verification remain to be checked before claiming completion.
