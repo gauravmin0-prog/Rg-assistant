@@ -29,15 +29,15 @@ export default {
           return Response.json({ error: "Invalid memory" }, { status: 400, headers });
         }
 
-        // Exact duplicate guard. The backend also performs near-duplicate checks.
+        // TEMPORARY DEVELOPMENT GUARD: block exact duplicate memories across
+        // every staging owner_id. Do not reveal the other owner's identity and
+        // do not move, merge, or update their record. Remove this global guard
+        // when per-user identity is finalized for production.
         const existing = await env.MEMORIES_DB.prepare(
-          "SELECT id,memory,category FROM memories WHERE owner_id=? AND lower(trim(memory))=lower(trim(?)) LIMIT 1"
-        ).bind(owner, memory).first();
+          "SELECT id FROM memories WHERE lower(trim(memory))=lower(trim(?)) LIMIT 1"
+        ).bind(memory).first();
         if (existing) {
-          await env.MEMORIES_DB.prepare(
-            "UPDATE memories SET category=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner_id=?"
-          ).bind(category, existing.id, owner).run();
-          return Response.json({ ok: true, id: existing.id, duplicate: true, updated: true }, { headers });
+          return Response.json({ ok: true, id: existing.id, duplicate: true, created: false }, { headers });
         }
 
         const id = crypto.randomUUID();
