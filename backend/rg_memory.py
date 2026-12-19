@@ -42,6 +42,21 @@ _SENSITIVE_TOPICS = re.compile(
     re.I,
 )
 
+def extract_explicit_relation(message: str) -> tuple[str, str, str] | None:
+    """Extract only a small set of explicit, first-person friendship statements."""
+    value = str(message or "").strip()
+    patterns = [
+        (r"^([\\w\\u0900-\\u097f .'-]{2,80}?)\\s+(?:mera|मेरे|मेरा)\\s+(?:dost|दोस्त|friend)\\s+(?:hai|है)[.!। ]*$", "friend"),
+        (r"^([\\w\\u0900-\\u097f .'-]{2,80}?)\\s+is\\s+my\\s+friend[.! ]*$", "friend"),
+    ]
+    for pattern, relation in patterns:
+        match = re.match(pattern, value, re.I)
+        if match:
+            name = re.sub(r"\\s+", " ", match.group(1)).strip(" .-'")
+            if 1 < len(name) <= 80 and not re.search(r"\\d|@|https?://", name, re.I):
+                return ("मैं", relation, name)
+    return None
+
 def is_sensitive_memory_text(text: str) -> bool:
     value = str(text or "")
     return bool(_SENSITIVE_TOPICS.search(value) or any(re.search(p, value, re.I) for p in _SECRET_PATTERNS))
