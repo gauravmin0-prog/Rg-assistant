@@ -51,6 +51,11 @@ export default {
         if (existing) return Response.json({error:"This identity is already linked"}, {status:409,headers});
         // Move the target identity's existing memories into the canonical owner
         // before recording the alias, so both devices retain their prior history.
+        // Ensure graph tables exist before migrating older identities.
+        await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS memory_entities (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, entity_type TEXT NOT NULL, canonical_name TEXT NOT NULL, display_name TEXT NOT NULL, metadata_json TEXT NOT NULL DEFAULT '{}', source_memory_id TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(owner_id, entity_type, canonical_name))").run();
+        await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_memory_entities_owner ON memory_entities(owner_id, entity_type)").run();
+        await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS memory_relations (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, source_entity_id TEXT NOT NULL, relation_type TEXT NOT NULL, target_entity_id TEXT NOT NULL, source_memory_id TEXT, confidence REAL NOT NULL DEFAULT 0.8, created_at INTEGER NOT NULL, UNIQUE(owner_id, source_entity_id, relation_type, target_entity_id))").run();
+        await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_memory_relations_owner ON memory_relations(owner_id)").run();
         // Migrate memories and graph rows atomically before linking identities.
         const statements = [
           env.MEMORIES_DB.prepare("UPDATE memories SET owner_id=? WHERE owner_id=?").bind(source,target),
