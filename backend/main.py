@@ -12,12 +12,12 @@ try:
     from .ai_router import get_ai_response, provider_status
     from .rg_skills import select_skills, public_skill_catalog
     from .rg_workflows import build_workflow
-    from .rg_memory import extract_memory_candidates, is_sensitive_memory_text, is_duplicate_memory
+    from .rg_memory import extract_memory_candidates, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction
 except ImportError:
     from ai_router import get_ai_response, provider_status
     from rg_skills import select_skills, public_skill_catalog
     from rg_workflows import build_workflow
-    from rg_memory import extract_memory_candidates, is_sensitive_memory_text, is_duplicate_memory
+    from rg_memory import extract_memory_candidates, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction
 
 load_dotenv()
 DB = os.getenv("DATABASE_PATH", "rg_memory.db")
@@ -624,6 +624,7 @@ PYTHON CODING LAB AND EXECUTION TRUTH:
 - Distinguish RUN CODE from RUN TESTS. A run-code result does not prove tests passed. Only report PASS/FAIL for tests when the actual unittest output or explicit test summary is present. If output is missing or truncated, say the test evidence is incomplete.
 - Never call an expected/calculated output an executed result. Never claim all tests passed without seeing their actual test output.
 - When comparing buggy and corrected code, run or request separate executions for both versions if the user asks for old-versus-new outputs. Do not invent the old output as executed evidence."""}, *context]
+    model_messages.append({"role": "system", "content": "RG CONTEXT STYLE: " + context_style_instruction(msg)})
     persistent_memories = await load_persistent_memories(body.user_id)
 
     # Context-aware automatic memory: extract only durable, high-value facts.
