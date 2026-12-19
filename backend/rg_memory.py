@@ -5,6 +5,33 @@ import json
 import re
 from typing import Any, Awaitable, Callable
 
+# Deterministic conversational tone hint; this is not a diagnosis and is never stored.
+_EMOTION_TERMS = {
+    "frustrated": ("pareshan", "परेशान", "gussa", "गुस्सा", "irritat", "चिढ़", "काम नहीं कर", "nahi chal", "not working"),
+    "sad": ("udaas", "उदास", "dukhi", "दुखी", "dard", "दर्द", "rona", "रोना", "akela", "अकेला", "toot gaya", "टूट गया"),
+    "urgent": ("jaldi", "जल्दी", "urgent", "तुरंत", "abhi", "अभी", "emergency", "आपात"),
+    "technical": ("error", "bug", "code", "deploy", "api", "server", "github", "render", "cloudflare", "database", "syntax"),
+}
+
+def classify_conversation_context(message: str) -> str:
+    """Return a conservative response-style label from explicit wording only."""
+    value = str(message or "").lower()
+    for label in ("urgent", "frustrated", "sad", "technical"):
+        if any(term in value for term in _EMOTION_TERMS[label]):
+            return label
+    return "general"
+
+def context_style_instruction(message: str) -> str:
+    label = classify_conversation_context(message)
+    styles = {
+        "urgent": "The user signals urgency: give the safest immediate next step first, in short clear language.",
+        "frustrated": "The user may be frustrated: acknowledge the obstacle briefly, stay calm, and give one practical next step without blame.",
+        "sad": "The user expresses sadness: respond gently and respectfully; do not diagnose or assume more than they said.",
+        "technical": "This is a technical context: be precise, stepwise, and explicit about what is verified versus unverified.",
+        "general": "Use the normal warm, clear, concise RG tone.",
+    }
+    return styles[label]
+
 _SECRET_PATTERNS = [
     r"\b(?:password|passcode|otp|one[- ]time password|api[_ -]?key|access[_ -]?token|secret key)\b",
     r"\b(?:cvv|cvc|pin)\b",
