@@ -387,3 +387,39 @@ input,.mic-button,.send,.new-chat{transition:border-color .2s ease,box-shadow .2
  .rg-loading-screen::before,.rg-loading-screen::after,.rg-loading-stars{animation:none!important}
  .core-wrap::before,.core-wrap::after{animation:none!important}
 }
+
+
+/* Prompt-aligned polish: preserve orb/ring/wave designs; add only subtle particles and startup reveal. */
+.rg-loading-screen{background:#08040f}
+.rg-loading-screen::marker{content:""}
+.rg-loading-screen .rg-loading-core{opacity:0;transform:scale(.94);animation:rg-loading-core-arrive .9s cubic-bezier(.2,.75,.25,1) .25s forwards}
+.rg-loading-screen .rg-loading-wave{opacity:0;animation:rg-loading-wave-arrive .55s ease 1s forwards}
+.rg-loading-screen::before{
+ background:radial-gradient(circle at 50% 46%,#a855f755 0%,#6b21a833 18%,transparent 48%);
+ opacity:0;animation:rg-loading-ignite 1.15s ease-out forwards;
+}
+@keyframes rg-loading-ignite{0%{opacity:0;transform:scale(.45)}55%{opacity:1}100%{opacity:.72;transform:scale(1)}}
+@keyframes rg-loading-core-arrive{to{opacity:1;transform:scale(1)}}
+@keyframes rg-loading-wave-arrive{to{opacity:1}}
+/* Keep particles tiny and peripheral, never over the RG logo or waveform. */
+.rg-loading-stars{opacity:.58;filter:drop-shadow(0 0 3px #d879ff)}
+.rg-loading-screen::before{z-index:0}
+.rg-loading-screen::after{opacity:.3}
+.core-wrap::before,.core-wrap::after{
+ width:190px;height:190px;left:calc(50% - 95px);top:21px;
+ background-image:
+  radial-gradient(1.5px 1.5px at 8% 24%,#fff 98%,transparent),
+  radial-gradient(1.5px 1.5px at 22% 78%,#f0abfc 98%,transparent),
+  radial-gradient(1.5px 1.5px at 46% 8%,#e9a8ff 98%,transparent),
+  radial-gradient(1.5px 1.5px at 76% 22%,#fff 98%,transparent),
+  radial-gradient(1.5px 1.5px at 91% 62%,#f5d0fe 98%,transparent),
+  radial-gradient(1.5px 1.5px at 64% 91%,#c084fc 98%,transparent),
+  radial-gradient(1.5px 1.5px at 18% 48%,#fff 98%,transparent);
+ filter:drop-shadow(0 0 3px #d879ff);
+}
+.core-wrap::before{animation:rg-particle-one 7s linear infinite!important}
+.core-wrap::after{animation:rg-particle-two 9s linear infinite!important}
+@media(prefers-reduced-motion:reduce){
+ .rg-loading-screen .rg-loading-core,.rg-loading-screen .rg-loading-wave{opacity:1;animation:none!important}
+ .rg-loading-screen::before{opacity:.7;animation:none!important}
+}
