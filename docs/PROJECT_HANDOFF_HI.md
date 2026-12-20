@@ -206,3 +206,30 @@
 - Push workflow #430 for the same commit: Backend Tests **success**, Account E2E **success**, and Staging memory CRUD **success**. Unit test count **44/44**.
 - Coding Engine Policy Tests push run #277 and PR run #278: **success**. PR backend run #431: **success**.
 - Final next check is a manual RG chat smoke test: one new public question twice (second response should show `RG Auto-Cache • 0 tokens`) and one private/personal question (must not be stored). No Production deployment was performed.
+
+## 2026-12-20 — Main pre-merge preparation (PR #4; NOT MERGED)
+
+- User approved preparing the full `feature/rg-smart-auto-memory` history for `main`, but explicitly did NOT authorize merging or Production deployment.
+- CORS implementation on the feature branch:
+  - `backend/main.py` now parses comma-separated `RG_FRONTEND_ORIGIN` values, trims whitespace/trailing slashes, deduplicates entries, and uses the same allowlist for CORS middleware and account-origin checks.
+  - Backward-compatible default remains the Staging web origin if the variable is absent.
+  - Added `backend/test_cors_config.py` for normalized multi-origin, reject-unlisted-origin, and default behavior.
+  - Added that test module to `.github/workflows/rg-backend-tests.yml`.
+  - `render.yaml` production API service now declares `RG_FRONTEND_ORIGIN=https://rg-assistant-web.onrender.com`.
+- Render environment preparation (no deploy triggered):
+  - Staging API service `srv-dcikv16gekts73fd8nrg`: `RG_FRONTEND_ORIGIN=https://rg-assistant-web-staging.onrender.com`; `RG_MEMORY_API_URL=https://rg-assistant-memory-staging.gauravmin0.workers.dev`.
+  - Production API service `srv-dch8022vcj2c73a81h1g`: `RG_FRONTEND_ORIGIN=https://rg-assistant-web.onrender.com`; `RG_MEMORY_API_URL=https://rg-assistant-memory.gauravmin0.workers.dev`.
+  - Both updates used `deploy=false`; values will apply only on a later deployment. Environment variable names can be inspected, but secret values are intentionally not exposed by Render; therefore distinct `RG_MEMORY_API_KEY` values have NOT been verified. Confirm in Render Dashboard before production deploy.
+- Paid API guard verified in `backend/ai_router.py`: `ALLOW_PAID_API = False`.
+- Static secret-pattern scan of all 27 files in the PR comparison found no common GitHub, Google, OpenAI, Slack, or AWS token/private-key patterns. This is not a substitute for GitHub-native secret scanning or a manual review of every historical commit.
+- Branch comparison before this handoff update: feature branch was 258 commits ahead of `main`, 0 behind, 27 changed files.
+- Created clean non-draft PR #4 targeting `main`: https://github.com/gauravmin0-prog/Rg-assistant/pull/4
+  - Head: `feature/rg-smart-auto-memory`
+  - Base: `main`
+  - Draft PR #3 is superseded and should remain closed (not merged).
+- Main-targeted PR CI at head `5ae8e8b84078ede17877e6bf9416dbff9f8ef476`:
+  - RG Backend Tests run #438: PASS; backend tests, KB validator, and frontend syntax all passed. PR-mode Staging live CRUD and account E2E jobs are skipped by workflow design.
+  - RG Coding Engine Policy Tests run #285: PASS.
+  - Duplicate Backend Tests run #439 also completed PASS.
+- No merge, no Production deploy, and no changes to `main` were performed.
+- Exact next step: close superseded Draft PR #3 if still open, append this handoff update (done by this commit), wait for latest PR #4 CI to pass at the new head, then manually verify distinct Staging/Production `RG_MEMORY_API_KEY` values in Render Dashboard. Only after these checks should a separate explicit Merge Permission be requested. Keep `ALLOW_PAID_API = False` unchanged.
