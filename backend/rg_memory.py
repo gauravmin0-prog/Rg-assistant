@@ -85,6 +85,7 @@ async def extract_memory_candidates(
     existing_memories: list[dict[str, Any]],
     ai_call: Callable[[list[dict[str, str]]], Awaitable[dict[str, Any]]],
     recent_context: list[dict[str, str]] | None = None,
+    force_update: bool = False,
 ) -> list[dict[str, str]]:
     """Ask the configured free-first model for at most two durable memory candidates."""
     safe_existing = []
@@ -108,7 +109,9 @@ async def extract_memory_candidates(
             "use wording like 'User reported that...' and avoid permanent absolute labels. "
             "Do not output passwords, OTPs, API keys, financial credentials, or sensitive personal data. "
             "Compare with existing memories and return only genuinely new information; do not repeat existing facts. "
-            "Maximum two concise memories, each under 300 characters. No prose or markdown."
+            + ("EXPLICIT UPDATE MODE: The user directly asked to update an existing memory. You MUST select the single best matching existing memory and return action=update with its exact id. Rewrite that same memory to preserve its existing facts and incorporate all new durable details from the latest user message. Do not return action=new. If no matching existing record exists, return an empty array; never insert a replacement. "
+               if force_update else "")
+            + "Maximum two concise memories, each under 300 characters. No prose or markdown."
         )},
         {"role": "user", "content": (
             "EXISTING MEMORIES:\n" + json.dumps(safe_existing, ensure_ascii=False)
@@ -142,6 +145,10 @@ async def extract_memory_candidates(
         action = "update" if item.get("action") == "update" else "new"
         existing_id = str(item.get("existing_id") or "").strip()[:80] if action == "update" else ""
         if action == "update" and not existing_id:
+            continue
+        if force_update and action != "update":
+            continue
+        if force_update and existing_id not in {str(row.get("id") or "") for row in safe_existing}:
             continue
         output.append({"action": action, "existing_id": existing_id, "memory": memory, "category": str(item.get("category") or "context")[:40]})
     return output
