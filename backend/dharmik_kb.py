@@ -13,8 +13,12 @@ _DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "dharmik_kb.json"
 
 
 def normalize_kb_text(value: str) -> str:
-    """Canonical topic aliases plus wrapper cleanup, then compact exact-match key."""
-    return "".join(normalize_universal_question(value).split())
+    """Preserve the validator's stable legacy exact-match key."""
+    value = str(value or "").casefold()
+    return "".join(
+        ch for ch in value
+        if ch.isalnum() or unicodedata.category(ch).startswith("M")
+    )
 
 
 def load_entries(path: Path = _DATA_PATH) -> list[dict]:
@@ -49,12 +53,30 @@ _ENTRIES = load_entries()
 _INDEX = build_index(_ENTRIES)
 
 
+def _build_universal_index(entries: list[dict]) -> dict[str, dict]:
+    candidates: dict[str, dict | None] = {}
+    for item in entries:
+        for value in [item["question"], *item.get("keywords", [])]:
+            key = normalize_universal_question(value)
+            if not key:
+                continue
+            if key in candidates and candidates[key] is not None and candidates[key]["id"] != item["id"]:
+                candidates[key] = None
+            elif key not in candidates:
+                candidates[key] = item
+    return {key: item for key, item in candidates.items() if item is not None}
+
+
+_UNIVERSAL_INDEX = _build_universal_index(_ENTRIES)
+
+
 def lookup_dharmik_answer(message: str) -> dict | None:
-    """Only exact normalized full-message matches qualify; no fuzzy/substring matching."""
+    """Exact legacy match first, then unambiguous universal alias match."""
     key = normalize_kb_text(message)
-    if not key:
-        return None
-    item = _INDEX.get(key)
+    universal_key = normalize_universal_question(message)
+    item = _INDEX.get(key) if key else None
+    if item is None and universal_key:
+        item = _UNIVERSAL_INDEX.get(universal_key)
     if item is None:
         return None
     return {"id": item["id"], "category": item["category"], "question": item["question"], "answer": item["answer"]}
