@@ -1154,13 +1154,13 @@ async def chat(body: ChatIn, request: Request):
         model_messages.append({"role": "system", "content": web_context})
     model_messages.append({"role": "user", "content": msg})
 
-    with closing(sqlite3.connect(DB)) as quota_con:
-        gemini_count = quota_con.execute("SELECT COUNT(*) FROM rg_daily_usage WHERE user_key=? AND day=? AND provider='gemini'", (owner_key, day_key)).fetchone()[0]
     # Bind usage accounting to the verified HttpOnly account session.
     _account_origin_check(request)
     owner_key = await _verified_identity_account_owner(request)
     now_ts = int(time.time())
     day_key = time.strftime("%Y-%m-%d", time.gmtime(now_ts))
+    with closing(sqlite3.connect(DB)) as quota_con:
+        gemini_count = quota_con.execute("SELECT COUNT(*) FROM rg_daily_usage WHERE user_key=? AND day=? AND provider='gemini'", (owner_key, day_key)).fetchone()[0]
     # Reserve quota only after Fixed Reply, Dharmik KB, Auto-Cache and calculator exits.
     usage_base = os.getenv("RG_MEMORY_API_URL", "").strip().rstrip("/")
     usage_key = os.getenv("RG_MEMORY_API_KEY", "").strip()
