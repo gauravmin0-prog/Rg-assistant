@@ -1,5 +1,5 @@
 # RG Premium 2.1 frontend-compatible release marker (no backend behavior change)
-import os, sqlite3, time, base64, ast, operator, re, asyncio, secrets, hashlib
+import os, sqlite3, time, base64, ast, operator, re, asyncio, secrets, hashlib, unicodedata
 from contextlib import closing
 from urllib.parse import quote
 import httpx
@@ -731,6 +731,73 @@ def _explicit_memory_save_text(msg: str):
     return memory_text[:2000] or None
 
 
+FIXED_REPLIES = {
+    # Greetings — Hindi, English and common Hinglish spellings.
+    "hi": "नमस्ते! 😊 बताइए, मैं आपकी क्या मदद करूँ?",
+    "hii": "नमस्ते! 😊 बताइए, मैं आपकी क्या मदद करूँ?",
+    "hiii": "नमस्ते! 😊 बताइए, मैं आपकी क्या मदद करूँ?",
+    "hello": "नमस्ते! 😊 बताइए, मैं आपकी क्या मदद करूँ?",
+    "helllo": "नमस्ते! 😊 बताइए, मैं आपकी क्या मदद करूँ?",
+    "hey": "नमस्ते! 😊 बताइए, मैं आपकी क्या मदद करूँ?",
+    "हाय": "हाय! 😊 बताइए, क्या मदद चाहिए?",
+    "हेलो": "हेलो! 😊 बताइए, क्या मदद चाहिए?",
+    "हेल्लो": "हेलो! 😊 बताइए, क्या मदद चाहिए?",
+    "नमस्ते": "नमस्ते! 😊 बताइए, मैं आपकी क्या मदद करूँ?",
+    "नमस्कार": "नमस्कार! 😊 बताइए, मैं आपकी क्या मदद करूँ?",
+    "राधेराधे": "राधे राधे! 🙏 बताइए, आज मैं आपकी क्या मदद करूँ?",
+    "रामराम": "राम राम! 🙏 कैसे मदद करूँ?",
+    "goodmorning": "Good morning! ☀️ आपका दिन शुभ हो। बताइए, मैं कैसे मदद करूँ?",
+    "goodafternoon": "Good afternoon! 😊 बताइए, मैं आपकी क्या मदद करूँ?",
+    "goodevening": "Good evening! 🌆 बताइए, मैं आपकी क्या मदद करूँ?",
+    "goodnight": "Good night! 🌙 आपका आरामदायक और सुखद रात हो।",
+    "gm": "Good morning! ☀️ आपका दिन शुभ हो।",
+    "gn": "Good night! 🌙 शुभ रात्रि।",
+    # Courtesy and small talk.
+    "कैसेहो": "मैं बढ़िया हूँ! 😊 आप कैसे हैं?",
+    "कैसीहो": "मैं बढ़िया हूँ! 😊 आप कैसे हैं?",
+    "क्याहालहै": "सब बढ़िया! 😊 आपके क्या हाल हैं?",
+    "क्याहालचाल": "सब बढ़िया! 😊 आप बताइए?",
+    "howareyou": "I'm doing well, thank you! 😊 How can I help?",
+    "thankyou": "आपका स्वागत है! 😊",
+    "thanks": "आपका स्वागत है! 😊",
+    "थैंक्यू": "आपका स्वागत है! 😊",
+    "धन्यवाद": "आपका स्वागत है! 😊",
+    "शुक्रिया": "खुशी हुई मदद करके! 😊",
+    "ok": "ठीक है! 😊",
+    "okay": "ठीक है! 😊",
+    "ओके": "ठीक है! 😊",
+    "ठीकहै": "बिल्कुल! 😊",
+    "बढ़िया": "बहुत बढ़िया! 😊",
+    "badhiya": "बहुत बढ़िया! 😊",
+    "great": "बहुत बढ़िया! 😊",
+    "bye": "फिर मिलेंगे! अपना ध्यान रखिए।",
+    "बाय": "फिर मिलेंगे! अपना ध्यान रखिए।",
+    "फिरमिलेंगे": "ज़रूर! फिर मिलेंगे। अपना ध्यान रखिए।",
+    "seeyou": "See you! अपना ध्यान रखिए।",
+    # RG identity.
+    "तुमकौनहो": "मैं RG Assistant हूँ—आपकी AI सहायक। मैं सवालों के जवाब, लिखने, सीखने और आपके प्रोजेक्ट्स में मदद करती हूँ।",
+    "तुम्हारानामक्याहै": "मेरा नाम RG Assistant है। 😊",
+    "तुम्हेंकिसनेबनाया": "मुझे RG Assistant प्रोजेक्ट के तहत बनाया गया है।",
+    "तुमक्याकरसकतीहो": "मैं सवालों के जवाब, जानकारी समझाने, लिखने, योजना बनाने और आपके प्रोजेक्ट्स में मदद कर सकती हूँ।",
+}
+
+
+def normalize_fixed_reply_key(value: str) -> str:
+    """Case/punctuation/spacing-insensitive normalization, preserving Hindi matras."""
+    value = str(value or "").casefold()
+    return "".join(
+        char for char in value
+        if char.isalnum() or unicodedata.category(char).startswith("M")
+    )
+
+
+def fixed_reply_for(message: str) -> tuple[str, str] | None:
+    """Return a fixed reply only when the entire normalized message is an exact key."""
+    key = normalize_fixed_reply_key(message)
+    reply = FIXED_REPLIES.get(key)
+    return (key, reply) if reply is not None else None
+
+
 @app.post("/api/chat")
 async def chat(body: ChatIn, request: Request):
     msg = body.message.strip()
@@ -793,12 +860,12 @@ async def chat(body: ChatIn, request: Request):
                 and str(item.get("memory") or "") == explicit_save_text
                 for item in refreshed
             )
-    normalized = re.sub(r'[^a-z0-9अ-ह]', '', msg.lower())
-    cached_replies = {'hi': 'नमस्ते! बताइए, मैं आपकी क्या मदद करूँ?', 'hello': 'नमस्ते! बताइए, मैं आपकी क्या मदद करूँ?', 'hey': 'नमस्ते! बताइए, मैं आपकी क्या मदद करूँ?', 'नमस्ते': 'नमस्ते! 😊 बताइए, मैं आपकी क्या मदद करूँ?', 'हेलो': 'हेलो! 😊 बताइए, क्या मदद चाहिए?', 'हाय': 'हाय! 😊 बताइए, क्या मदद चाहिए?', 'तुमकौनहो': 'मैं RG Assistant हूँ—आपकी मदद के लिए तैयार।'}
-    if normalized in cached_replies:
+    fixed_match = fixed_reply_for(msg)
+    if fixed_match:
+        normalized, fixed_reply = fixed_match
         with closing(sqlite3.connect(DB)) as cache_con:
             row = cache_con.execute('SELECT reply FROM rg_answer_cache WHERE cache_key=?', (normalized,)).fetchone()
-            cached_reply = row[0] if row else cached_replies[normalized]
+            cached_reply = row[0] if row else fixed_reply
             cache_con.execute('INSERT OR REPLACE INTO rg_answer_cache(cache_key,reply,created_at) VALUES(?,?,?)', (normalized, cached_reply, now_ts))
             cache_con.execute('INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)', ('user', msg, now_ts, body.session_id))
             cache_con.execute('INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)', ('assistant', cached_reply, now_ts, body.session_id))
