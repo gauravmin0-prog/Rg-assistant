@@ -273,3 +273,41 @@
 - ALLOW_PAID_API=false remains unchanged.
 - Phase 03 satisfies the rule: Phase complete → all tests PASS → handoff updated.
 - Next phase has not been started. Wait for the user's direction before touching any other feature.
+
+
+## Phase 02 — Smart Memory: Knowledge Graph & Identity-Link COMPLETE (2026-12-20)
+
+### Security correction
+- The Backend GET /api/graph previously accepted a caller-supplied user_id query parameter and derived the D1 owner from it. This did not bind graph reads to the authenticated account session.
+- Updated backend/main.py so GET /api/graph checks the allowed frontend Origin, resolves the account from the HttpOnly rg_session cookie via the existing verified /account/me Worker call, and derives the graph owner exclusively from that verified account. Caller-supplied user_id is no longer accepted as an ownership selector.
+- Added backend unit tests proving unauthenticated graph access is rejected and a user_id query override cannot change the owner selected from the verified session.
+
+### Authenticated Graph E2E and cross-owner isolation
+- Extended cloudflare/test_identity_security.mjs to create person and project entities plus a works_on relation under a browser-local/source identity using the Staging Worker.
+- Used two separately registered Staging account sessions (separate cookies, simulating distinct browser/device sessions).
+- Verified unauthenticated GET /api/graph returns HTTP 401.
+- Verified authenticated Account A GET /api/graph returns the migrated entities and relation even when a forged user_id query parameter is supplied.
+- Verified Account B authenticated graph read does not expose Account A's migrated entities or relation.
+- Verified source identity linking rejects a claim from the wrong account (HTTP 403), accepts the intended account, rejects a reused code (HTTP 409), and permits exactly one winner in simultaneous claims (one HTTP 200 and one HTTP 409).
+
+### Identity-Link Graph Migration
+- Seeded source-owner D1 graph data (two entities and one relation) before claiming the identity-link code.
+- After Account A claims the code, authenticated Account A Graph read returns both original entity IDs and the original relation ID under the canonical account owner.
+- Account B's separate browser session returns none of those graph records.
+- The same test also verifies existing memory migration and cross-account memory isolation.
+- The migration itself uses the existing Worker D1 batch transaction to move memories, memory_entities, and memory_relations and create the alias-to-canonical identity link atomically.
+
+### Staging deployment and full CI
+- Render Staging API service rg-assistant-api-staging deployed the authenticated Graph route on commit e95b0b89501b4d3ccd691d7e1510a39907c617b8 and is Live; the subsequent c7ece456 test-only commit is also Live. The final fea068f test-helper commit contains no backend runtime changes.
+- GitHub Actions **RG Backend Tests #493**, run ID 50633571180, head commit fea068fbd6072142474272e93dee032e23203ebb: **SUCCESS**.
+- All five workflow jobs passed: Backend Tests, Staging Account E2E, Staging Memory CRUD, Staging Identity Security, and Staging D1 Auto-Cache.
+- Backend unit tests, Dharmik KB validation, frontend/Worker JavaScript syntax, account E2E, Memory CRUD, four Staging identity/security checks (including authenticated Graph E2E and graph migration), and D1 Auto-Cache all passed.
+- Identity test log confirms: authenticated Graph E2E, cross-owner entity/relation isolation, and separate-session graph migration verified; all four Staging identity/memory security tests passed.
+
+### Safety and phase gate
+- All changes remain on feature/rg-smart-auto-memory. main was not changed.
+- No Production deployment or Production Worker change was made.
+- backend/ai_router.py ALLOW_PAID_API remains False.
+- No unrelated feature was modified.
+- Phase 02 Smart Memory graph/authentication/migration scope satisfies: Phase complete → all tests PASS → handoff updated.
+- Phase 03 D1 Auto-Cache was previously completed and remains unchanged. No subsequent phase has been started.
