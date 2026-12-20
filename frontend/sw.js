@@ -1,4 +1,4 @@
-const CACHE='rg-shell-v27';
+const CACHE='rg-shell-v28';
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(['./','./index.html','./style.css','./app.js','./python-lab.js','./config.js']);await self.skipWaiting();})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('rg-shell-')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim();})()));
 self.addEventListener('fetch',e=>{if(e.request.method==='GET'&&new URL(e.request.url).origin===location.origin){e.respondWith((async()=>{try{const fresh=await fetch(e.request);const c=await caches.open(CACHE);c.put(e.request,fresh.clone());return fresh;}catch(err){const cached=await caches.match(e.request);if(cached)return cached;throw err;}})());}});
