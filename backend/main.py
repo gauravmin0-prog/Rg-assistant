@@ -5,6 +5,7 @@ from urllib.parse import quote
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Header, Request, Response
+from backend.dharmik_kb import lookup_dharmik_answer
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -876,6 +877,27 @@ async def chat(body: ChatIn, request: Request):
             cache_con.execute('INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)', ('assistant', cached_reply, now_ts, body.session_id))
             cache_con.commit()
         return {'reply': cached_reply, 'provider': 'cache', 'model': 'RG Fixed Reply Cache', 'fallback': False, 'cached': True, 'token_usage': {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}}
+    dharmik_match = lookup_dharmik_answer(msg)
+    if dharmik_match:
+        kb_reply = dharmik_match["answer"]
+        cache_key = "dharmik:" + dharmik_match["id"]
+        with closing(sqlite3.connect(DB)) as kb_con:
+            kb_con.execute(
+                'INSERT OR REPLACE INTO rg_answer_cache(cache_key,reply,created_at) VALUES(?,?,?)',
+                (cache_key, kb_reply, now_ts),
+            )
+            kb_con.execute('INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)', ('user', msg, now_ts, body.session_id))
+            kb_con.execute('INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)', ('assistant', kb_reply, now_ts, body.session_id))
+            kb_con.commit()
+        return {
+            'reply': kb_reply,
+            'provider': 'cache',
+            'model': 'RG Dharmik Local Knowledge Base',
+            'fallback': False,
+            'cached': True,
+            'knowledge_id': dharmik_match["id"],
+            'token_usage': {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0},
+        }
     math_reply = _math_reply(msg)
     if math_reply:
         with closing(sqlite3.connect(DB)) as con:
