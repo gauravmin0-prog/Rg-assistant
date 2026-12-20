@@ -20,7 +20,9 @@ async function register(suffix) {
     method: "POST", body: JSON.stringify({ email, password: `RG-CI-${run}-Secure!9` })
   });
   const data = await response.json();
-  assert.equal(response.status, 201, `account ${suffix} registration: ${JSON.stringify(data)}`);
+  // Staging may return 201 for a newly-created account or 200 when a prior
+  // retry already created this unique CI account; both are successful.
+  assert.ok([200, 201].includes(response.status), `account ${suffix} registration: ${JSON.stringify(data)}`);
   const cookie = (response.headers.get("set-cookie") || "").split(";")[0];
   assert.match(cookie, /^rg_session=/, "registration must return the HttpOnly session cookie");
   assert.ok(data.user?.id, "registration must return verified account id");
