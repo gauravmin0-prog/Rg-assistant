@@ -15,6 +15,27 @@ let imageMode=false;
 let accountUser=null;
 let accountSyncTimer=null;
 
+// Link this browser's anonymous memory owner to the signed-in account owner.
+// The account owner is the canonical source; existing browser memories are migrated
+// by the Worker before the alias is committed. Never switch IDs unless claim succeeds.
+async function linkMemoryIdentityToAccount(){
+  if(!accountUser?.id)return;
+  const accountMemoryUserId="rg-account-"+String(accountUser.id);
+  if(userId===accountMemoryUserId)return;
+  try{
+    const codeResponse=await fetch(API+"/api/identity/link-code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:accountMemoryUserId})});
+    const codeData=await codeResponse.json();
+    if(!codeResponse.ok||!codeData?.code)throw new Error(codeData.detail||"Memory link code unavailable");
+    const claimResponse=await fetch(API+"/api/identity/claim",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:userId,code:codeData.code})});
+    const claimData=await claimResponse.json();
+    if(!claimResponse.ok||claimData?.ok!==true||claimData?.linked!==true)throw new Error(claimData.detail||"Memory identity link not confirmed");
+    userId=accountMemoryUserId;
+    localStorage.setItem(USER_KEY,userId);
+  }catch(error){
+    console.warn("RG account memory identity link not completed",error);
+  }
+}
+
 
 function openAccountPanel(){
  let layer=document.querySelector("#rg-account-layer");
@@ -24,13 +45,13 @@ function openAccountPanel(){
  const status=layer.querySelector("#rg-account-status"),email=layer.querySelector("#rg-account-email"),password=layer.querySelector("#rg-account-password");
  const passwordToggle=layer.querySelector("#rg-account-password-toggle");
  passwordToggle.onclick=()=>{const show=password.type==="password";password.type=show?"text":"password";passwordToggle.setAttribute("aria-pressed",String(show));passwordToggle.setAttribute("aria-label",show?"पासवर्ड छिपाएँ":"पासवर्ड दिखाएँ");passwordToggle.innerHTML=show?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.1 3.8M6.2 6.2C3.5 8.1 2 12 2 12s3.6 7 10 7a10 10 0 0 0 3-.5"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';};
- const auth=async mode=>{status.textContent="कृपया प्रतीक्षा करें…";try{const r=await fetch(API+"/api/auth/"+mode,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:email.value.trim(),password:password.value})});const j=await r.json();if(!r.ok)throw Error(j.detail||"Request failed");accountUser=j.user;status.textContent="✓ Account "+(mode==="login"?"Login":"बन गया")+" सफल";updateAccountEntry();showAccountProfile(layer);if(mode==="register")await refreshAccountHistory();}catch(e){status.textContent=e.message;}}
+ const auth=async mode=>{status.textContent="कृपया प्रतीक्षा करें…";try{const r=await fetch(API+"/api/auth/"+mode,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:email.value.trim(),password:password.value})});const j=await r.json();if(!r.ok)throw Error(j.detail||"Request failed");accountUser=j.user;await linkMemoryIdentityToAccount();status.textContent="✓ Account "+(mode==="login"?"Login":"बन गया")+" सफल";updateAccountEntry();showAccountProfile(layer);if(mode==="register")await refreshAccountHistory();}catch(e){status.textContent=e.message;}}
  layer.querySelector("#rg-account-login").onclick=()=>auth("login");layer.querySelector("#rg-account-register").onclick=()=>auth("register");
  layer.querySelector("#rg-account-logout").onclick=async()=>{await fetch(API+"/api/auth/logout",{method:"POST"});accountUser=null;updateAccountEntry();status.textContent="Logout हो गया";layer.querySelector("#rg-account-profile").hidden=true;layer.querySelector("#rg-account-logout").hidden=true;layer.querySelector(".rg-account-fields").hidden=false;layer.querySelector(".rg-account-buttons").hidden=false;};
  }
  layer.classList.add("is-open");if(accountUser)showAccountProfile(layer);else checkAccountSession(layer);
 }
-async function checkAccountSession(layer){try{const r=await fetch(API+"/api/auth/me");if(r.ok){const j=await r.json();accountUser=j.user;updateAccountEntry();showAccountProfile(layer);}}catch(_){}}
+async function checkAccountSession(layer){try{const r=await fetch(API+"/api/auth/me");if(r.ok){const j=await r.json();accountUser=j.user;await linkMemoryIdentityToAccount();updateAccountEntry();showAccountProfile(layer);}}catch(_){}}
 function showAccountProfile(layer){if(!accountUser)return;const p=layer.querySelector("#rg-account-profile");p.hidden=false;p.textContent="Signed in: "+accountUser.email+" · User ID: "+accountUser.id;layer.querySelector("#rg-account-logout").hidden=false;layer.querySelector(".rg-account-fields").hidden=true;layer.querySelector(".rg-account-buttons").hidden=true;layer.querySelector("#rg-account-status").textContent="आपका अकाउंट सक्रिय है।"}
 function updateAccountEntry(){const el=document.querySelector("#rg-account-entry");if(el)el.querySelector("span").textContent=accountUser?accountUser.email:"Login / Register";}
 async function refreshAccountHistory(){try{const r=await fetch(API+"/api/account/history");if(!r.ok)return;const j=await r.json();for(const c of j.chats||[]){if(readChatIndex().some(x=>x.id===c.session_id))continue;const h=await fetch(API+"/api/account/history/"+encodeURIComponent(c.session_id));if(!h.ok)continue;const data=await h.json();const messages=(data.messages||[]).map(m=>({role:m.role,text:m.content,created_at:m.created_at*1000}));localStorage.setItem("rg_chat_"+c.session_id,JSON.stringify(messages));const idx=readChatIndex();idx.push({id:c.session_id,title:sessionTitle(messages),pinned:false,archived:false,createdAt:Date.now(),updatedAt:c.updated_at*1000,preview:String(messages.at(-1)?.text||"").slice(0,90)});writeChatIndex(idx);}renderRecentChats();}catch(e){console.warn("Account history load failed",e);}}
