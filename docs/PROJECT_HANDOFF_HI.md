@@ -119,3 +119,11 @@
 - If no successful write/update is confirmed, the assistant is instructed not to claim success.
 - This is a Staging-branch code change. CI, Render deployment, and live chat/API verification are pending; do not call the fix E2E verified.
 - Existing memory records and Production remain untouched.
+
+
+## Explicit Persistent Memory Update Reliability (2026-12-20)
+- Fixed explicit update intent detection, including Hindi/Hinglish phrasing where “update” and “memory” may be separated by intervening words; corrected regex escaping.
+- Added an explicit-update mode to the memory candidate extractor. It must select an existing owner-scoped memory ID and return an update action; candidates that propose a new insert or an unknown ID are rejected.
+- Backend sends PUT only for the selected existing ID. Explicit update requests never silently fall back to POST/INSERT.
+- Backend now accepts an update as successful only when the Worker response confirms `ok=true`, `updated=true`, and the same memory ID`.
+- Staging branch only. CI, Render Staging deployment, and a live authenticated update/read-back test are pending. `main` and Production remain untouched.
