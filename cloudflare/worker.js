@@ -13,6 +13,8 @@ export default {
       await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_rg_sessions_user ON rg_sessions(user_id, expires_at)").run();
       await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS rg_chat_messages (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, session_id TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, created_at INTEGER NOT NULL)").run();
       await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_rg_chat_user_session ON rg_chat_messages(user_id, session_id, created_at)").run();
+      await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS rg_auth_attempts (id TEXT PRIMARY KEY, ip_hash TEXT NOT NULL, created_at INTEGER NOT NULL)").run();
+      await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_rg_auth_attempts_ip_time ON rg_auth_attempts(ip_hash, created_at)").run();
     };
     const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,"0")).join("");
     const digest = async value => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
@@ -20,6 +22,15 @@ export default {
       const salt=Uint8Array.from(saltHex.match(/../g),x=>parseInt(x,16));
       const derived=await new Promise((resolve,reject)=>scrypt(password,salt,32,{N:32768,r:8,p:1,maxmem:64*1024*1024},(error,key)=>error?reject(error):resolve(key)));
       return hex(derived);
+    };
+    const authRateAllowed = async request => {
+      const now=Math.floor(Date.now()/1000);
+      const ipHash=await digest(request.headers.get("CF-Connecting-IP")||"unknown");
+      await env.MEMORIES_DB.prepare("DELETE FROM rg_auth_attempts WHERE created_at < ?").bind(now-86400).run();
+      const count=await env.MEMORIES_DB.prepare("SELECT COUNT(*) AS n FROM rg_auth_attempts WHERE ip_hash=? AND created_at>?").bind(ipHash,now-900).first();
+      if((count?.n||0)>=10) return false;
+      await env.MEMORIES_DB.prepare("INSERT INTO rg_auth_attempts(id,ip_hash,created_at) VALUES(?,?,?)").bind(crypto.randomUUID(),ipHash,now).run();
+      return true;
     };
     const accountSession = async request => {
       const token = request.headers.get("X-RG-Session") || "";
@@ -34,6 +45,7 @@ export default {
         await accountTables();
         const now = Math.floor(Date.now()/1000);
         if (url.pathname === "/account/register" && request.method === "POST") {
+          if(!(await authRateAllowed(request))) return Response.json({error:"Too many attempts. Please wait 15 minutes."},{status:429,headers});
           const body=await request.json(), email=String(body.email||"").trim().toLowerCase(), password=String(body.password||"");
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length>254 || password.length<10 || password.length>256) return Response.json({error:"Valid email and a 10-256 character password are required"},{status:400,headers});
           const exists=await env.MEMORIES_DB.prepare("SELECT id FROM rg_users WHERE email=? COLLATE NOCASE").bind(email).first();
@@ -48,7 +60,9 @@ export default {
           return Response.json({ok:true,session_token:token,expires_at:expires,user:confirmed},{status:201,headers});
         }
         if (url.pathname === "/account/login" && request.method === "POST") {
+          if(!(await authRateAllowed(request))) return Response.json({error:"Too many attempts. Please wait 15 minutes."},{status:429,headers});
           const body=await request.json(), email=String(body.email||"").trim().toLowerCase(), password=String(body.password||"");
+          if(password.length>256 || email.length>254) return Response.json({error:"Invalid credentials"},{status:400,headers});
           const user=await env.MEMORIES_DB.prepare("SELECT id,email,password_salt,password_hash,role,created_at FROM rg_users WHERE email=? COLLATE NOCASE").bind(email).first();
           const salt=user?.password_salt || "00000000000000000000000000000000", candidate=await passwordHash(password,salt);
           if(!user || candidate!==user.password_hash) return Response.json({error:"Email or password is incorrect"},{status:401,headers});
