@@ -6,7 +6,7 @@ on:
       - "backend/**"
       - "data/**"
       - "frontend/**"
-      - "cloudflare/worker.js"
+      - "cloudflare/**"
       - ".github/workflows/rg-backend-tests.yml"
       - "docs/PROJECT_HANDOFF_HI.md"
   pull_request:
@@ -110,6 +110,20 @@ jobs:
             exit 1
           fi
           node cloudflare/test_identity_security.mjs
+
+  staging-auto-cache-d1:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - name: Verify global D1 Auto-Cache persistence across fresh-client simulation
+        env:
+          RG_MEMORY_API_KEY: ${{ secrets.RG_MEMORY_API_KEY }}
+          RG_MEMORY_API_URL: https://rg-assistant-memory-staging.gauravmin0.workers.dev
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${RG_MEMORY_API_KEY:-}"
+          node cloudflare/test_auto_cache.mjs
 
   staging-account-e2e:
     runs-on: ubuntu-latest
