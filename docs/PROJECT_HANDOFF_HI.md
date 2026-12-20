@@ -549,3 +549,13 @@ The following is the authoritative outstanding-work list. Mark an item complete 
 - Delete already had an owner-scoped post-delete SELECT check; it now also requires an explicit successful D1 run result and exactly one changed row before verification.
 - These checks are fail-closed: uncertain writes return an error, never a success claim. The FastAPI layer continues its own owner-scoped read-back check after save.
 - Pending: Worker deployment/health verification, exact-head GitHub CI, Render staging backend verification, and an end-to-end save/update/delete/recall test. No PR merge or production deployment was performed.
+
+
+### 2026-12-20 — Cloudflare Staging Worker deployed (version 10)
+- Deployed the exact version-controlled `cloudflare/worker.js` from `feature/rg-smart-auto-memory` to **only** `rg-assistant-memory-staging` using the content-only replacement endpoint. This preserved the existing Worker configuration and bindings.
+- Cloudflare confirmed deployment version `9d1e5834-f457-4064-8580-9c1a65ae363a` (version number 10), deployment `10b6f41f-f687-4055-a8c7-6ea65cd7a3ba`, at 100%.
+- Read-back of Worker settings confirmed the existing `MEMORIES_DB` binding still points to staging D1 `b4485291-89ec-46ab-86ab-16fdf2a290f1`; the `RG_MEMORY_API_KEY` secret binding remains present (value not read or exposed).
+- Read-only staging D1 inspection found 14 memory rows across two owner IDs. No rows were changed during inspection. Entity and relation tables were empty at the time of inspection.
+- **Not yet end-to-end verified:** Worker HTTP Save/Update/Delete through authenticated API and fresh-chat recall. The Worker API secret was not exposed or guessed, so no authenticated route test was attempted. D1 table counts and deployment confirmation are not a substitute for those tests.
+- Render backend's latest observed live deployment remains commit `a6a876f276f87fe6bd3b5a0fecc36639644a093e`; the Worker-only commit `005b08520acc5c923b09f9677f52eaeb04ea5a15` does not change backend source. Refresh backend health and exact-head CI before user testing.
+- No production Worker, production D1, production Render service, default branch, or PR merge was touched.
