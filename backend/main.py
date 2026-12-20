@@ -884,6 +884,8 @@ async def chat(body: ChatIn, request: Request):
         raise HTTPException(400, "Message is empty")
     if len(msg) > MAX_INPUT_CHARS:
         raise HTTPException(413, f"Message is too long. Maximum allowed length is {MAX_INPUT_CHARS} characters.")
+    # Timestamp is needed by every local zero-token cache path before provider routing.
+    now_ts = int(time.time())
     explicit_save_text = _explicit_memory_save_text(msg)
     memory_saved = False
     explicit_memory_delete = bool(re.search(
@@ -1157,7 +1159,6 @@ async def chat(body: ChatIn, request: Request):
     # Bind usage accounting to the verified HttpOnly account session.
     _account_origin_check(request)
     owner_key = await _verified_identity_account_owner(request)
-    now_ts = int(time.time())
     day_key = time.strftime("%Y-%m-%d", time.gmtime(now_ts))
     with closing(sqlite3.connect(DB)) as quota_con:
         gemini_count = quota_con.execute("SELECT COUNT(*) FROM rg_daily_usage WHERE user_key=? AND day=? AND provider='gemini'", (owner_key, day_key)).fetchone()[0]
