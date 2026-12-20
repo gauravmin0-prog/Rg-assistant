@@ -837,3 +837,19 @@ The owner has approved proceeding with the next RG product work, including secur
 - Render backend deploy for the router commit `dep-dcjqfss9v7es73ar5rj0` was `update_in_progress` at last check; the follow-up test-only commit deploy `dep-dcjqfti35qos73ch2450` was queued. Do not claim Live until refreshed.
 - Input prompt, memory slimming, Gemini/Groq routing, and `ALLOW_PAID_API=false` were not changed. No Production or `main` changes.
 - Residual: provider may still return fewer than 2048 tokens due to model/provider free-tier limits or its own finish reason. The cap is a maximum, not a guarantee of exact output length. Verify with a long Staging prompt after deployment; inspect response `finish_reason` and `usage.completion_tokens` if available to distinguish token cap from timeout/provider stop.
+
+## 2026-12-20 — RG Fixed Reply Cache expansion (Staging)
+
+- Expanded the existing backend fixed-reply map with Hindi, English and Hinglish greetings, time-of-day greetings, courtesy/small-talk phrases, and RG identity questions.
+- Matching is exact after normalization only: case-folding, removing whitespace and punctuation, while retaining Unicode combining marks so Hindi matras remain intact. A message with any extra question or sentence does not match and continues to AI routing.
+- The cache still returns `provider=cache`, `model=RG Fixed Reply Cache`, and zero token usage; cache hit is not counted as an LLM provider call.
+- Added aliases for `hi/hii/hello/hey`, `हाय/हेलो/हेल्लो/नमस्ते`, `राधे राधे/राम राम`, Hindi/English good morning/afternoon/evening/night, courtesy and RG identity phrases.
+- Added exact-match tests in `backend/test_memory_save_intent.py` (included in existing CI invocation): normalization, Hindi matra preservation, aliases, and non-cache behavior for greeting-plus-question.
+- Staging code commits:
+  - `cab199a16b468ce874330924857b72c303a2732e` — fixed reply map and normalized exact-match logic.
+  - `55ed5767a1a662cd75675085011aa8815721a848` — initial dedicated test module.
+  - `7ae4fc071d04144b4d48a729eb0c70d252387bf5` — integrated tests into CI-invoked test module.
+  - `6ae7bd5a9b68470ffb556d629cd1146bf0f7e1e8` — fixed Hindi time-of-day and “थैंक यू” aliases discovered by first test run.
+- Final backend unit suite: **33 tests passed** in GitHub Actions Run #372 (`50611932298`); JavaScript syntax check passed; Cloudflare Staging memory CRUD passed; Coding Engine policy tests passed in Run #229 (`50611932325`).
+- At last verification, Staging Render backend deploy for `6ae7bd5a9b68470ffb556d629cd1146bf0f7e1e8` was `update_in_progress`, and account E2E job was still in progress. Refresh before claiming the full workflow/deployment is Live.
+- No `main` or Production changes. `ALLOW_PAID_API=false` unchanged. RG Menu, Account System, Password Eye, and Orb animations untouched.
