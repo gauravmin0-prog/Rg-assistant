@@ -5,7 +5,7 @@ const key = process.env.RG_MEMORY_API_KEY;
 assert.ok(key, "RG_MEMORY_API_KEY is required");
 const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
 const suffix = `${process.env.GITHUB_RUN_ID || Date.now()}-${process.env.GITHUB_RUN_ATTEMPT || "1"}`;
-const question = `Japan ki rajdhani kya hai ci${suffix}`;
+const question = "Japan ki rajdhani kya hai";
 // Register a run-scoped account and retain its HttpOnly cookie for provider-only chat paths.
 const apiBase = (process.env.RG_STAGING_API_URL || "https://rg-assistant-api-staging.onrender.com").replace(/\/$/, "");
 const origin = "https://rg-assistant-web-staging.onrender.com";
@@ -22,7 +22,7 @@ assert.match(cookie, /^rg_session=/, "authenticated HttpOnly session cookie requ
 
 // Backend universal normalization removes the wrapper "kya hai" before lookup.
 // Seed D1 with that canonical key, not the raw user question.
-const normalized = `japan ki rajdhani ci${suffix}`;
+const normalized = "japan ki rajdhani";
 const answer = "Japan ki rajdhani Tokyo hai.";
 assert.ok(normalized.length > 20, "CI-scoped cache key must be unique per run");
 const write = await fetch(base + "/auto-cache", { method: "POST", headers, body: JSON.stringify({
