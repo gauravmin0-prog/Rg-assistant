@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "backend/**"
+      - "data/**"
       - "frontend/**"
       - "cloudflare/worker.js"
       - ".github/workflows/rg-backend-tests.yml"
