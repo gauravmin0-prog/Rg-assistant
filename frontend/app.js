@@ -240,6 +240,7 @@ function openIdentityLink(){
   };
 }
 async function loadAiNetworkStatus(){
+  const orb=document.querySelector(".core-wrap");if(orb){orb.classList.remove("rg-refresh-pulse");void orb.offsetWidth;orb.classList.add("rg-refresh-pulse");window.setTimeout(()=>orb.classList.remove("rg-refresh-pulse"),950);}
   const badge=document.querySelector("#ai-network-status");
   if(!badge)return;
   try{
