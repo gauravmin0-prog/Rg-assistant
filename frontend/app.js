@@ -438,6 +438,13 @@ form.addEventListener("submit",e=>{e.preventDefault();if(input.value.trim())send
 window.rgSendToChat = (text) => { input.value = String(text || ""); send(input.value.trim()); };
 document.querySelector("#mic").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){append("assistant","इस browser में voice input उपलब्ध नहीं है।");return;}const s=new SR();s.lang="hi-IN";s.onstart=()=>setCoreState("listening");s.onresult=e=>{input.value=e.results[0][0].transcript;};s.onerror=()=>setCoreState("idle");s.onend=()=>setCoreState("idle");s.start();};
 document.querySelector("#new-chat").onclick=newSession;
+function renderRecentChats(){
+ const host=document.querySelector("#rg-recent-chats");if(!host)return;
+ const list=readChatIndex().filter(x=>!x.archived).sort((a,b)=>(Number(b.pinned)-Number(a.pinned))||(b.updatedAt-a.updatedAt)).slice(0,20);
+ host.innerHTML="";
+ if(!list.length){const empty=document.createElement("p");empty.className="rg-recent-empty";empty.textContent="अभी कोई पुरानी चैट नहीं";host.appendChild(empty);return;}
+ for(const item of list){const b=document.createElement("button");b.type="button";b.className="rg-recent-chat"+(item.id===sessionId?" is-current":"");b.dataset.recentSession=item.id;b.textContent=(item.pinned?"📌 ":"")+item.title;b.title=item.title;b.onclick=()=>{closeRgMenu();openSavedSession(item.id);};host.appendChild(b);}
+}
 // Chat history is available from the main navigation drawer.
 const historyMenuButton=document.createElement("button");historyMenuButton.type="button";historyMenuButton.dataset.menuAction="chat-history";historyMenuButton.textContent="◷ चैट हिस्ट्री";document.querySelector("#rg-menu")?.appendChild(historyMenuButton);
 
@@ -473,7 +480,7 @@ function openTool(name){
 box.addEventListener("click",e=>{const tile=e.target.closest("[data-tool]");if(!tile)return;if(tile.dataset.tool==="image"){imageMode=true;input.placeholder="तस्वीर कैसी बनानी है? यहाँ लिखें...";input.value="";input.focus();const panel=document.querySelector("#tool-panel");if(panel)panel.hidden=true;return;}imageMode=false;openTool(tile.dataset.tool);});
 const menu=document.querySelector("#rg-menu"),menuBackdrop=document.querySelector("#rg-menu-backdrop");
 function closeRgMenu(){menu.hidden=true;menuBackdrop.hidden=true;}
-function openRgMenu(){menu.hidden=false;menuBackdrop.hidden=false;}
+function openRgMenu(){menu.hidden=false;menuBackdrop.hidden=false;renderRecentChats();}
 document.querySelector(".menu-mark").onclick=openRgMenu;
 document.querySelector("#rg-menu-close").onclick=closeRgMenu;
 menuBackdrop.onclick=closeRgMenu;
@@ -481,7 +488,8 @@ menu.addEventListener("click",e=>{
   const action=e.target.closest("[data-menu-action]")?.dataset.menuAction;
   if(!action)return;
   closeRgMenu();
-  if(action==="chat-history"){openChatHistory();return;}
+  if(action==="chat-history"||action==="more-chats"){openChatHistory();return;}
+  if(action==="more-tools"){const panel=document.querySelector("#rg-more-tools");if(panel)panel.hidden=!panel.hidden;return;}
   if(action==="admin"){window.location.href="admin.html";return;}
   if(action==="user-dashboard"){window.location.href="user-dashboard.html";return;}
   if(action==="new-chat"){newSession();return;}
