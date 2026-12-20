@@ -62,9 +62,6 @@ def init_db():
           (id INTEGER PRIMARY KEY AUTOINCREMENT, user_key TEXT NOT NULL, day TEXT NOT NULL,
            provider TEXT NOT NULL, created_at INTEGER NOT NULL)""")
         con.execute("CREATE INDEX IF NOT EXISTS idx_rg_daily_usage_user_day ON rg_daily_usage(user_key, day)")
-        con.execute("""CREATE TABLE IF NOT EXISTS rg_request_limits
-          (id INTEGER PRIMARY KEY AUTOINCREMENT, subject_key TEXT NOT NULL, created_at INTEGER NOT NULL)""")
-        con.execute("CREATE INDEX IF NOT EXISTS idx_rg_request_limits_subject_time ON rg_request_limits(subject_key, created_at)")
         con.execute("""CREATE TABLE IF NOT EXISTS rg_answer_cache
           (cache_key TEXT PRIMARY KEY, reply TEXT NOT NULL, created_at INTEGER NOT NULL)""")
         columns = [row[1] for row in con.execute("PRAGMA table_info(messages)").fetchall()]
@@ -905,28 +902,6 @@ async def chat(body: ChatIn, request: Request):
         r"(?:save|सेव)\s*(?:this|it|करो|करना))",
         msg, re.I
     ))
-    # Account and IP limits: rolling 10/minute, UTC calendar 500/day.
-    now_ts = int(time.time())
-    owner_key = _memory_owner_id(body.user_id)
-    ip = (request.client.host if request.client else 'unknown')[:80]
-    ip_key = hashlib.sha256(ip.encode('utf-8')).hexdigest()
-    day_key = time.strftime('%Y-%m-%d', time.gmtime(now_ts))
-    utc_day_start = now_ts - (now_ts % 86400)
-    with closing(sqlite3.connect(DB, timeout=10)) as limit_con:
-        limit_con.execute('BEGIN IMMEDIATE')
-        limit_con.execute('DELETE FROM rg_request_limits WHERE created_at < ?', (now_ts - 86400,))
-        for subject in (owner_key, ip_key):
-            recent = limit_con.execute('SELECT COUNT(*) FROM rg_request_limits WHERE subject_key=? AND created_at>?', (subject, now_ts - 60)).fetchone()[0]
-            if recent >= 10:
-                limit_con.rollback()
-                raise HTTPException(429, 'आपने एक मिनट में 10 संदेश भेज दिए हैं। कृपया थोड़ी देर बाद कोशिश करें।')
-        daily = limit_con.execute('SELECT COUNT(*) FROM rg_request_limits WHERE subject_key=? AND created_at>=?', (owner_key, utc_day_start)).fetchone()[0]
-        if daily >= 500:
-                limit_con.rollback()
-                raise HTTPException(429, 'आज की 500 संदेशों की सीमा पूरी हो गई है। कल फिर कोशिश करें।')
-        limit_con.executemany('INSERT INTO rg_request_limits(subject_key,created_at) VALUES(?,?)', [(owner_key, now_ts), (ip_key, now_ts)])
-        limit_con.commit()
-
     if explicit_save_text:
         saved = await cloudflare_memory_request(
             "POST", _memory_owner_id(body.user_id),
@@ -1181,19 +1156,59 @@ async def chat(body: ChatIn, request: Request):
 
     with closing(sqlite3.connect(DB)) as quota_con:
         gemini_count = quota_con.execute("SELECT COUNT(*) FROM rg_daily_usage WHERE user_key=? AND day=? AND provider='gemini'", (owner_key, day_key)).fetchone()[0]
+    # Reserve quota only after every zero-token local/cache path has returned.
+    _account_origin_check(request)
+    owner_key = await _verified_identity_account_owner(request)
+    usage_base = os.getenv("RG_MEMORY_API_URL", "").strip().rstrip("/")
+    usage_key = os.getenv("RG_MEMORY_API_KEY", "").strip()
+    if not usage_base or not usage_key:
+        raise HTTPException(503, "Usage meter is not configured")
+    try:
+        async with httpx.AsyncClient(timeout=12) as usage_client:
+            reserve_response = await usage_client.post(
+                usage_base + "/usage/reserve",
+                params={"owner_id": owner_key},
+                headers={"Authorization": "Bearer " + usage_key},
+                json={},
+            )
+            if reserve_response.status_code == 429:
+                raise HTTPException(429, "आपकी 10 प्रति मिनट या 500 प्रति दिन की AI सीमा पूरी हो गई है।")
+            reserve_response.raise_for_status()
+            reservation = reserve_response.json()
+            reservation_id = reservation.get("reservation_id")
+            if not reservation.get("allowed") or not reservation_id:
+                raise HTTPException(429, "आपकी AI उपयोग सीमा पूरी हो गई है।")
+    except HTTPException:
+        raise
+    except (httpx.HTTPError, ValueError) as exc:
+        print(f"RG usage reservation failed: {type(exc).__name__}", flush=True)
+        raise HTTPException(503, "Usage meter unavailable; AI request was not sent")
     preferred_provider = "gemini" if gemini_count < 30 else "groq"
     # Free-only Smart Router: first 30 successful Gemini requests, then Groq.
     ai_result = await get_ai_response(model_messages, preferred_provider=preferred_provider)
     reply = ai_result["reply"]
     response_mood = classify_conversation_context(msg)
     if ai_result.get("fallback"):
-        raise HTTPException(
-            503,
-            "Groq और Gemini अभी उपलब्ध नहीं हैं या उनकी free limits पूरी हैं। कुछ देर बाद फिर कोशिश करें।"
-        )
-    with closing(sqlite3.connect(DB)) as quota_con:
-        quota_con.execute("INSERT INTO rg_daily_usage(user_key,day,provider,created_at) VALUES(?,?,?,?)", (owner_key, day_key, ai_result["provider"] or "unknown", int(time.time())))
-        quota_con.commit()
+        try:
+            async with httpx.AsyncClient(timeout=10) as usage_client:
+                await usage_client.post(usage_base + "/usage/cancel", params={"owner_id": owner_key},
+                    headers={"Authorization": "Bearer " + usage_key},
+                    json={"reservation_id": reservation_id})
+        finally:
+            raise HTTPException(503, "Groq और Gemini अभी उपलब्ध नहीं हैं या उनकी free limits पूरी हैं। कुछ देर बाद फिर कोशिश करें。")
+    usage_data = ai_result.get("usage", {}) if isinstance(ai_result.get("usage"), dict) else {}
+    try:
+        async with httpx.AsyncClient(timeout=10) as usage_client:
+            usage_response = await usage_client.post(usage_base + "/usage/complete",
+                params={"owner_id": owner_key}, headers={"Authorization": "Bearer " + usage_key},
+                json={"reservation_id": reservation_id, "provider": ai_result.get("provider") or "unknown",
+                      "prompt_tokens": int(usage_data.get("prompt_tokens") or usage_data.get("input_tokens") or 0),
+                      "completion_tokens": int(usage_data.get("completion_tokens") or usage_data.get("output_tokens") or 0),
+                      "total_tokens": int(usage_data.get("total_tokens") or 0)})
+            usage_response.raise_for_status()
+    except (httpx.HTTPError, ValueError) as exc:
+        print(f"RG usage completion failed: {type(exc).__name__}", flush=True)
+        raise HTTPException(503, "Usage meter completion could not be verified")
     record_cloud_usage(
         body.session_id,
         ai_result["model"] or "unknown",
