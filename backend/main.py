@@ -582,11 +582,15 @@ async def chat(body: ChatIn):
         msg, re.I
     )
     memory_saved = False
-    memory_intent = bool(re.search(
+    explicit_memory_update = bool(re.search(
+        r"(?:\\bupdate\\b|अपडेट)\\s*(?:(?:my|मेरी)\\s*)?(?:memory|मेमोरी)|"
+        r"(?:memory|मेमोरी)\\s*(?:को|में)?\\s*(?:update|अपडेट)",
+        msg, re.I
+    ))
+    memory_intent = explicit_memory_update or bool(re.search(
         r"(?:याद\\s*(?:रख|कर)|remember\\s+(?:this|that)|"
-        r"(?:memory|मेमोरी)\\s*(?:में|को)?\\s*(?:save|सेव|update|अपडेट|add|जोड़)|"
-        r"(?:save|सेव)\\s*(?:this|it|करो|करना)|"
-        r"(?:update|अपडेट)\\s*(?:my\\s*)?(?:memory|मेमोरी))",
+        r"(?:memory|मेमोरी)\\s*(?:में|को)?\\s*(?:save|सेव|add|जोड़)|"
+        r"(?:save|सेव)\\s*(?:this|it|करो|करना))",
         msg, re.I
     ))
     if remember_match:
@@ -684,13 +688,21 @@ PYTHON CODING LAB AND EXECUTION TRUTH:
                     (body.session_id,),
                 ).fetchall()
             recent_context = [{"role": role, "content": content} for role, content in reversed(recent_rows)]
-            candidates = await extract_memory_candidates(msg, persistent_memories, get_ai_response, recent_context)
+            candidates = await extract_memory_candidates(
+                msg, persistent_memories, get_ai_response, recent_context,
+                force_update=explicit_memory_update,
+            )
             for candidate in candidates[:2]:
                 memory_text = str(candidate.get("memory") or "").strip()[:500]
                 if not memory_text or is_sensitive_memory_text(memory_text):
                     continue
                 action = candidate.get("action")
                 existing_id = str(candidate.get("existing_id") or "").strip()
+                # Explicit update requests must never silently fall back to INSERT.
+                if explicit_memory_update and action != "update":
+                    continue
+                if action == "update" and existing_id not in {str(item.get("id") or "") for item in persistent_memories if isinstance(item, dict)}:
+                    continue
                 if action != "update" and is_duplicate_memory(memory_text, persistent_memories + [{"memory": x} for x in auto_saved_memories]):
                     continue
                 if action == "update" and existing_id not in {str(item.get("id") or "") for item in persistent_memories if isinstance(item, dict)}:
@@ -700,7 +712,10 @@ PYTHON CODING LAB AND EXECUTION TRUTH:
                     payload={"memory": memory_text, "category": str(candidate.get("category") or "context")[:40]},
                     memory_id=existing_id if action == "update" else None,
                 )
-                if isinstance(saved, dict) and (saved.get("ok") or saved.get("success") or saved.get("id") or saved.get("memory")):
+                if isinstance(saved, dict) and (
+                    (action == "update" and saved.get("ok") is True and saved.get("updated") is True and str(saved.get("id") or "") == existing_id)
+                    or (action != "update" and saved.get("ok") is True and bool(saved.get("id")))
+                ):
                     auto_saved_memories.append(memory_text)
         except Exception as exc:
             # Memory is best-effort and must never break an otherwise valid chat response.
