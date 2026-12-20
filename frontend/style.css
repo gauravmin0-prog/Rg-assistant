@@ -564,3 +564,6 @@ input,.mic-button,.send,.new-chat{transition:border-color .2s ease,box-shadow .2
 .tool-panel{border:1px solid #a855f755;background:linear-gradient(140deg,#1b1028,#10091a);border-radius:15px;padding:14px}
 .tool-panel-head p{color:#bca8cb;font-size:12px;line-height:1.5}
 .tool-panel-actions .panel-use{font-size:13px;padding:9px 13px}
+
+@keyframes rg-wave-pulse{0%,100%{filter:brightness(1);transform:scaleY(1)}35%{filter:brightness(1.8) drop-shadow(0 0 5px #e9b5ff);transform:scaleY(1.5)}70%{filter:brightness(1.35);transform:scaleY(1.18)}}
+.core-wrap.rg-refresh-pulse~.voice-hint .sound-bars i{animation:rg-wave-pulse .9s ease-out}
