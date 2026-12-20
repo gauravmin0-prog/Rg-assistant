@@ -565,3 +565,12 @@ The following is the authoritative outstanding-work list. Mark an item complete 
 - GitHub Actions for exact candidate SHA `005b08520acc5c923b09f9677f52eaeb04ea5a15` completed successfully: `RG Backend Tests` run #211 and `RG Coding Engine Policy Tests` run #148.
 - Staging backend service configuration was re-read: branch `feature/rg-smart-auto-memory`, auto-deploy on commit, health path `/api/health`, not suspended. Latest observed Live Render deploy remains `a6a876f276f87fe6bd3b5a0fecc36639644a093e`; Worker-only changes do not require a backend redeploy.
 - Direct HTTP health check could not be completed in this session. Authenticated Worker Save/Update/Delete and fresh-chat recall remain the release-validation blockers. Do not invite user testing until those checks are complete.
+
+
+## Persistent Memory CI CRUD runner (2026-12-20)
+- Backend CI अब `backend.test_memory_save_intent` को भी चलाता है।
+- अलग `staging-memory-crud` job Cloudflare Staging Worker पर unique per-run owner ID बनाकर Save → Read-back → Update → Read-back → Delete → Read-back करता है।
+- यह live Staging job केवल push/manual workflow runs पर चलता है; Pull Request runs पर नहीं।
+- API key केवल GitHub Actions Secret `RG_MEMORY_API_KEY` से पढ़ी जाती है; secret खाली/अनसेट हो तो job स्पष्ट रूप से skipped notice देता है—इसे पास हुए CRUD test के रूप में नहीं गिना जाएगा।
+- Test केवल `rg-assistant-memory-staging` Worker और प्रति-run isolated owner ID उपयोग करता है; Production Worker या वास्तविक user owner IDs को target नहीं करता।
+- यह CI workflow बदलाव अभी Staging development branch पर है। वास्तविक CRUD pass तभी माना जाएगा जब Actions run में `staging-memory-crud` job सचमुच execute होकर success दिखाए।
