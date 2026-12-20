@@ -1,4 +1,4 @@
-import { pbkdf2 } from "node:crypto";
+import { scrypt } from "node:crypto";
 
 export default {
   async fetch(request, env) {
@@ -18,7 +18,7 @@ export default {
     const digest = async value => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
     const passwordHash = async (password, saltHex) => {
       const salt=Uint8Array.from(saltHex.match(/../g),x=>parseInt(x,16));
-      const derived=await new Promise((resolve,reject)=>pbkdf2(password,salt,600000,32,"sha256",(error,key)=>error?reject(error):resolve(key)));
+      const derived=await new Promise((resolve,reject)=>scrypt(password,salt,32,{N:32768,r:8,p:1,maxmem:64*1024*1024},(error,key)=>error?reject(error):resolve(key)));
       return hex(derived);
     };
     const accountSession = async request => {
