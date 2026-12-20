@@ -27,7 +27,92 @@ function finishLoadingScreen(){
 }
 window.setTimeout(finishLoadingScreen,2600);
 function storageKey(){return "rg_chat_"+sessionId;}
-function saveChat(){try{localStorage.setItem(storageKey(),JSON.stringify(chatMessages));}catch(e){console.warn("Chat history could not be saved",e);}}
+function saveChat(){try{localStorage.setItem(storageKey(),JSON.stringify(chatMessages));upsertChatMeta();}catch(e){console.warn("Chat history could not be saved",e);}}
+const CHAT_INDEX_KEY="rg_chat_index_v1";
+function readChatIndex(){
+  try{const value=JSON.parse(localStorage.getItem(CHAT_INDEX_KEY)||"[]");return Array.isArray(value)?value:[];}catch(_){return [];}
+}
+function writeChatIndex(items){try{localStorage.setItem(CHAT_INDEX_KEY,JSON.stringify(items));}catch(e){console.warn("Chat index could not be saved",e);}}
+function sessionTitle(messages){
+  const first=(messages||[]).find(m=>m.role==="user"&&String(m.text||"").trim());
+  const raw=String(first?.text||"नई चैट").replace(/\s+/g," ").trim();
+  return raw.length>42?raw.slice(0,42)+"…":raw;
+}
+function upsertChatMeta(){
+  if(!chatMessages.length)return;
+  const list=readChatIndex(),old=list.find(x=>x.id===sessionId);
+  const firstUser=chatMessages.find(m=>m.role==="user");
+  const item={id:sessionId,title:old?.customTitle||sessionTitle(chatMessages),customTitle:old?.customTitle||"",pinned:!!old?.pinned,archived:!!old?.archived,createdAt:old?.createdAt||Date.now(),updatedAt:Date.now(),preview:String(chatMessages[chatMessages.length-1]?.text||"").slice(0,90)};
+  if(firstUser)item.title=old?.customTitle||sessionTitle(chatMessages);
+  const next=list.filter(x=>x.id!==sessionId);next.push(item);writeChatIndex(next);
+}
+function openChatHistory(){
+  let layer=document.querySelector("#chat-history-layer");
+  if(!layer){
+    layer=document.createElement("div");layer.id="chat-history-layer";layer.className="chat-history-layer";
+    layer.innerHTML='<div class="chat-history-backdrop" data-history-close></div><aside class="chat-history-drawer" role="dialog" aria-modal="true" aria-label="Chat History"><div class="chat-history-head"><div><strong>चैट हिस्ट्री</strong><small>आपकी पुरानी बातचीत</small></div><button type="button" data-history-close aria-label="बंद करें">×</button></div><label class="chat-history-search"><span>⌕</span><input id="chat-history-search" type="search" placeholder="चैट खोजें..."></label><div class="chat-history-actions"><button type="button" id="history-new-chat">＋ नई चैट</button><button type="button" id="history-show-archived">आर्काइव</button></div><div id="chat-history-list" class="chat-history-list"></div></aside>';
+    document.body.appendChild(layer);
+    layer.addEventListener("click",e=>{
+      if(e.target.closest("[data-history-close]")){layer.classList.remove("is-open");return;}
+      const action=e.target.closest("[data-chat-action]");if(!action)return;
+      const id=action.dataset.id,kind=action.dataset.chatAction;
+      if(kind==="open"){openSavedSession(id);layer.classList.remove("is-open");}
+      if(kind==="pin"||kind==="archive"||kind==="delete"||kind==="rename")manageSavedSession(id,kind);
+    });
+    layer.querySelector("#history-new-chat").onclick=()=>{newSession();layer.classList.remove("is-open");};
+    layer.querySelector("#history-show-archived").onclick=()=>{showArchivedChats=!showArchivedChats;renderChatHistory();layer.querySelector("#history-show-archived").textContent=showArchivedChats?"सभी चैट":"आर्काइव";};
+    layer.querySelector("#chat-history-search").addEventListener("input",renderChatHistory);
+  }
+  layer.classList.add("is-open");renderChatHistory();
+}
+let showArchivedChats=false;
+function renderChatHistory(){
+  const layer=document.querySelector("#chat-history-layer");if(!layer)return;
+  const host=layer.querySelector("#chat-history-list"),query=(layer.querySelector("#chat-history-search")?.value||"").trim().toLowerCase();
+  const list=readChatIndex().filter(x=>!!x.archived===showArchivedChats).filter(x=>(x.title+" "+(x.preview||"")).toLowerCase().includes(query));
+  list.sort((a,b)=>(Number(b.pinned)-Number(a.pinned))||(b.updatedAt-a.updatedAt));
+  host.innerHTML="";
+  if(!list.length){host.innerHTML='<p class="chat-history-empty">यहाँ अभी कोई चैट नहीं है। नई चैट शुरू करें।</p>';return;}
+  for(const item of list){
+    const row=document.createElement("article");row.className="chat-history-item"+(item.id===sessionId?" is-current":"");
+    const open=document.createElement("button");open.type="button";open.className="chat-history-open";open.dataset.chatAction="open";open.dataset.id=item.id;
+    const title=document.createElement("strong");title.textContent=(item.pinned?"📌 ":"")+item.title;const preview=document.createElement("small");preview.textContent=item.preview||"बातचीत";
+    open.append(title,preview);
+    const tools=document.createElement("div");tools.className="chat-history-tools";
+    const defs=[["pin",item.pinned?"📌":"☆",item.pinned?"Unpin":"Pin"],["rename","✎","नाम बदलें"],["archive",item.archived?"↩":"▣",item.archived?"वापस लाएँ":"Archive"],["delete","⌫","Delete"]];
+    for(const [kind,label,titleText] of defs){const b=document.createElement("button");b.type="button";b.textContent=label;b.title=titleText;b.dataset.chatAction=kind;b.dataset.id=item.id;tools.appendChild(b);}
+    row.append(open,tools);host.appendChild(row);
+  }
+}
+async function openSavedSession(id){
+  if(id===sessionId){renderChat();return;}
+  saveChat();sessionId=id;localStorage.setItem(SESSION_KEY,sessionId);chatMessages=[];
+  try{const saved=localStorage.getItem(storageKey());if(saved)chatMessages=JSON.parse(saved)||[];else{
+    const r=await fetch(API+"/api/history?session_id="+encodeURIComponent(sessionId));
+    if(r.ok){const j=await r.json();chatMessages=(j.messages||[]).map(m=>({role:m.role,text:m.content,created_at:m.created_at}));saveChat();}
+  }}catch(e){console.warn("Could not restore chat",e);}
+  renderChat();upsertChatMeta();
+  if(currentAudio){currentAudio.pause();currentAudio=null;}
+}
+function manageSavedSession(id,action){
+  const list=readChatIndex(),item=list.find(x=>x.id===id);if(!item)return;
+  if(action==="pin")item.pinned=!item.pinned;
+  if(action==="archive")item.archived=!item.archived;
+  if(action==="rename"){
+    const name=window.prompt("इस चैट का नया नाम लिखें:",item.title);
+    if(name===null)return;
+    if(!name.trim()){window.alert("चैट का नाम खाली नहीं हो सकता।");return;}
+    item.customTitle=name.trim().slice(0,70);item.title=item.customTitle;
+  }
+  if(action==="delete"){
+    if(!window.confirm('क्या "'+item.title+'" चैट हमेशा के लिए डिलीट करनी है?'))return;
+    localStorage.removeItem("rg_chat_"+id);writeChatIndex(list.filter(x=>x.id!==id));
+    if(id===sessionId){newSession();}
+    renderChatHistory();return;
+  }
+  item.updatedAt=Date.now();writeChatIndex(list);renderChatHistory();
+}
+
 function startLogoSequence(){
   const orb=document.querySelector(".logo-typewriter");
   if(!orb)return;
@@ -149,6 +234,7 @@ function append(role,text,metadata={}){
   return item;
 }
 function newSession(){
+  saveChat();
   sessionId=(window.crypto?.randomUUID?.()||("rg-"+Date.now()+"-"+Math.random().toString(16).slice(2)));
   localStorage.setItem(SESSION_KEY,sessionId);
   chatMessages=[];saveChat();showWelcome();
@@ -348,6 +434,8 @@ form.addEventListener("submit",e=>{e.preventDefault();if(input.value.trim())send
 window.rgSendToChat = (text) => { input.value = String(text || ""); send(input.value.trim()); };
 document.querySelector("#mic").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){append("assistant","इस browser में voice input उपलब्ध नहीं है।");return;}const s=new SR();s.lang="hi-IN";s.onstart=()=>setCoreState("listening");s.onresult=e=>{input.value=e.results[0][0].transcript;};s.onerror=()=>setCoreState("idle");s.onend=()=>setCoreState("idle");s.start();};
 document.querySelector("#new-chat").onclick=newSession;
+// Chat history is available from the main navigation drawer.
+const historyMenuButton=document.createElement("button");historyMenuButton.type="button";historyMenuButton.dataset.menuAction="chat-history";historyMenuButton.textContent="◷ चैट हिस्ट्री";menu?.appendChild(historyMenuButton);
 
 const toolInfo={
  chat:{title:"AI चैट",desc:"RG से सामान्य सवाल पूछें, लिखवाएँ, समझें या योजना बनाएँ।",placeholder:"RG से कुछ भी पूछें...",prompt:""},
@@ -389,6 +477,7 @@ menu.addEventListener("click",e=>{
   const action=e.target.closest("[data-menu-action]")?.dataset.menuAction;
   if(!action)return;
   closeRgMenu();
+  if(action==="chat-history"){openChatHistory();return;}
   if(action==="admin"){window.location.href="admin.html";return;}
   if(action==="user-dashboard"){window.location.href="user-dashboard.html";return;}
   if(action==="new-chat"){newSession();return;}
@@ -398,6 +487,6 @@ menu.addEventListener("click",e=>{
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeRgMenu();});
 let deferred;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;const b=document.querySelector("#install");b.hidden=false;b.onclick=()=>deferred.prompt();});
-loadChat();
+loadChat().then(()=>{if(chatMessages.length)upsertChatMeta();});
 loadAiNetworkStatus();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
