@@ -574,3 +574,15 @@ The following is the authoritative outstanding-work list. Mark an item complete 
 - API key केवल GitHub Actions Secret `RG_MEMORY_API_KEY` से पढ़ी जाती है; secret खाली/अनसेट हो तो job स्पष्ट रूप से skipped notice देता है—इसे पास हुए CRUD test के रूप में नहीं गिना जाएगा।
 - Test केवल `rg-assistant-memory-staging` Worker और प्रति-run isolated owner ID उपयोग करता है; Production Worker या वास्तविक user owner IDs को target नहीं करता।
 - यह CI workflow बदलाव अभी Staging development branch पर है। वास्तविक CRUD pass तभी माना जाएगा जब Actions run में `staging-memory-crud` job सचमुच execute होकर success दिखाए।
+
+
+## 2026-12-20 — RG Chat History UI (Staging)
+- Added a Chat History drawer to the frontend navigation menu.
+- Supports recent chat listing, auto titles from the first user message, last-message preview, and ordering with pinned chats first then most recently updated.
+- Supports opening/resuming an existing session, creating a new session without losing the previous one, pin/unpin, rename, archive/restore, delete with confirmation, and search across chat titles/previews/message text.
+- Chat transcripts and metadata are currently stored in the browser's localStorage under the existing per-session chat keys plus a new chat index. This is same-browser/device persistence; cross-device/account-synced conversation history is not implemented in this change.
+- Delete removes the browser's local transcript and metadata. The existing backend /api/history endpoint has no owner-scoped delete/archive/rename API yet, so this UI does not claim to erase backend copies or synchronize history between devices.
+- Staging branch: feature/rg-smart-auto-memory; frontend Render service only. Production untouched; open draft PRs remain unmerged.
+- Commits: a7b1a70580f4ac07af46110ba818f9801b553cda (feature), 4b078b49debe2a8b88f10c184da4ef849073af24 (styles), 26b3dc38a1c4a953d541659fb4a8d79b990adb0f (asset versions), 267b3ca748af31b49007fe2ba9d34a573e221433 (cache), 306f170f1024624da5829f5e5f8014cdb73e302f (initialization/search fix).
+- Latest frontend deployment dep-dcjlhjou01pc73ebsl50 is Live (commit 306f170f1024624da5829f5e5f8014cdb73e302f).
+- GitHub Actions run 50580701545 was still in progress at handoff update; staging-memory-crud job succeeded, backend/unit/frontend syntax job pending.
