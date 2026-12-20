@@ -9,6 +9,15 @@ from backend import ai_router
 
 
 class RouterTests(unittest.IsolatedAsyncioTestCase):
+    def test_chat_api_imports_and_calls_the_new_router(self):
+        import inspect
+        from backend import main as api_main
+
+        self.assertIs(api_main.get_ai_response, ai_router.get_ai_response)
+        chat_source = inspect.getsource(api_main.chat)
+        self.assertIn("get_ai_response(model_messages, preferred_provider=preferred_provider)", chat_source)
+        self.assertIn('preferred_provider = "groq"', chat_source)
+
     def setUp(self):
         ai_router.cooldown_until.clear()
         for name in ai_router.PROVIDER_ORDER:
