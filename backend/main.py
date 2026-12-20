@@ -1133,6 +1133,7 @@ async def chat(body: ChatIn, request: Request):
     reply = clean_user_visible_reply(reply)
     # Learn only stable public answers produced by an approved free provider.
     # Never cache personal context, private/memory operations, skills, or live-search results.
+    auto_cache_saved = False
     if (
         ai_result.get("provider") in {"groq", "gemini"}
         and not web_context
@@ -1143,7 +1144,7 @@ async def chat(body: ChatIn, request: Request):
         and not explicit_memory_delete
         and not explicit_save_text
     ):
-        save_auto_cache(DB, msg, reply)
+        auto_cache_saved = save_auto_cache(DB, msg, reply)
     if auto_saved_memories:
         saved_summary = " और मैंने यह उपयोगी बात आगे के लिए याद रख ली: " + "; ".join(auto_saved_memories)
         reply += saved_summary
