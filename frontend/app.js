@@ -24,12 +24,12 @@ function openAccountPanel(){
  const status=layer.querySelector("#rg-account-status"),email=layer.querySelector("#rg-account-email"),password=layer.querySelector("#rg-account-password");
  const auth=async mode=>{status.textContent="कृपया प्रतीक्षा करें…";try{const r=await fetch(API+"/api/auth/"+mode,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:email.value.trim(),password:password.value})});const j=await r.json();if(!r.ok)throw Error(j.detail||"Request failed");accountUser=j.user;status.textContent="✓ Account "+(mode==="login"?"Login":"बन गया")+" सफल";updateAccountEntry();showAccountProfile(layer);if(mode==="register")await refreshAccountHistory();}catch(e){status.textContent=e.message;}}
  layer.querySelector("#rg-account-login").onclick=()=>auth("login");layer.querySelector("#rg-account-register").onclick=()=>auth("register");
- layer.querySelector("#rg-account-logout").onclick=async()=>{await fetch(API+"/api/auth/logout",{method:"POST"});accountUser=null;updateAccountEntry();status.textContent="Logout हो गया";layer.querySelector("#rg-account-profile").hidden=true;layer.querySelector("#rg-account-logout").hidden=true;};
+ layer.querySelector("#rg-account-logout").onclick=async()=>{await fetch(API+"/api/auth/logout",{method:"POST"});accountUser=null;updateAccountEntry();status.textContent="Logout हो गया";layer.querySelector("#rg-account-profile").hidden=true;layer.querySelector("#rg-account-logout").hidden=true;layer.querySelector(".rg-account-fields").hidden=false;layer.querySelector(".rg-account-buttons").hidden=false;};
  }
  layer.classList.add("is-open");if(accountUser)showAccountProfile(layer);else checkAccountSession(layer);
 }
 async function checkAccountSession(layer){try{const r=await fetch(API+"/api/auth/me");if(r.ok){const j=await r.json();accountUser=j.user;updateAccountEntry();showAccountProfile(layer);}}catch(_){}}
-function showAccountProfile(layer){if(!accountUser)return;const p=layer.querySelector("#rg-account-profile");p.hidden=false;p.textContent="Signed in: "+accountUser.email+" · User ID: "+accountUser.id;layer.querySelector("#rg-account-logout").hidden=false;layer.querySelector("#rg-account-status").textContent="आपका अकाउंट सक्रिय है।"}
+function showAccountProfile(layer){if(!accountUser)return;const p=layer.querySelector("#rg-account-profile");p.hidden=false;p.textContent="Signed in: "+accountUser.email+" · User ID: "+accountUser.id;layer.querySelector("#rg-account-logout").hidden=false;layer.querySelector(".rg-account-fields").hidden=true;layer.querySelector(".rg-account-buttons").hidden=true;layer.querySelector("#rg-account-status").textContent="आपका अकाउंट सक्रिय है।"}
 function updateAccountEntry(){const el=document.querySelector("#rg-account-entry");if(el)el.querySelector("span").textContent=accountUser?accountUser.email:"Login / Register";}
 async function refreshAccountHistory(){try{const r=await fetch(API+"/api/account/history");if(!r.ok)return;const j=await r.json();for(const c of j.chats||[]){if(readChatIndex().some(x=>x.id===c.session_id))continue;const h=await fetch(API+"/api/account/history/"+encodeURIComponent(c.session_id));if(!h.ok)continue;const data=await h.json();const messages=(data.messages||[]).map(m=>({role:m.role,text:m.content,created_at:m.created_at*1000}));localStorage.setItem("rg_chat_"+c.session_id,JSON.stringify(messages));const idx=readChatIndex();idx.push({id:c.session_id,title:sessionTitle(messages),pinned:false,archived:false,createdAt:Date.now(),updatedAt:c.updated_at*1000,preview:String(messages.at(-1)?.text||"").slice(0,90)});writeChatIndex(idx);}renderRecentChats();}catch(e){console.warn("Account history load failed",e);}}
 
@@ -113,14 +113,14 @@ function renderChatHistory(){
 async function openSavedSession(id){
   if(id===sessionId){renderChat();return;}
   saveChat();sessionId=id;localStorage.setItem(SESSION_KEY,sessionId);chatMessages=[];
-  try{const saved=localStorage.getItem(storageKey());if(saved)chatMessages=JSON.parse(saved)||[];else{
+  try{const saved=localStorage.getItem(storageKey());if(accountUser){const remote=await fetch(API+"/api/account/history/"+encodeURIComponent(sessionId));if(remote.ok){const j=await remote.json();chatMessages=(j.messages||[]).map(m=>({role:m.role,text:m.content,created_at:m.created_at*1000}));localStorage.setItem(storageKey(),JSON.stringify(chatMessages));}else if(saved)chatMessages=JSON.parse(saved)||[];}else if(saved)chatMessages=JSON.parse(saved)||[];else{
     const r=await fetch(API+"/api/history?session_id="+encodeURIComponent(sessionId));
     if(r.ok){const j=await r.json();chatMessages=(j.messages||[]).map(m=>({role:m.role,text:m.content,created_at:m.created_at}));saveChat();}
   }}catch(e){console.warn("Could not restore chat",e);}
   renderChat();upsertChatMeta();
   if(currentAudio){currentAudio.pause();currentAudio=null;}
 }
-function manageSavedSession(id,action){
+async function manageSavedSession(id,action){
   const list=readChatIndex(),item=list.find(x=>x.id===id);if(!item)return;
   if(action==="pin")item.pinned=!item.pinned;
   if(action==="archive")item.archived=!item.archived;
