@@ -50,11 +50,11 @@ def init_db():
         con.execute("CREATE INDEX IF NOT EXISTS idx_rg_request_limits_subject_time ON rg_request_limits(subject_key, created_at)")
         con.execute("""CREATE TABLE IF NOT EXISTS rg_answer_cache
           (cache_key TEXT PRIMARY KEY, reply TEXT NOT NULL, created_at INTEGER NOT NULL)""")
-        init_auto_cache(DB)
         columns = [row[1] for row in con.execute("PRAGMA table_info(messages)").fetchall()]
         if "session_id" not in columns:
             con.execute("ALTER TABLE messages ADD COLUMN session_id TEXT NOT NULL DEFAULT 'default'")
         con.commit()
+    init_auto_cache(DB)
 
 @app.on_event("startup")
 def startup():
