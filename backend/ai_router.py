@@ -1,7 +1,8 @@
-"""Free-first RG router: Groq -> Gemini -> safe 503 fallback.
+"""Free-first OpenAI-compatible RG router with automatic provider cooldown/fallback.
 
-OpenRouter and paid-provider routing are intentionally absent. Provider keys are
-read only from server environment variables and are never returned by status APIs.
+All remote providers are optional. OpenRouter is restricted to explicitly configured
+:model IDs ending in :free. Local OpenAI-compatible endpoints (llama.cpp/Ollama)
+are optional and do not require an API key.
 """
 from __future__ import annotations
 
@@ -21,13 +22,15 @@ MAX_RETRY_AFTER_SECONDS = 3600.0
 TRANSIENT_COOLDOWN_SECONDS = 20.0
 AUTH_COOLDOWN_SECONDS = 300.0
 
-# These IDs are fixed in code; Render model env vars cannot silently select another model.
+# Keep existing Groq/Gemini model choices stable; optional providers are free-only.
 GROQ_FREE_MODEL = "qwen/qwen3.8-27b"
 GEMINI_FREE_MODEL = "gemini-3.5-flash-lite"
+CEREBRAS_FREE_MODEL = "llama3.1-8b"
 
+PROVIDER_ORDER = ("groq", "gemini", "cerebras", "openrouter", "local")
 cooldown_until: dict[str, float] = {}
-last_error: dict[str, str | None] = {"groq": None, "gemini": None}
-last_success: dict[str, float | None] = {"groq": None, "gemini": None}
+last_error: dict[str, str | None] = {name: None for name in PROVIDER_ORDER}
+last_success: dict[str, float | None] = {name: None for name in PROVIDER_ORDER}
 
 
 class ProviderError(Exception):
@@ -52,9 +55,10 @@ def _retry_after_seconds(value: str | None) -> float:
 
 
 def _provider_configs() -> list[dict[str, str]]:
-    """Only the two approved provider routes can be returned."""
+    """Return only configured providers in the fixed free-first order."""
     if ALLOW_PAID_API:
         return []
+
     configs: list[dict[str, str]] = []
     groq_key = os.getenv("LLM_API_KEY", "").strip()
     if groq_key:
@@ -64,6 +68,7 @@ def _provider_configs() -> list[dict[str, str]]:
             "model": GROQ_FREE_MODEL,
             "api_key": groq_key,
         })
+
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
     if gemini_key:
         configs.append({
@@ -71,6 +76,45 @@ def _provider_configs() -> list[dict[str, str]]:
             "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
             "model": GEMINI_FREE_MODEL,
             "api_key": gemini_key,
+        })
+
+    cerebras_key = os.getenv("CEREBRAS_API_KEY", "").strip()
+    if cerebras_key:
+        configs.append({
+            "name": "cerebras",
+            "base_url": "https://api.cerebras.ai/v1",
+            "model": os.getenv("CEREBRAS_MODEL", CEREBRAS_FREE_MODEL).strip() or CEREBRAS_FREE_MODEL,
+            "api_key": cerebras_key,
+        })
+
+    openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+    openrouter_model = os.getenv("OPENROUTER_FREE_MODEL", "").strip()
+    # Fail closed: never send a request to an OpenRouter model without :free suffix.
+    if openrouter_key and openrouter_model.endswith(":free"):
+        configs.append({
+            "name": "openrouter",
+            "base_url": "https://openrouter.ai/api/v1",
+            "model": openrouter_model,
+            "api_key": openrouter_key,
+        })
+
+    # llama.cpp and Ollama expose OpenAI-compatible /v1/chat/completions endpoints.
+    # Accept a single generic setting or common runtime-specific aliases.
+    local_base_url = (
+        os.getenv("LLM_LOCAL_BASE_URL", "").strip()
+        or os.getenv("LLAMA_CPP_BASE_URL", "").strip()
+        or os.getenv("OLLAMA_BASE_URL", "").strip()
+    )
+    if local_base_url:
+        configs.append({
+            "name": "local",
+            "base_url": local_base_url.rstrip("/"),
+            "model": (
+                os.getenv("LLM_LOCAL_MODEL", "").strip()
+                or os.getenv("OLLAMA_MODEL", "").strip()
+                or "qwen"
+            ),
+            "api_key": os.getenv("LLM_LOCAL_API_KEY", "").strip(),
         })
     return configs
 
@@ -82,13 +126,17 @@ async def _ask_provider(
 ) -> dict[str, Any]:
     name = provider["name"]
     url = provider["base_url"].rstrip("/") + "/chat/completions"
+    headers = {"Content-Type": "application/json"}
+    if provider.get("api_key"):
+        headers["Authorization"] = f"Bearer {provider['api_key']}"
+    if name == "openrouter":
+        headers["HTTP-Referer"] = os.getenv("OPENROUTER_HTTP_REFERER", "https://rg-assistant")
+        headers["X-Title"] = "RG Assistant"
+
     try:
         response = await client.post(
             url,
-            headers={
-                "Authorization": f"Bearer {provider['api_key']}",
-                "Content-Type": "application/json",
-            },
+            headers=headers,
             json={
                 "model": provider["model"],
                 "messages": messages,
@@ -153,9 +201,10 @@ async def get_ai_response(
     client: httpx.AsyncClient | None = None,
     preferred_provider: str = "groq",
 ) -> dict[str, Any]:
-    """Try preferred free provider first, then the other available free provider."""
+    """Try configured providers in free-first order, skipping active cooldowns."""
     providers = _provider_configs()
-    providers.sort(key=lambda item: 0 if item["name"] == preferred_provider else 1)
+    if preferred_provider in PROVIDER_ORDER:
+        providers.sort(key=lambda item: 0 if item["name"] == preferred_provider else 1)
     own_client = client is None
     if own_client:
         client = httpx.AsyncClient(timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS))
@@ -190,12 +239,12 @@ def provider_status() -> list[dict[str, Any]]:
     now = time.monotonic()
     configs = {item["name"]: item for item in _provider_configs()}
     result = []
-    for name in ("groq", "gemini"):
+    for name in PROVIDER_ORDER:
         config = configs.get(name)
         remaining = max(0, int(cooldown_until.get(name, 0.0) - now))
         result.append({
             "provider": name,
-            "configured": bool(config and config.get("api_key")),
+            "configured": bool(config and (config.get("api_key") or name == "local")),
             "model": config["model"] if config else None,
             "free_only": True,
             "cooldown_seconds": remaining,
