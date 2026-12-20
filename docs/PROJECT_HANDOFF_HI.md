@@ -884,3 +884,10 @@ The owner has approved proceeding with the next RG product work, including secur
 - At handoff update time, the new Batch 1 CI run and Render deploy for the latest data/code commits are pending verification; do not claim PASS/LIVE until refreshed.
 - SQLite recommendation: keep JSON + in-memory dict for now. Reassess around 10,000–25,000 entries or sooner if measured startup/RSS, write/update workflows or concurrent curation justify it. Use SQLite unique normalized-key lookup for exact match; FTS remains optional and separate.
 - No changes to main or Production. `ALLOW_PAID_API=false` remains unchanged. Fixed Reply Cache, RG Menu, Account System, Password Eye and Orb animations were not edited.
+### Batch 1 verification update
+
+- GitHub Actions Backend Tests Run #395 (`50613273810`): unit tests **39 passed**; Dharmik KB validator **PASS**: valid JSON, **220 unique IDs**, **595 unique normalized exact-match keys**, median lookup **0.004157 ms**, max **0.011257 ms** in CI runner; frontend JavaScript syntax passed.
+- Cloudflare Staging memory CRUD job passed.
+- The separate Staging account E2E job failed at registration because Render returned a transient **502 Bad Gateway** HTML response during the deployment window (request ID `a6cdf361c8091fee-SIN`). This is not a KB/unit-test failure; rerun after service settles before treating account E2E as verified.
+- Render backend deployment `dep-dcjqqgc9v7es73arhehg` for commit `23531beb95a913cb67d0c079d69249b10a4f5c1e` is **LIVE**. This deployment includes the Batch 1 JSON and validator backend file; the later workflow/docs-only commits do not change runtime.
+- Batch 1 exact-match speed is comfortably fast at 220 entries. Reassess SQLite only around 10,000–25,000 entries or sooner if real startup/RSS/write-concurrency measurements justify it.
