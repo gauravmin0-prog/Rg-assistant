@@ -107,6 +107,9 @@ jobs:
           curl --fail-with-body --silent --show-error -b "$jar_a" -X DELETE "$base/api/account/history/$sid" | jq -e '.ok == true and .deleted == true' >/dev/null
           preserved="$(curl --fail-with-body --silent --show-error -b "$jar_b" "$base/api/account/history/$sid")"
           jq -e '[.messages[].content] | index("private user B marker") != null' <<<"$preserved" >/dev/null
+          curl --fail-with-body --silent --show-error -b "$jar_b" -X DELETE "$base/api/account/history/$sid" | jq -e '.ok == true and .deleted == true' >/dev/null
+          owner_deleted="$(curl --fail-with-body --silent --show-error -b "$jar_b" "$base/api/account/history/$sid")"
+          jq -e '.messages|length==0' <<<"$owner_deleted" >/dev/null
 
           duplicate_code="$(curl --silent --show-error -o /tmp/rg-duplicate.json -w '%{http_code}' "${headers[@]}" -X POST "$base/api/auth/register" -d "$(jq -n --arg e "$email_a" --arg p "$password" '{email:$e,password:$p}')")"
           test "$duplicate_code" = "409"
