@@ -186,6 +186,24 @@ export default {
         return Response.json({ok:true,linked:true}, {headers});
       }
 
+      if (url.pathname === "/auto-cache" && (request.method === "GET" || request.method === "POST")) {
+        await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS auto_cache (normalized_key TEXT PRIMARY KEY, original_question TEXT NOT NULL, reply TEXT NOT NULL, created_at INTEGER NOT NULL)").run();
+        if (request.method === "GET") {
+          const key = String(url.searchParams.get("key") || "");
+          if (!/^[\\p{L}\\p{N} _-]{2,500}$/u.test(key)) return Response.json({error:"Invalid cache key"},{status:400,headers});
+          const row = await env.MEMORIES_DB.prepare("SELECT reply FROM auto_cache WHERE normalized_key=?").bind(key).first();
+          return Response.json({hit:!!row,reply:row?.reply || null},{headers});
+        }
+        const body = await request.json();
+        const key = String(body.normalized_key || "").trim();
+        const question = String(body.original_question || "").trim();
+        const reply = String(body.reply || "").trim();
+        if (!/^[\\p{L}\\p{N} _-]{2,500}$/u.test(key) || !question || question.length>500 || !reply || reply.length>12000) return Response.json({error:"Invalid cache entry"},{status:400,headers});
+        await env.MEMORIES_DB.prepare("INSERT INTO auto_cache(normalized_key,original_question,reply,created_at) VALUES(?,?,?,?) ON CONFLICT(normalized_key) DO NOTHING").bind(key,question,reply,Math.floor(Date.now()/1000)).run();
+        const row = await env.MEMORIES_DB.prepare("SELECT reply FROM auto_cache WHERE normalized_key=?").bind(key).first();
+        return Response.json({ok:!!row,verified:!!row,created:row?.reply===reply,reply:row?.reply || null},{status:201,headers});
+      }
+
       const resolvedOwner = await resolveOwner(owner);
 
       // Additive hybrid Knowledge Graph; existing memory records remain intact.
