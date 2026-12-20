@@ -56,6 +56,27 @@ async function saveSourceMemory(sourceOwner, marker) {
   assert.equal(saved.body.verified, true);
 }
 
+async function saveSourceGraph(sourceOwner, marker) {
+  const person = await workerCall("/graph/entity", sourceOwner, "POST", {
+    entity_type: "person", display_name: marker + " person", canonical_name: marker + " person"
+  });
+  const project = await workerCall("/graph/entity", sourceOwner, "POST", {
+    entity_type: "project", display_name: marker + " project", canonical_name: marker + " project"
+  });
+  assert.equal(person.status, 201, `source graph person: ${JSON.stringify(person.body)}`);
+  assert.equal(project.status, 201, `source graph project: ${JSON.stringify(project.body)}`);
+  const relation = await workerCall("/graph/relation", sourceOwner, "POST", {
+    source_entity_id: person.body.entity.id, relation_type: "works_on",
+    target_entity_id: project.body.entity.id, confidence: 0.95
+  });
+  assert.equal(relation.status, 201, `source graph relation: ${JSON.stringify(relation.body)}`);
+  return { person: person.body.entity, project: project.body.entity, relation: relation.body.relation };
+}
+async function apiGetGraph(cookie, query = "") {
+  const response = await request(`${api}/api/graph${query}`, { headers: { Cookie: cookie } });
+  return { status: response.status, body: await response.json() };
+}
+
 const [accountA, accountB] = await Promise.all([register("a"), register("b")]);
 const ownerA = ownerHash(`rg-account-${accountA.id}`);
 const ownerB = ownerHash(`rg-account-${accountB.id}`);
@@ -64,6 +85,8 @@ console.log("TEST 1/4 two-account cross-account claim rejects Account B");
 const cross = await makeCode(accountA, "cross");
 const crossMemory = `RG_CI_${run}_cross_account_memory`;
 await saveSourceMemory(cross.sourceOwner, crossMemory);
+const graphMarker = `RG_CI_${run}_migrated_graph`;
+const sourceGraph = await saveSourceGraph(cross.sourceOwner, graphMarker);
 const wrongClaim = await apiPost("/api/identity/claim", accountB.cookie, { code: cross.code });
 assert.equal(wrongClaim.status, 403, `Account B must be rejected: ${JSON.stringify(wrongClaim.body)}`);
 console.log("PASS: Account B cannot claim a code issued for Account A");
@@ -71,6 +94,19 @@ console.log("PASS: Account B cannot claim a code issued for Account A");
 console.log("TEST 2/4 authorized claim migrates memory and Account B remains isolated");
 const rightClaim = await apiPost("/api/identity/claim", accountA.cookie, { code: cross.code });
 assert.equal(rightClaim.status, 200, `Account A claim: ${JSON.stringify(rightClaim.body)}`);
+// Distinct account cookies represent separate browser/device sessions.
+// The graph created under the browser-local identity must migrate to Account A.
+const migratedGraph = await apiGetGraph(accountA.cookie, `?user_id=attacker-${run}`);
+assert.equal(migratedGraph.status, 200, `authenticated graph read: ${JSON.stringify(migratedGraph.body)}`);
+assert.ok(migratedGraph.body.entities.some(item => item.id === sourceGraph.person.id), "migrated person entity must belong to Account A");
+assert.ok(migratedGraph.body.entities.some(item => item.id === sourceGraph.project.id), "migrated project entity must belong to Account A");
+assert.ok(migratedGraph.body.relations.some(item => item.id === sourceGraph.relation.id), "migrated relation must belong to Account A");
+const graphB = await apiGetGraph(accountB.cookie);
+assert.equal(graphB.status, 200);
+assert.ok(!graphB.body.entities.some(item => item.id === sourceGraph.person.id || item.id === sourceGraph.project.id), "Account B must not see Account A graph entities");
+assert.ok(!graphB.body.relations.some(item => item.id === sourceGraph.relation.id), "Account B must not see Account A graph relations");
+const unauthGraph = await request(`${api}/api/graph`);
+assert.equal(unauthGraph.status, 401, "unauthenticated graph reads must be rejected");
 const readA = await workerCall("/memory", ownerA);
 const readB = await workerCall("/memory", ownerB);
 assert.equal(readA.status, 200);
@@ -78,6 +114,7 @@ assert.ok(readA.body.memories.some(item => item.memory === crossMemory), "Accoun
 assert.equal(readB.status, 200);
 assert.ok(!readB.body.memories.some(item => item.memory === crossMemory), "Account B must not see Account A memory");
 console.log("PASS: Account A Save→Claim/Migrate→Read succeeds; Account B isolation holds");
+console.log("PASS: authenticated Graph E2E, cross-owner entity/relation isolation, and separate-session graph migration verified");
 
 console.log("TEST 3/4 double-claim prevention");
 const double = await apiPost("/api/identity/claim", accountA.cookie, { code: cross.code });
