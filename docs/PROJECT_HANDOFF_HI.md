@@ -900,3 +900,10 @@ The owner has approved proceeding with the next RG product work, including secur
 - GitHub Actions run #403 (`50614111270`) was started from the Batch 2 data commit. At the time of this handoff note, the Staging Account E2E retest was still in progress, the backend unit/validator job was queued, and Staging memory CRUD had passed. Update this section with final results after all jobs finish.
 - Do not claim Batch 2 validator/test PASS or account E2E PASS until run #403 finishes. Render Staging backend deployment for the Batch 2 data commit also needs a fresh deploy-status check.
 - `main` and Production untouched; `ALLOW_PAID_API=false` unchanged. RG Fixed Reply Cache, RG Menu, Account System implementation, Password Eye and Orb animations were not otherwise changed.
+### Final Batch 2 CI / Account E2E verification
+
+- GitHub Actions Backend Tests Run #403 (`50614111270`): **all 3 jobs PASS** — backend tests, Staging account E2E, and Staging memory CRUD.
+- Backend unit tests: **39 passed** (`Ran 39 tests ... OK`). Dharmik validator: **PASS**, valid JSON, **400 unique IDs**, **1,135 unique normalized exact-match keys**, median lookup **0.003423 ms**, max **0.013069 ms** on the CI runner. Frontend JavaScript syntax check passed.
+- The previous transient Render 502 is cleared: Staging Account E2E now passed registration, HttpOnly+Secure cookie, account identity, duplicate email, cross-account history isolation, server-side deletion and logout revocation after adding bounded curl retries for transient gateway errors.
+- Render Staging backend deploy was explicitly triggered by a backend-path commit because the Render service has `rootDir=backend` and the KB data file lives at repository-root `data/`. Trigger commit `b4fc54ca61ecc8633da4ae30836dcaa0abf92782`; deploy ID `dep-dcjqvbe7bikc73fcauig` was **build_in_progress** at this note. Refresh Render before claiming LIVE.
+- Batch 2 data remains 400 entries (`dh-001`–`dh-400`); latest data commit `19a953ec53fb03dd6e6410d0505e329c7d62b925`. Backend trigger commit adds only a clarifying comment to the loader module.
