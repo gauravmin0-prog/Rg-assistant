@@ -788,3 +788,13 @@ The owner has approved proceeding with the next RG product work, including secur
 - Added router test asserting Gemini is tried before Groq when requested. GitHub Actions RG Backend Tests run #354: all 25 Python unit tests passed; frontend and Worker JavaScript syntax checks passed. Staging memory CRUD passed. Staging account E2E passed.
 - Render Staging backend deployment for commit `ba27589706b289e796fb2f6d8331e96698a7efdc` was still `update_in_progress` at handoff update time; do not call the new backend live until Render confirms `live` and a staging `/api/health` check succeeds.
 - `ALLOW_PAID_API=false` remains enforced by the existing free-only router. No changes to `main`, Production, frontend menu/actions, account UI, or RG Orb animation. Part 2 (Password Eye and encrypted BYOK) remains untouched.
+
+
+## Part 1 final verification update (2026-12-20)
+
+- Follow-up commit `d67cd098da5d40e48adfd1fa34558c08b1adf4fe` explicitly appends the trimmed last three stored chat records to the compact prompt. This prevents accidentally dropping recent conversation context while still limiting history.
+- Final Staging backend Render deployment: `dep-dcjnbovf3r2c738raupg`, status **live**, commit `d67cd098da5d40e48adfd1fa34558c08b1adf4fe`.
+- Final GitHub Actions RG Backend Tests run #356 (`50591385834`): backend unit tests passed; JavaScript syntax checks passed; isolated Staging memory CRUD passed; Staging account E2E passed.
+- Smart routing test in `backend/test_ai_router.py` confirms Gemini is attempted first when requested. The live provider free quotas remain provider-controlled; the backend falls back to the other configured free provider and returns HTTP 503 if neither is usable.
+- Deployment confirms the backend release is live. A direct `/api/health` request through the available web inspection path was not accessible, so do not claim a separate external health endpoint check. No dedicated live chat request has yet measured actual prompt-token deltas.
+- Current branch implementation tip: `d67cd098da5d40e48adfd1fa34558c08b1adf4fe`. Part 1 only. Part 2 not started.
