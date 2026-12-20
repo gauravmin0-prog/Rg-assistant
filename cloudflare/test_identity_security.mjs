@@ -29,10 +29,20 @@ async function register(suffix) {
   return { cookie, id: data.user.id };
 }
 async function apiPost(path, cookie, body) {
-  const response = await request(`${api}${path}`, {
-    method: "POST", headers: { Cookie: cookie }, body: JSON.stringify(body)
-  });
-  return { status: response.status, body: await response.json() };
+  let last = null;
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    const response = await request(`${api}${path}`, {
+      method: "POST", headers: { Cookie: cookie }, body: JSON.stringify(body)
+    });
+    const raw = await response.text();
+    let data;
+    try { data = JSON.parse(raw); } catch { data = { raw: raw.slice(0, 500) }; }
+    last = { status: response.status, body: data };
+    // Render/edge may briefly return an HTML 502/503 during simultaneous requests.
+    // Retry only transient server errors; preserve normal 4xx/2xx semantics.
+    if (response.status < 500 || attempt === 4) return last;
+  }
+  return last;
 }
 async function workerCall(path, owner, method = "GET", body) {
   const response = await fetch(`${worker}${path}?owner_id=${owner}`, {
