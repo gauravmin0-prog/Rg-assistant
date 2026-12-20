@@ -137,3 +137,11 @@
 - Cloudflare Worker DELETE now checks that exactly one row was deleted and performs a read-back query. It returns success only when the row is absent; missing/non-owner IDs return a failure.
 - Added unit tests for accepted exact-ID deletion and rejection of an unknown ID.
 - Code is committed to `feature/rg-smart-auto-memory` only. Automated tests, Worker Staging deployment, Render Staging deployment, and a real RG chat deletion test must pass before calling this end-to-end verified. `main` and Production remain untouched.
+
+
+## Explicit Persistent Memory Save Intent Fix (2026-12-20)
+- Investigation found the chat route only performed a direct persistent save when a narrow “याद रखना” / trailing “save this” phrase appeared at the end of the message.
+- A natural Hinglish request such as “इसे मेरी Persistent Memory में सेव करो। सेव होने के बाद पुष्टि करो...” was not recognized by that direct-save branch; the generic extractor was not a guaranteed write path.
+- Added a shared parser that extracts the fact before explicit “Persistent Memory में सेव करो” wording, performs the owner-scoped Worker POST, and lets the assistant confirm only when the storage response reports success.
+- Added tests for the exact Hinglish pattern, the existing “याद रखना” phrasing, and a no-intent negative case.
+- Changes are Staging-branch only. CI and Render Staging deployment/live D1 verification are pending. No D1 rows were manually inserted; main and Production remain untouched.
