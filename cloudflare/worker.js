@@ -15,8 +15,14 @@ export default {
     const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,"0")).join("");
     const digest = async value => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
     const passwordHash = async (password, saltHex) => {
-      const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-      return hex(await crypto.subtle.deriveBits({name:"PBKDF2",salt:Uint8Array.from(saltHex.match(/../g),x=>parseInt(x,16)),iterations:310000,hash:"SHA-256"},key,256));
+      let stage="PBKDF2_IMPORT";
+      try {
+        const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), {name:"PBKDF2"}, false, ["deriveBits"]);
+        stage="PBKDF2_DERIVE";
+        const salt=Uint8Array.from(saltHex.match(/../g),x=>parseInt(x,16));
+        const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:310000,hash:{name:"SHA-256"}},key,256);
+        return hex(bits);
+      } catch(error) { throw new Error(stage+"_"+(error&&error.name||"Error")); }
     };
     const accountSession = async request => {
       const token = request.headers.get("X-RG-Session") || "";
@@ -94,7 +100,7 @@ export default {
         return Response.json({error:"Not found"},{status:404,headers});
       } catch(error) {
         console.error("Account operation failed",error&&error.name,String(error&&error.message||"").slice(0,180));
-        return Response.json({error:"Account operation failed",code:error&&error.name||"Error"},{status:500,headers});
+        return Response.json({error:"Account operation failed",code:String(error&&error.message||error&&error.name||"Error").slice(0,80)},{status:500,headers});
       }
     }
     const owner = url.searchParams.get("owner_id") || "";
