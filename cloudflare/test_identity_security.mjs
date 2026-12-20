@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 const api = process.env.RG_STAGING_API_URL || "https://rg-assistant-api-staging.onrender.com";
 const worker = process.env.RG_MEMORY_API_URL || "https://rg-assistant-memory-staging.gauravmin0.workers.dev";
@@ -7,6 +7,7 @@ const key = process.env.RG_MEMORY_API_KEY;
 const origin = "https://rg-assistant-web-staging.onrender.com";
 const run = process.env.GITHUB_RUN_ID || String(Date.now());
 const attempt = process.env.GITHUB_RUN_ATTEMPT || "1";
+const issuedCodes = new Set();
 assert.ok(key, "RG_MEMORY_API_KEY is required");
 
 const ownerHash = value => createHash("sha256").update(value).digest("hex");
@@ -53,11 +54,15 @@ async function workerCall(path, owner, method = "GET", body) {
   return { status: response.status, body: await response.json() };
 }
 async function makeCode(account, sourceLabel) {
-  const sourceId = `rg-ci-${run}-${attempt}-${sourceLabel}`;
+  // A fresh random source identity forces a newly-issued, never-reused link code,
+  // including when GitHub reruns the same workflow attempt.
+  const sourceId = `rg-ci-${run}-${attempt}-${sourceLabel}-${randomUUID()}`;
   const sourceOwner = ownerHash(sourceId);
   const result = await apiPost("/api/identity/link-code", account.cookie, { user_id: sourceId });
   assert.equal(result.status, 200, `issue link code: ${JSON.stringify(result.body)}`);
   assert.match(result.body.code || "", /^[A-F0-9]{16}$/);
+  assert.ok(!issuedCodes.has(result.body.code), "each identity scenario must use a fresh, previously unused link code");
+  issuedCodes.add(result.body.code);
   return { code: result.body.code, sourceOwner };
 }
 async function saveSourceMemory(sourceOwner, marker) {
