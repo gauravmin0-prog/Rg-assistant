@@ -589,7 +589,7 @@ async def chat(body: ChatIn):
     ))
     memory_intent = explicit_memory_update or bool(re.search(
         r"(?:याद\s*(?:रख|कर)|remember\s+(?:this|that)|"
-        r"(?:memory|मेमोरी)\s*(?:में|को)?\\s*(?:save|सेव|add|जोड़)|"
+        r"(?:memory|मेमोरी)\s*(?:में|को)?\s*(?:save|सेव|add|जोड़)|"
         r"(?:save|सेव)\s*(?:this|it|करो|करना))",
         msg, re.I
     ))
