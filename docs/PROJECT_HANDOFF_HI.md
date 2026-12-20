@@ -679,3 +679,29 @@ The owner has approved proceeding with the next RG product work, including secur
 - Updated `frontend/index.html` commit **4186bc9a76788505f688581f7fbae5e763167239**, `frontend/style.css` commit **dbcc242fa0630ab3e5d01e17a2ca0d612a93e51a**, and `frontend/sw.js` cache commit **f134d9b15bb370103c2c081a5e00f61380eb490e** (`rg-shell-v31`). All on `feature/rg-smart-auto-memory`.
 - Render Staging frontend deployment `dep-dcjm3p7rm9kc739ee4f0` confirmed **Live** for commit `f134d9b15bb370103c2c081a5e00f61380eb490e` at 2026-12-20 05:04:47Z. Production/main untouched.
 - Device screenshot QA is still pending. Ask user to reopen/refresh Staging and review labels. Remaining work unchanged: secure account backend proxy, Login/Register UI, Admin User Directory UI, D1 account-scoped chat history and cross-account security tests.
+
+
+## 2026-12-20 — Staging Account E2E Security Re-test (verified PASS)
+
+- User instruction: do not add features; re-run only the Staging Account E2E Security Test against the latest Cloudflare Worker and Render Backend. Do not touch `main` or Production.
+- GitHub Actions workflow: **RG Backend Tests**, run **#300**, run ID `50584954556`, head commit `80c07138ce172e265160bb0c7cab51e040425a0f`. The failed `staging-account-e2e` job was re-run only (job ID `156089108682`); final workflow run conclusion: **success**.
+- Final jobs:
+  - `staging-account-e2e`: **success**
+  - `staging-memory-crud`: **success**
+  - `backend-tests` (Python unit tests + frontend/Worker JavaScript syntax checks): **success**
+- E2E log ends with: `Staging account E2E passed: registration, HttpOnly cookie, identity, duplicate email, per-account history isolation, server-side delete, logout revocation.`
+- The prior `PBKDF2_DERIVE_InvalidAccessError` is no longer reproduced: registration and password hashing completed successfully in the rerun; the workflow proceeded through both registrations, identity check, account-history checks, duplicate-email rejection and logout.
+- Exact verified E2E coverage:
+  1. Register User A and User B successfully; both receive role `user`.
+  2. Verify the session cookie has `HttpOnly` and `Secure`.
+  3. Verify User A identity through `/api/auth/me`.
+  4. Save a private chat for User B.
+  5. Verify User A cannot read User B's chat (empty result).
+  6. Delete as User A and verify User B's chat remains intact.
+  7. Verify duplicate email returns HTTP 409.
+  8. Logout User A and verify the revoked session returns HTTP 401.
+- Render Backend Staging latest deployment: `dep-dcjmd0m7bikc73f8514g`, status **live**, commit `61c769850306e52b32cea2ed173a5756e215e5c3`.
+- Cloudflare Worker Staging latest deployment: deployment `7cfd3cc4-3a15-484c-b2e2-4b625a3ac381`, version `3eeeac21-0ba3-4ada-9125-61f661028e10`, **100%** traffic.
+- Scope confirmation: only Staging was checked/tested. No changes or deployments were made to `main` or Production. No new feature was added during this re-test.
+- Result: **Staging Account E2E Security Test PASS**. The previous PBKDF2 error is cleared for this tested registration flow.
+- Next step: continue from the existing Phase 2/Phase 3 implementation backlog; this test result does not by itself mean the full account UI, admin user directory, or all remaining phases are complete.
