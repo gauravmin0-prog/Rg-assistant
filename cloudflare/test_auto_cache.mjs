@@ -36,7 +36,7 @@ const chat = await fetch(apiBase + "/api/chat", {
 const chatBody = await chat.text();
 assert.equal(chat.status, 200, `Staging chat D1 lookup failed: ${chatBody}`);
 const chatResult = JSON.parse(chatBody);
-assert.equal(chatResult.cached, true, "Staging chat should return a D1 cache hit");
+assert.equal(chatResult.cached, true, `Staging chat should return a D1 cache hit; response=${chatBody.slice(0,1200)}`);
 assert.equal(chatResult.cache_source, "auto_cache");
 assert.equal(chatResult.reply, answer);
 assert.equal(chatResult.token_usage?.total_tokens, 0, "D1 cache hit must use zero tokens");
