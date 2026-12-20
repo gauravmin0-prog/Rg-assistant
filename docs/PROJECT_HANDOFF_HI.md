@@ -343,3 +343,28 @@
 - ALLOW_PAID_API=false unchanged।
 - कोई unrelated RG feature नहीं बदला।
 - अगला कदम: केवल user के अगले निर्देश की प्रतीक्षा करें; कोई नया phase स्वतः शुरू न करें।
+## Latest session closeout — Chat 500 / Identity E2E / API Health screenshot (2026-12-20)
+
+### Corrected final CI verification
+- RG Backend Tests workflow run #505 (run ID 50637265121), head 0550175510be9eccf2ba37784ac628c957eda2e9: all five jobs completed with conclusion success.
+- A subsequent workflow run #506 (run ID 50637409777), triggered by the handoff documentation commit 38aba0f10d6f61cffd2caa66f90801267b245f3e, also completed with all five jobs success: backend-tests, staging-memory-crud, staging-auto-cache-d1, staging-account-e2e, staging-identity-security.
+- Run #506 is the latest final verification and confirms the documentation-only commit did not regress the five-job Staging CI.
+- Run #506 link: https://github.com/gauravmin0-prog/Rg-assistant/actions/runs/50637409777
+
+### Render Staging deployment
+- Render service: rg-assistant-api-staging (service ID srv-dcikv16gekts73fd8nrg).
+- Live deployment: dep-dcju9k7f3r2c7392fiog, deployed commit c4ed15d421be22ba5f724a595ca00d38c7f4fb0c.
+- Later commit 0550175510be9eccf2ba37784ac628c957eda2e9 changes only E2E test fixtures; it does not contain backend runtime changes, so the live backend deployment remains the correct runtime build.
+
+### User-provided API health screenshot
+- Screenshot file: Screenshot_2026-12-20-19-58-52-34_40deb401b9ffe8e1df2f1cc5ba480b12.jpg (provided in chat; not committed as a repository binary).
+- Visible response body: {\"ok\":true,\"app\":\"RG Assistant\"}. This confirms the opened RG Assistant API health endpoint returned a healthy JSON response at the time of capture.
+- The address bar is horizontally truncated in the screenshot, so preserve the response as screenshot evidence but do not infer the full URL from the image alone. The known Staging API health URL is https://rg-assistant-api-staging.onrender.com/api/health.
+
+### Current resume point for the next chat
+- Repository: gauravmin0-prog/Rg-assistant.
+- Active branch: feature/rg-smart-auto-memory.
+- Latest handoff documentation commit before this addendum: 38aba0f10d6f61cffd2caa66f90801267b245f3e; this addendum will create a newer docs-only commit.
+- The focused fixes requested by the user are implemented and CI verified. Do not restart or broaden the same phase unless a new failure is reported.
+- Next action: ask the user what RG project phase/task to work on next. Before changing code, read this entire handoff file and inspect current branch/deploy/CI state.
+- Always retain the project guardrails: no main changes, no Production changes/deploys, ALLOW_PAID_API=false, and Staging-only development unless the user explicitly changes scope.
