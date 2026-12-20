@@ -91,7 +91,6 @@ jobs:
           RG_MEMORY_API_KEY: ${{ secrets.RG_MEMORY_API_KEY }}
           RG_STAGING_API_URL: https://rg-assistant-api-staging.onrender.com
           RG_MEMORY_API_URL: https://rg-assistant-memory-staging.gauravmin0.workers.dev
-          RG_STAGING_API_URL: https://rg-assistant-api-staging.onrender.com
         shell: bash
         run: |
           set -euo pipefail
@@ -122,6 +121,7 @@ jobs:
         env:
           RG_MEMORY_API_KEY: ${{ secrets.RG_MEMORY_API_KEY }}
           RG_MEMORY_API_URL: https://rg-assistant-memory-staging.gauravmin0.workers.dev
+          RG_STAGING_API_URL: https://rg-assistant-api-staging.onrender.com
         shell: bash
         run: |
           set -euo pipefail
