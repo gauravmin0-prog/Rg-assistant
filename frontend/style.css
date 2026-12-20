@@ -316,3 +316,16 @@ input,.mic-button,.send,.new-chat{transition:border-color .2s ease,box-shadow .2
 .core-wrap .core-orb::before{content:"";position:absolute;inset:-19px;border-radius:50%;border:1px solid #e879f955;box-shadow:0 0 25px #a855f755;pointer-events:none}
 @keyframes rg-header-ring{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.rg-loading-screen *,.rg-header-orbit::before,.rg-header-orbit::after,.core-ring,.core-orb::after{animation-duration:12s!important;transition:none!important}}
+
+/* Visibility and motion correction: keep the in-app rings clearly animated. */
+.core-wrap{height:232px;overflow:visible}
+.core-wrap .ring-one{width:190px;height:190px;border-width:2px;border-top-color:#f0abfc;border-right-color:#e879f9;border-left-color:transparent;animation:rg-orbit-one 7s linear infinite!important;filter:drop-shadow(0 0 7px #d879ff)}
+.core-wrap .ring-two{width:212px;height:150px;border-width:2px;border-top-color:#fff;border-right-color:#c084fc;border-bottom-color:transparent;animation:rg-orbit-two 10s linear infinite!important;filter:drop-shadow(0 0 8px #a855f7)}
+.core-wrap .core-orb{box-shadow:0 0 25px #c084fc,0 0 68px #9333eacc,inset 0 0 28px #f0abfcaa}
+.core-wrap .core-orb::after{inset:-13px;border-width:2px;animation:rg-orb-breathe 3s ease-in-out infinite!important}
+.core-wrap::before{animation:rg-particle-one 5s linear infinite!important}
+.core-wrap::after{animation:rg-particle-two 6s linear infinite!important}
+.rg-header-orbit{width:50px;height:50px}
+.rg-header-orbit::before{animation:rg-header-ring 4s linear infinite}
+.rg-header-orbit::after{animation:rg-header-ring 6s linear infinite reverse}
+@media(max-width:380px){.core-wrap{height:210px}.core-wrap .ring-one{width:174px;height:174px}.core-wrap .ring-two{width:194px;height:138px}}
