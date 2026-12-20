@@ -75,10 +75,10 @@ export default {
           const statements=[env.MEMORIES_DB.prepare("DELETE FROM rg_chat_messages WHERE user_id=? AND session_id=?").bind(account.user_id,sessionId),...messages.map(m=>env.MEMORIES_DB.prepare("INSERT INTO rg_chat_messages(id,user_id,session_id,role,content,created_at) VALUES(?,?,?,?,?,?)").bind(crypto.randomUUID(),account.user_id,sessionId,m.role,m.content,Number(m.created_at)||now))];
           await env.MEMORIES_DB.batch(statements);
           const check=await env.MEMORIES_DB.prepare("SELECT COUNT(*) AS n FROM rg_chat_messages WHERE user_id=? AND session_id=?").bind(account.user_id,sessionId).first();
-          if(!check || check.n<messages.length) return Response.json({error:"Chat history save could not be verified"},{status:500,headers});
+          if(!check || check.n!==messages.length) return Response.json({error:"Chat history save could not be verified"},{status:500,headers});
           return Response.json({ok:true,verified:true},{headers});
         }
-        const historyMatch=url.pathname.match(/^\\/account\\/history\\/([^/]+)$/);
+        const historyMatch=url.pathname.match(/^\/account\/history\/([^/]+)$/);
         if(historyMatch && request.method==="GET") {
           const sid=decodeURIComponent(historyMatch[1]);
           const rows=await env.MEMORIES_DB.prepare("SELECT role,content,created_at FROM rg_chat_messages WHERE user_id=? AND session_id=? ORDER BY created_at ASC LIMIT 500").bind(account.user_id,sid).all();
