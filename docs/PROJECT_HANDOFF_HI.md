@@ -891,3 +891,12 @@ The owner has approved proceeding with the next RG product work, including secur
 - The separate Staging account E2E job failed at registration because Render returned a transient **502 Bad Gateway** HTML response during the deployment window (request ID `a6cdf361c8091fee-SIN`). This is not a KB/unit-test failure; rerun after service settles before treating account E2E as verified.
 - Render backend deployment `dep-dcjqqgc9v7es73arhehg` for commit `23531beb95a913cb67d0c079d69249b10a4f5c1e` is **LIVE**. This deployment includes the Batch 1 JSON and validator backend file; the later workflow/docs-only commits do not change runtime.
 - Batch 1 exact-match speed is comfortably fast at 220 entries. Reassess SQLite only around 10,000–25,000 entries or sooner if real startup/RSS/write-concurrency measurements justify it.
+## 2026-12-20 — Staging Account E2E retest + Dharmik KB Batch 2
+
+- The previous Account E2E failure was isolated to Render returning a transient HTML 502 at the first registration request; the test had no retry. Updated the registration curl with bounded retry for transient errors (`--retry 8 --retry-all-errors --retry-delay 5 --retry-max-time 90`).
+- The workflow change is committed on `feature/rg-smart-auto-memory` as `05005bed079cc540db46ef6edceba01482b9d2d1`.
+- Batch 2 expanded `data/dharmik_kb.json` from 220 to **400 entries** (+180, IDs `dh-221`–`dh-400`), with Hindi questions and Hinglish/English aliases. Added content across Gita, Ramayana, Mahabharata, Vedangas, Upanishads, Puranas, deities, Jyotirlinga, pilgrimage, festivals, vrat and common concepts.
+- Batch 2 data commit: `19a953ec53fb03dd6e6410d0505e329c7d62b925`; KB documentation commit: `20a33ff76aa351919d1dd82d78a06180c53011aa`.
+- GitHub Actions run #403 (`50614111270`) was started from the Batch 2 data commit. At the time of this handoff note, the Staging Account E2E retest was still in progress, the backend unit/validator job was queued, and Staging memory CRUD had passed. Update this section with final results after all jobs finish.
+- Do not claim Batch 2 validator/test PASS or account E2E PASS until run #403 finishes. Render Staging backend deployment for the Batch 2 data commit also needs a fresh deploy-status check.
+- `main` and Production untouched; `ALLOW_PAID_API=false` unchanged. RG Fixed Reply Cache, RG Menu, Account System implementation, Password Eye and Orb animations were not otherwise changed.
