@@ -822,3 +822,18 @@ The owner has approved proceeding with the next RG product work, including secur
 - Manual visual interaction test of eye icon on Android/browser is still pending; automated CI confirms syntax and existing backend/account tests, not visual click behavior.
 - Live chat test for one greeting and one normal question, including real provider and token usage, remains **not performed**. Render request log query returned no matching records; connector actions available here do not issue authenticated POST chat requests or expose the response token_usage field. User can send the two messages in Staging and share the returned usage values/screenshots for verification.
 - BYOK remains deferred; no secrets were created or modified.
+
+## 2026-12-20 — Long-response truncation investigation and Staging fix
+
+- Investigated `backend/ai_router.py`: both Groq and Gemini use the shared OpenAI-compatible `max_tokens` field, previously hard-coded to **500**. This is a direct output ceiling consistent with the reported ~600–700 token cut-off.
+- Provider request timeout was **18 seconds**; raised to **60 seconds** as a secondary mitigation for slow long generations. Frontend `send()` reads a normal JSON response and has no client-side streaming/chunk cap; user Stop Generation is the only explicit abort path. Render/Worker proxy timeouts were not proven to be the cause.
+- Staging-only code changes:
+  - `backend/ai_router.py`: `max_tokens=2048`, `REQUEST_TIMEOUT_SECONDS=60.0`.
+  - `backend/test_ai_router.py`: added a MockTransport test asserting outgoing provider request uses 2048 output tokens.
+- Commits:
+  - `7cae7cd88b0d18b1230994cfa8ce7a2b033a3447` — provider output cap and timeout.
+  - `51aa4d8c18efd9377f01bde5a4bb5f177ab2f9eb` — output cap test.
+- CI Run #363 backend unit tests completed successfully; the staging memory CRUD job also passed. Account E2E was still running at last check. CI Run #364 was in progress at last check; do not claim all workflows completed until refreshed.
+- Render backend deploy for the router commit `dep-dcjqfss9v7es73ar5rj0` was `update_in_progress` at last check; the follow-up test-only commit deploy `dep-dcjqfti35qos73ch2450` was queued. Do not claim Live until refreshed.
+- Input prompt, memory slimming, Gemini/Groq routing, and `ALLOW_PAID_API=false` were not changed. No Production or `main` changes.
+- Residual: provider may still return fewer than 2048 tokens due to model/provider free-tier limits or its own finish reason. The cap is a maximum, not a guarantee of exact output length. Verify with a long Staging prompt after deployment; inspect response `finish_reason` and `usage.completion_tokens` if available to distinguish token cap from timeout/provider stop.
