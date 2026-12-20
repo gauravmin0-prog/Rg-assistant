@@ -258,8 +258,10 @@ class MemoryIn(BaseModel):
 
 
 @app.get("/api/graph")
-async def get_knowledge_graph(user_id: str = "default"):
-    result = await cloudflare_graph_request("/graph", _memory_owner_id(user_id))
+async def get_knowledge_graph(request: Request):
+    _account_origin_check(request)
+    account_owner = await _verified_identity_account_owner(request)
+    result = await cloudflare_graph_request("/graph", account_owner)
     if result is None:
         raise HTTPException(503, "Knowledge graph service unavailable or not configured")
     return result
