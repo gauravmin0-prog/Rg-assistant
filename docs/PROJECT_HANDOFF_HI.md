@@ -646,3 +646,14 @@ The owner has approved proceeding with the next RG product work, including secur
 5. Run CI, deploy only the Staging Worker/backend/frontend, verify the exact deployed commits, and perform controlled staging E2E tests. If a new secret or configuration is required, identify the exact variable and ask only for the required user-side action; never ask the user to paste its value into chat.
 6. Update this handoff after each completed step and again after the final verification. Keep all production branches/services unchanged.
 
+
+
+## 25. 2026-12-20 — Phase 2 implementation started: D1 account foundation
+
+- Owner reconfirmed approval to proceed with secure accounts, account-owned chat history and Admin user directory. The automatic handoff-maintenance rule remains mandatory.
+- Inspected the current feature/rg-smart-auto-memory source before editing. Confirmed backend/main.py still has anonymous session-ID history in SQLite, frontend/app.js uses browser-local chat history, and the existing owner dashboard only shows provider/usage statistics. No authenticated account API existed at the start of this step.
+- Added the first D1 account foundation to cloudflare/worker.js in commit 93ebe6f08f51fe2cb82ec508910a28a1a92e6d88 on feature/rg-smart-auto-memory.
+- New D1 tables are created additively: rg_users (unique case-insensitive email, PBKDF2 password salt/hash, role, created timestamp), rg_sessions (hashed opaque session token, user ID, expiry and revocation timestamp), and rg_chat_messages (user-owned chat messages with session ID and timestamp). Existing memory and identity-link tables/routes remain in place.
+- Added internal-API-key-protected Worker routes for account registration, login, logout, current-user lookup, account history list/save/read/delete. Account history queries always include the authenticated D1 user ID; the browser cannot choose the owner ID. Passwords use PBKDF2-HMAC-SHA256 with 310,000 iterations and per-account random salt; only SHA-256 hashes of random session tokens are stored. Normal registration always creates role user; it cannot self-assign Admin.
+- The Worker route is not yet deployed. No staging D1 schema has been initialized by this code, no backend proxy or frontend login UI has been added, and no end-to-end security test has run. Do not claim account registration or secure chat history is available yet.
+- Immediate next steps: review Worker code/syntax and add missing Admin-only account directory endpoint; implement FastAPI proxy/session handling and authenticated account routes; wire account UI and account-scoped chat persistence; add cross-account isolation, duplicate email, wrong-password, expiry/revocation and admin-only tests; then deploy and verify only Staging. Keep ALLOW_PAID_API=false, production and main untouched, and do not merge PRs.
