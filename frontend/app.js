@@ -69,7 +69,11 @@ let showArchivedChats=false;
 function renderChatHistory(){
   const layer=document.querySelector("#chat-history-layer");if(!layer)return;
   const host=layer.querySelector("#chat-history-list"),query=(layer.querySelector("#chat-history-search")?.value||"").trim().toLowerCase();
-  const list=readChatIndex().filter(x=>!!x.archived===showArchivedChats).filter(x=>(x.title+" "+(x.preview||"")).toLowerCase().includes(query));
+  const list=readChatIndex().filter(x=>!!x.archived===showArchivedChats).filter(x=>{
+    let haystack=x.title+" "+(x.preview||"");
+    if(query){try{const messages=JSON.parse(localStorage.getItem("rg_chat_"+x.id)||"[]");haystack+=" "+messages.map(m=>m.text||"").join(" ");}catch(_){}}
+    return haystack.toLowerCase().includes(query);
+  });
   list.sort((a,b)=>(Number(b.pinned)-Number(a.pinned))||(b.updatedAt-a.updatedAt));
   host.innerHTML="";
   if(!list.length){host.innerHTML='<p class="chat-history-empty">यहाँ अभी कोई चैट नहीं है। नई चैट शुरू करें।</p>';return;}
@@ -435,7 +439,7 @@ window.rgSendToChat = (text) => { input.value = String(text || ""); send(input.v
 document.querySelector("#mic").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){append("assistant","इस browser में voice input उपलब्ध नहीं है।");return;}const s=new SR();s.lang="hi-IN";s.onstart=()=>setCoreState("listening");s.onresult=e=>{input.value=e.results[0][0].transcript;};s.onerror=()=>setCoreState("idle");s.onend=()=>setCoreState("idle");s.start();};
 document.querySelector("#new-chat").onclick=newSession;
 // Chat history is available from the main navigation drawer.
-const historyMenuButton=document.createElement("button");historyMenuButton.type="button";historyMenuButton.dataset.menuAction="chat-history";historyMenuButton.textContent="◷ चैट हिस्ट्री";menu?.appendChild(historyMenuButton);
+const historyMenuButton=document.createElement("button");historyMenuButton.type="button";historyMenuButton.dataset.menuAction="chat-history";historyMenuButton.textContent="◷ चैट हिस्ट्री";document.querySelector("#rg-menu")?.appendChild(historyMenuButton);
 
 const toolInfo={
  chat:{title:"AI चैट",desc:"RG से सामान्य सवाल पूछें, लिखवाएँ, समझें या योजना बनाएँ।",placeholder:"RG से कुछ भी पूछें...",prompt:""},
