@@ -528,3 +528,12 @@ The following is the authoritative outstanding-work list. Mark an item complete 
 ## 23. Change log — handoff maintenance
 
 - 2026-12-20: Updated the master handoff to reflect the Hinglish explicit-save recognition work, D1 post-save read-back verification, reported passing GitHub tests, PR #2/#3 status, current smart-memory branch, current staging service branch configuration and latest observed Render deployment SHAs. Added a consolidated P0/P1/P2 backlog. This documentation update does not modify application code, merge a PR, or deploy production.
+
+
+### 2026-12-20 — Persistent-memory verification follow-up (in progress)
+- Read-only D1 query against `rg-assistant-memory` found no row containing `RG-2026` in the queried memory table. This is a direct result for the selected D1 database; it does not by itself prove whether another owner/database was used earlier.
+- Root cause found in `backend/main.py`: the explicit-save phrase parser did not recognize the exact user wording `RG-2026 ko meri Persistent Memory mein permanently remember karo`. The chat prompt also lacked a grounded, explicit distinction between a successful empty D1 read and a failed/unconfigured read.
+- Fix commits pushed to the staging branch `feature/rg-smart-auto-memory`: `e227b13c2bda460aaf9464ccfefa6ae2da2819db` (phrase parser and regex correction), `ea670a5ab37c9005c2af32efc5969a0db55b57d3` (regression tests), and `4191d688112b5e1b3177a64b32920554f2069c53` (ground chat replies in D1 read status).
+- Added regression coverage for permanent Hinglish remember phrasing. GitHub Actions and Render staging auto-deploy are still running/pending at the time of this note; do not mark the fix live or tests passed until exact candidate SHA checks finish.
+- No D1 rows were inserted/updated/deleted during diagnosis. No PR was merged and no production service or production branch was changed.
+- Remaining: confirm CI on the exact latest branch head, confirm Render staging is Live on `4191d688...`, check staging health/logs, then ask the user to run the supplied save + fresh-chat recall test in RG. Verify D1 owner-scoped row read-back before declaring persistence fixed.
