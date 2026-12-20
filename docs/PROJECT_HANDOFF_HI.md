@@ -853,3 +853,21 @@ The owner has approved proceeding with the next RG product work, including secur
 - Final backend unit suite: **33 tests passed** in GitHub Actions Run #372 (`50611932298`); JavaScript syntax check passed; Cloudflare Staging memory CRUD passed; Coding Engine policy tests passed in Run #229 (`50611932325`).
 - At last verification, Staging Render backend deploy for `6ae7bd5a9b68470ffb556d629cd1146bf0f7e1e8` was `update_in_progress`, and account E2E job was still in progress. Refresh before claiming the full workflow/deployment is Live.
 - No `main` or Production changes. `ALLOW_PAID_API=false` unchanged. RG Menu, Account System, Password Eye, and Orb animations untouched.
+
+## 2026-12-20 — Dharmik Local Knowledge Base starter pack (Staging)
+
+- Added separate `data/dharmik_kb.json` with **73 curated starter Q&A entries** across Bhagavad Gita, Ramayana, Mahabharata, Vedas, Puranas, deities, Jyotirlingas, pilgrimage, festivals, vrat and concepts.
+- Added `backend/dharmik_kb.py`; loads JSON once at backend startup and builds an exact normalized index over question + explicit aliases. Normalization case-folds and removes whitespace/punctuation while preserving Hindi combining marks. No fuzzy, substring, semantic, or partial matching.
+- Integrated lookup before provider routing (after existing Fixed Reply Cache). A full exact match returns `provider=cache`, `model=RG Dharmik Local Knowledge Base`, `token_usage=0`, and records the conversation turn. Complex/ambiguous/additional-question text misses and continues to the normal AI route.
+- Added `backend/test_dharmik_kb.py` and included it in the backend CI unit-test command. Added `data/README_DHARMIK_KB.md` documenting JSON schema and safe bulk-import rules.
+- Files/commits:
+  - `6642cb6cecd7f56208068410bd78c9300b21e7e9` — 73-entry JSON starter pack.
+  - `e77a13941c9a07168e30a0cc3069ec5be07c23e5` — exact lookup module.
+  - `b839140095d86b04c0277f462f2b70bd052033ff` — chat integration.
+  - `4f38747d79a6f989cc2a20237a395e23d25fd5f3` / `c45031d00524188e88812317b0230613a9636473` — tests.
+  - `47320af0b83878e666b7d858f98f66ca5f090fc2` — CI test command.
+  - `dafc3016551d00dae1f6b114a8905615a28610ec` — added missing English “four vedas names” alias after CI caught it.
+  - `37722f5c9daa06941017a00b5b8262926364287e` — follow-up test commit.
+- First CI Run #382 (`50612285763`) executed 39 tests and failed one assertion because the test expected “FOUR VEDAS NAMES” but that alias was missing. Added the alias and a follow-up test commit. No workflow run was returned yet for the follow-up commit at last check, so final PASS is **not yet verified**.
+- Render Staging deployment of these latest commits has not yet been confirmed. Do not claim Live until checked.
+- No `main` or Production changes; `ALLOW_PAID_API=false` unchanged. Existing Fixed Reply Cache, RG Menu, Account System, Password Eye and Orb animations left untouched.
