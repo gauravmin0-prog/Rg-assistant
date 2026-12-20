@@ -487,9 +487,9 @@ menuBackdrop.onclick=closeRgMenu;
 menu.addEventListener("click",e=>{
   const action=e.target.closest("[data-menu-action]")?.dataset.menuAction;
   if(!action)return;
+  if(action==="more-tools"){const panel=document.querySelector("#rg-more-tools");if(panel)panel.hidden=!panel.hidden;return;}
   closeRgMenu();
   if(action==="chat-history"||action==="more-chats"){openChatHistory();return;}
-  if(action==="more-tools"){const panel=document.querySelector("#rg-more-tools");if(panel)panel.hidden=!panel.hidden;return;}
   if(action==="admin"){window.location.href="admin.html";return;}
   if(action==="user-dashboard"){window.location.href="user-dashboard.html";return;}
   if(action==="new-chat"){newSession();return;}
