@@ -297,7 +297,7 @@ async def delete_persistent_memory(session_id: str, memory_id: str, x_rg_admin_t
     return result
 
 def provider_public_status():
-    """Free-only Groq/Gemini status for user and admin dashboards."""
+    """Free-only multi-provider status for user and admin dashboards."""
     return provider_status()
 
 
@@ -1187,8 +1187,10 @@ async def chat(body: ChatIn, request: Request):
     except (httpx.HTTPError, ValueError) as exc:
         print(f"RG usage reservation failed: {type(exc).__name__}", flush=True)
         raise HTTPException(503, "Usage meter unavailable; AI request was not sent")
-    preferred_provider = "gemini" if gemini_count < 30 else "groq"
-    # Free-only Smart Router: first 30 successful Gemini requests, then Groq.
+    # Keep the configured free-first chain deterministic: Groq -> Gemini ->
+    # Cerebras -> OpenRouter (:free only) -> local/offline. The router itself
+    # skips missing keys and providers in cooldown before trying the next route.
+    preferred_provider = "groq"
     ai_result = await get_ai_response(model_messages, preferred_provider=preferred_provider)
     reply = ai_result["reply"]
     response_mood = classify_conversation_context(msg)
@@ -1199,7 +1201,7 @@ async def chat(body: ChatIn, request: Request):
                     headers={"Authorization": "Bearer " + usage_key},
                     json={"reservation_id": reservation_id})
         finally:
-            raise HTTPException(503, "Groq और Gemini अभी उपलब्ध नहीं हैं या उनकी free limits पूरी हैं। कुछ देर बाद फिर कोशिश करें。")
+            raise HTTPException(503, "अभी कोई configured Free AI provider उपलब्ध नहीं है। कुछ देर बाद फिर कोशिश करें।")
     usage_data = ai_result.get("usage", {}) if isinstance(ai_result.get("usage"), dict) else {}
     try:
         async with httpx.AsyncClient(timeout=10) as usage_client:
@@ -1226,7 +1228,7 @@ async def chat(body: ChatIn, request: Request):
     # Never cache personal context, private/memory operations, skills, or live-search results.
     auto_cache_saved = False
     if (
-        ai_result.get("provider") in {"groq", "gemini"}
+        ai_result.get("provider") in {"groq", "gemini", "cerebras", "openrouter", "local"}
         and not web_context
         and not active_skills
         and not is_personal_context
