@@ -619,8 +619,9 @@ async def account_history_delete(session_id: str, request: Request):
     return await _account_worker("/account/history/"+quote(session_id,safe=""),"DELETE",session_token=_cookie_token(request))
 
 @app.get("/api/admin/users")
-async def account_admin_users(x_rg_admin_token: str = Header(default="")):
-    _require_memory_admin(x_rg_admin_token)
+async def account_admin_users(authorization: str = Header(default="")):
+    token=authorization[7:] if authorization.lower().startswith("bearer ") else ""
+    _require_memory_admin(token)
     return await _account_worker("/account/users","GET")
 
 
