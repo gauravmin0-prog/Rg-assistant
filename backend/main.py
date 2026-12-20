@@ -568,14 +568,8 @@ def clean_user_visible_reply(text: str) -> str:
     value = re.sub(r"(?is)^\s*(?:#{1,4}\s*)?Understand(?: the request)?\s*\n+(?:[-*•]\s*)?(?:#{1,4}\s*)?Answer(?: the user)?\s*\n+(?:[-*•]\s*)?(?:#{1,4}\s*)?Verify(?: the answer)?\s*\n+", "", value)
     return value.strip()
 
-@app.post("/api/chat")
-async def chat(body: ChatIn):
-    msg = body.message.strip()
-    if not msg:
-        raise HTTPException(400, "Message is empty")
-    if len(msg) > MAX_INPUT_CHARS:
-        raise HTTPException(413, f"Message is too long. Maximum allowed length is {MAX_INPUT_CHARS} characters.")
-    # Recognize both short "याद रखना" requests and explicit Persistent Memory save phrasing.
+def _explicit_memory_save_text(msg: str):
+    """Return the text preceding an explicit memory-save instruction, or None."""
     remember_match = re.search(
         r"(?:इसे(?:\s+भी)?|यह|ये)?\s*(?:(?:हमेशा|सदा)(?:\s+ही)?\s+)?"
         r"(?:याद\s*रखना|याद\s*रखो|याद\s*कर\s*लेना|remember\s+(?:this|that)|save\s+(?:this|it))\s*[.!।]*$",
@@ -586,7 +580,23 @@ async def chat(body: ChatIn):
         r"(?:memory|मेमोरी)\s*(?:में|को)?\s*(?:save|सेव)\s*(?:करो|करना|कर\s+दो|कर\s+दें|कर\s+दीजिए)?",
         msg, re.I
     )
-    save_match = remember_match or persistent_save_match
+    match = remember_match or persistent_save_match
+    if not match:
+        return None
+    memory_text = msg[:match.start()].strip(" ,.!।-")
+    memory_text = re.sub(r"^(?:इसे|इसको|यह|ये)\s+", "", memory_text, flags=re.I).strip()
+    memory_text = re.sub(r"^(?:please\s+)?(?:मुझे\s+)?(?:याद\s+रखना\s+कि|remember\s+that)\s*", "", memory_text, flags=re.I).strip()
+    return memory_text[:2000] or None
+
+
+@app.post("/api/chat")
+async def chat(body: ChatIn):
+    msg = body.message.strip()
+    if not msg:
+        raise HTTPException(400, "Message is empty")
+    if len(msg) > MAX_INPUT_CHARS:
+        raise HTTPException(413, f"Message is too long. Maximum allowed length is {MAX_INPUT_CHARS} characters.")
+    explicit_save_text = _explicit_memory_save_text(msg)
     memory_saved = False
     explicit_memory_delete = bool(re.search(
         r"(?:\bdelete\b|\bremove\b|forget|डिलीट|हटा(?:ओ|ना| दो)|मिटा(?:ओ| दो)).{0,100}(?:memory|मेमोरी|याद|record|रिकॉर्ड)|"
@@ -598,23 +608,19 @@ async def chat(body: ChatIn):
         r"(?:memory|मेमोरी).{0,40}(?:update|अपडेट)",
         msg, re.I
     ))
-    memory_intent = explicit_memory_update or bool(persistent_save_match) or bool(re.search(
+    memory_intent = explicit_memory_update or bool(explicit_save_text) or bool(re.search(
         r"(?:याद\s*(?:रख|कर)|remember\s+(?:this|that)|"
         r"(?:memory|मेमोरी)\s*(?:में|को)?\s*(?:save|सेव|add|जोड़)|"
         r"(?:save|सेव)\s*(?:this|it|करो|करना))",
         msg, re.I
     ))
-    if save_match:
-        memory_text = msg[:save_match.start()].strip(" ,.!।-")
-        memory_text = re.sub(r"^(?:इसे|इसको|यह|ये)\s+", "", memory_text, flags=re.I).strip()
-        memory_text = re.sub(r"^(?:please\s+)?(?:मुझे\s+)?(?:याद\s+रखना\s+कि|remember\s+that)\s*", "", memory_text, flags=re.I).strip()
-        if memory_text:
-            saved = await cloudflare_memory_request(
-                "POST", _memory_owner_id(body.user_id),
-                payload={"memory": memory_text[:2000], "category": "user"},
-            )
-            # Worker returns {ok: true, id: ...} after the D1 INSERT succeeds.
-            memory_saved = isinstance(saved, dict) and bool(saved.get("ok") or saved.get("success") or saved.get("id") or saved.get("memory"))
+    if explicit_save_text:
+        saved = await cloudflare_memory_request(
+            "POST", _memory_owner_id(body.user_id),
+            payload={"memory": explicit_save_text, "category": "user"},
+        )
+        # Worker returns {ok: true, id: ...} after the D1 INSERT succeeds.
+        memory_saved = isinstance(saved, dict) and bool(saved.get("ok") or saved.get("success") or saved.get("id") or saved.get("memory"))
     math_reply = _math_reply(msg)
     if math_reply:
         with closing(sqlite3.connect(DB)) as con:
@@ -724,7 +730,7 @@ PYTHON CODING LAB AND EXECUTION TRUTH:
     # Context-aware automatic memory: extract only durable, high-value facts.
     # Explicit save/update/delete requests are excluded from generic extraction.
     auto_saved_memories = []
-    if not explicit_memory_delete and not remember_match and not re.search(r"(?:don't remember|do not remember|forget this|इसे याद मत रखना|याद मत रखना)", msg, re.I):
+    if not explicit_memory_delete and not explicit_save_text and not re.search(r"(?:don't remember|do not remember|forget this|इसे याद मत रखना|याद मत रखना)", msg, re.I):
         try:
             recent_rows = []
             with closing(sqlite3.connect(DB)) as memory_con:
