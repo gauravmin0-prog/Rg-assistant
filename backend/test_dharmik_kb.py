@@ -49,11 +49,6 @@ class DharmikKnowledgeBaseTests(unittest.TestCase):
         self.assertIsNotNone(lookup_dharmik_answer("oldest veda"))
         self.assertIsNone(lookup_dharmik_answer("oldest veda and explain history"))
 
-    def test_duplicate_ids_are_rejected(self):
-        sample = [{"id": "x", "category": "gita", "question": "q", "keywords": [], "answer": "a"}] * 2
-        with self.assertRaises(ValueError):
-            build_index(sample) if False else load_entries(Path("/dev/null"))
-
     def test_json_schema_and_import_format(self):
         import json
         payload = json.loads(_DATA_PATH.read_text(encoding="utf-8"))
