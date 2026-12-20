@@ -44,7 +44,7 @@ class IdentitySessionSecurityTests(unittest.IsolatedAsyncioTestCase):
                            "scheme": "http", "client": ("test", 1), "root_path": ""})
         expected_owner = main._memory_owner_id("rg-account-verified-account-123")
         graph = {"entities": [{"id": "own-entity"}], "relations": []}
-        with patch.object(main, "_verified_identity_account_owner", new=AsyncMock(return_value=expected_owner)) as verified, \\
+        with patch.object(main, "_verified_identity_account_owner", new=AsyncMock(return_value=expected_owner)) as verified, \
              patch.object(main, "cloudflare_graph_request", new=AsyncMock(return_value=graph)) as graph_request:
             result = await main.get_knowledge_graph(request)
         verified.assert_awaited_once_with(request)
