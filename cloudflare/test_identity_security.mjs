@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+
+const api = process.env.RG_STAGING_API_URL || "https://rg-assistant-api-staging.onrender.com";
+const worker = process.env.RG_MEMORY_API_URL || "https://rg-assistant-memory-staging.gauravmin0.workers.dev";
+const key = process.env.RG_MEMORY_API_KEY;
+const origin = "https://rg-assistant-web-staging.onrender.com";
+const run = process.env.GITHUB_RUN_ID || String(Date.now());
+const attempt = process.env.GITHUB_RUN_ATTEMPT || "1";
+assert.ok(key, "RG_MEMORY_API_KEY is required");
+
+const ownerHash = value => createHash("sha256").update(value).digest("hex");
+const headers = { "Content-Type": "application/json", Origin: origin };
+async function request(url, options = {}) {
+  return fetch(url, { ...options, headers: { ...headers, ...(options.headers || {}) } });
+}
+async function register(suffix) {
+  const email = `rg-link-${run}-${suffix}@example.test`;
+  const response = await request(`${api}/api/auth/register`, {
+    method: "POST", body: JSON.stringify({ email, password: `RG-CI-${run}-Secure!9` })
+  });
+  const data = await response.json();
+  assert.equal(response.status, 201, `account ${suffix} registration: ${JSON.stringify(data)}`);
+  const cookie = (response.headers.get("set-cookie") || "").split(";")[0];
+  assert.match(cookie, /^rg_session=/, "registration must return the HttpOnly session cookie");
+  assert.ok(data.user?.id, "registration must return verified account id");
+  return { cookie, id: data.user.id };
+}
+async function apiPost(path, cookie, body) {
+  const response = await request(`${api}${path}`, {
+    method: "POST", headers: { Cookie: cookie }, body: JSON.stringify(body)
+  });
+  return { status: response.status, body: await response.json() };
+}
+async function workerCall(path, owner, method = "GET", body) {
+  const response = await fetch(`${worker}${path}?owner_id=${owner}`, {
+    method,
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) })
+  });
+  return { status: response.status, body: await response.json() };
+}
+async function makeCode(account, sourceLabel) {
+  const sourceId = `rg-ci-${run}-${attempt}-${sourceLabel}`;
+  const sourceOwner = ownerHash(sourceId);
+  const result = await apiPost("/api/identity/link-code", account.cookie, { user_id: sourceId });
+  assert.equal(result.status, 200, `issue link code: ${JSON.stringify(result.body)}`);
+  assert.match(result.body.code || "", /^[A-F0-9]{16}$/);
+  return { code: result.body.code, sourceOwner };
+}
+async function saveSourceMemory(sourceOwner, marker) {
+  const saved = await workerCall("/memory", sourceOwner, "POST", { memory: marker, category: "ci_security" });
+  assert.equal(saved.status, 201, `source memory save: ${JSON.stringify(saved.body)}`);
+  assert.equal(saved.body.verified, true);
+}
+
+const [accountA, accountB] = await Promise.all([register("a"), register("b")]);
+const ownerA = ownerHash(`rg-account-${accountA.id}`);
+const ownerB = ownerHash(`rg-account-${accountB.id}`);
+
+console.log("TEST 1/4 two-account cross-account claim rejects Account B");
+const cross = await makeCode(accountA, "cross");
+const crossMemory = `RG_CI_${run}_cross_account_memory`;
+await saveSourceMemory(cross.sourceOwner, crossMemory);
+const wrongClaim = await apiPost("/api/identity/claim", accountB.cookie, { code: cross.code });
+assert.equal(wrongClaim.status, 403, `Account B must be rejected: ${JSON.stringify(wrongClaim.body)}`);
+console.log("PASS: Account B cannot claim a code issued for Account A");
+
+console.log("TEST 2/4 authorized claim migrates memory and Account B remains isolated");
+const rightClaim = await apiPost("/api/identity/claim", accountA.cookie, { code: cross.code });
+assert.equal(rightClaim.status, 200, `Account A claim: ${JSON.stringify(rightClaim.body)}`);
+const readA = await workerCall("/memory", ownerA);
+const readB = await workerCall("/memory", ownerB);
+assert.equal(readA.status, 200);
+assert.ok(readA.body.memories.some(item => item.memory === crossMemory), "Account A must read migrated source memory");
+assert.equal(readB.status, 200);
+assert.ok(!readB.body.memories.some(item => item.memory === crossMemory), "Account B must not see Account A memory");
+console.log("PASS: Account A Save→Claim/Migrate→Read succeeds; Account B isolation holds");
+
+console.log("TEST 3/4 double-claim prevention");
+const double = await apiPost("/api/identity/claim", accountA.cookie, { code: cross.code });
+assert.equal(double.status, 409, `second claim must reject: ${JSON.stringify(double.body)}`);
+console.log("PASS: consumed link code cannot be reused");
+
+console.log("TEST 4/4 concurrent-claim permits exactly one winner");
+const concurrent = await makeCode(accountA, "concurrent");
+const claims = await Promise.all([
+  apiPost("/api/identity/claim", accountA.cookie, { code: concurrent.code }),
+  apiPost("/api/identity/claim", accountA.cookie, { code: concurrent.code })
+]);
+const successes = claims.filter(item => item.status === 200).length;
+const rejected = claims.filter(item => item.status === 409).length;
+assert.equal(successes, 1, `exactly one claim must succeed: ${JSON.stringify(claims)}`);
+assert.equal(rejected, 1, `exactly one claim must be rejected: ${JSON.stringify(claims)}`);
+console.log("PASS: concurrent claims produced exactly one success and one 409 rejection");
+console.log("ALL FOUR STAGING IDENTITY/MEMORY SECURITY TESTS PASSED");
