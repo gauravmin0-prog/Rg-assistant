@@ -12,6 +12,8 @@ button{padding:12px 16px;border:0;border-radius:12px;background:linear-gradient(
 </style></head><body><main>
 <header class="top"><div class="orb">RG</div><div><h1>RG User Dashboard</h1><div class="sub">आपका AI Network · एक ही जगह</div></div></header>
 <section class="card"><h2>AI Network Status</h2><p class="muted">यहाँ दिखेगा कि किन AI सेवाओं की configuration RG में उपलब्ध है। किसी सेवा का configured होना यह गारंटी नहीं कि वह इसी समय जवाब दे रही है; असली उपलब्धता चैट अनुरोध पर जाँची जाती है।</p><div id="providers" class="providers"><div class="muted">स्थिति जाँची जा रही है…</div></div><p class="muted" id="updated"></p><button id="refresh">स्थिति Refresh करें</button><button id="chat">RG Chat खोलें</button></section>
+<section class="card"><h2>आपका Account</h2><p class="muted" id="account-state">आपने अभी Login नहीं किया है। चैट पेज के RG Menu में Login / Register खोलें।</p><button id="account-refresh" type="button">Account स्थिति Refresh करें</button></section>
+<section class="card"><h2>Settings</h2><div class="row"><span>भाषा</span><strong>हिंदी / Hinglish</strong></div><div class="row"><span>AI API खर्च</span><strong>Free-first</strong></div><div class="row"><span>Paid API</span><strong>बंद</strong></div><div class="row"><span>Account Chat Sync</span><strong id="sync-state">Login आवश्यक</strong></div></section>
 <section class="card"><h2>RG कैसे काम करता है?</h2><div class="row"><span>एक ही चैट इंटरफेस</span><strong>हाँ</strong></div><div class="row"><span>AI provider fallback</span><strong>सक्षम</strong></div><div class="row"><span>यूज़र API Key</span><strong>ज़रूरत नहीं</strong></div><div class="row"><span>Private usage / owner controls</span><strong>केवल Admin</strong></div></section>
 <p class="foot">RG Assistant · AI provider की free limits और availability उनके अपने नियमों पर निर्भर करती हैं। RG अपने आप किसी paid plan को चालू नहीं करता।</p>
 </main><script src="config.js"></script><script>
@@ -32,5 +34,6 @@ async function refresh(){
   $("updated").textContent="अंतिम जाँच: "+new Date().toLocaleString("hi-IN");
  }catch(e){root.textContent="अभी AI नेटवर्क की स्थिति नहीं मिल सकी। कृपया दोबारा कोशिश करें।";$("updated").textContent="";}
 }
-$("refresh").onclick=refresh;$("chat").onclick=()=>location.href="./";refresh();
+async function accountStatus(){try{const r=await fetch(API+"/api/auth/me",{credentials:"include",cache:"no-store"});if(!r.ok){$("account-state").textContent="आपने अभी Login नहीं किया है।";$("sync-state").textContent="Login आवश्यक";return;}const j=await r.json();$("account-state").textContent="Signed in: "+j.user.email+" · User ID: "+j.user.id;$("sync-state").textContent="सक्रिय";}catch(_){$("account-state").textContent="Account status अभी उपलब्ध नहीं है।";}}
+$("refresh").onclick=refresh;$("chat").onclick=()=>location.href="./";$("account-refresh").onclick=accountStatus;refresh();accountStatus();
 </script></body></html>
