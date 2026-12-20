@@ -89,8 +89,8 @@ jobs:
           trap 'rm -f "$jar_a" "$jar_b"' EXIT
           headers=(-H "Origin: $origin" -H "Content-Type: application/json")
 
-          reg_a="$(curl --fail-with-body --silent --show-error -D /tmp/rg-a.headers -c "$jar_a" "${headers[@]}" -X POST "$base/api/auth/register" -d "$(jq -n --arg e "$email_a" --arg p "$password" '{email:$e,password:$p}')")"
-          jq -e '.ok == true and .user.role == "user" and (.user.id|length>10)' <<<"$reg_a" >/dev/null
+          reg_a="$(curl --silent --show-error -D /tmp/rg-a.headers -c "$jar_a" "${headers[@]}" -X POST "$base/api/auth/register" -d "$(jq -n --arg e "$email_a" --arg p "$password" '{email:$e,password:$p}')")"
+          if ! jq -e '.ok == true and .user.role == "user" and (.user.id|length>10)' <<<"$reg_a" >/dev/null; then echo "Registration response: $reg_a"; exit 1; fi
           grep -qi 'set-cookie: rg_session=.*HttpOnly.*Secure' /tmp/rg-a.headers
 
           reg_b="$(curl --fail-with-body --silent --show-error -c "$jar_b" "${headers[@]}" -X POST "$base/api/auth/register" -d "$(jq -n --arg e "$email_b" --arg p "$password" '{email:$e,password:$p}')")"
