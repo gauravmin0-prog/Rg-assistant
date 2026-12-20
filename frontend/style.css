@@ -507,3 +507,15 @@ input,.mic-button,.send,.new-chat{transition:border-color .2s ease,box-shadow .2
 .chat-history-tools button[data-chat-action="delete"]{color:#ffb4c0;border-color:#ff718355}
 .chat-history-empty{padding:24px 12px;text-align:center;color:#bba6ce;line-height:1.6}
 @media(min-width:700px){.chat-history-drawer{width:360px}}
+
+
+/* Compact ChatGPT-like sidebar: two primary actions, recent 20 chats, expandable tools. */
+.rg-menu .rg-more-tools[hidden]{display:none!important}
+.rg-menu .rg-more-tools{display:grid;gap:9px;margin:4px 0 12px;padding:10px;border:1px solid #a855f755;border-radius:15px;background:#10091a}
+.rg-menu .rg-more-tools button{margin:0!important;background:#ffffff08!important}
+.rg-recent-head{margin:18px 5px 8px;padding-top:14px;border-top:1px solid #ffffff20;color:#c9a8dc;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.rg-recent-chats{display:flex;flex-direction:column;gap:4px;max-height:48vh;overflow-y:auto;overscroll-behavior:contain}
+.rg-recent-chat{display:block!important;width:100%;min-height:43px!important;margin:0!important;padding:10px 12px!important;border:0!important;border-radius:10px!important;background:transparent!important;color:#f4eafa!important;text-align:left!important;font-size:14px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rg-recent-chat:active,.rg-recent-chat.is-current{background:#a855f72a!important}
+.rg-recent-empty{margin:10px 8px;color:#a996b8;font-size:13px}
+.rg-menu .rg-more-chats{margin-top:8px!important;border:1px solid #a855f755!important;background:#29143a!important;color:#e9b5ff!important;text-align:center!important;font-weight:700}
