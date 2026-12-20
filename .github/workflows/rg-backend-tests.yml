@@ -115,6 +115,8 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ github.event_name != 'pull_request' }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
       - name: Verify global D1 Auto-Cache persistence across fresh-client simulation
         env:
           RG_MEMORY_API_KEY: ${{ secrets.RG_MEMORY_API_KEY }}
