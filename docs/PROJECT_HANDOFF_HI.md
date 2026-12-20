@@ -147,3 +147,26 @@
 - Changes are Staging-branch only. CI and Render Staging deployment/live D1 verification are pending. No D1 rows were manually inserted; main and Production remain untouched.
 
 - Tightened save confirmation: backend now requires Worker `ok=true` plus the returned ID, then performs a fresh owner-scoped GET and confirms the exact ID and exact memory text are present before telling RG it was saved.
+
+## Dharmik KB Batch 2 और Account E2E Retest (2026-12-20)
+
+### Account E2E — transient 502 retest
+- Staging-only workflow run #403: **PASS** (commit `19a953ec53fb03dd6e6410d0505e329c7d62b925`).
+- Test ने registration, Secure + HttpOnly session cookie, identity lookup, duplicate-email rejection (409), per-account history isolation, server-side history deletion और logout के बाद session revocation (401) verify किया।
+- Registration request में bounded transient-network/server-error retry रखा गया: `curl --retry 8 --retry-all-errors --retry-delay 5 --retry-max-time 90`; successful retest के बाद Account E2E PASS।
+- Latest follow-up workflow run #408 (commit `b4fc54ca61ecc8633da4ae30836dcaa0abf92782`) में backend tests और KB validator PASS रहे; PR event पर staging E2E jobs skipped थे। इसलिए Account E2E PASS का evidence run #403 है, run #408 नहीं।
+
+### Dharmik Knowledge Base — Batch 2
+- File: `data/dharmik_kb.json`.
+- Dataset 220 से बढ़ाकर **400 entries** किया गया; नए IDs `dh-221` से `dh-400` तक (+180)।
+- Entries में Hindi question text और Hindi/Hinglish/English search aliases शामिल हैं; existing exact-match lookup schema बरकरार रखा गया।
+- Validator ने **400 unique IDs** और **1,135 unique exact-match keys** confirm किए; duplicate IDs/keys नहीं मिले।
+- Lookup benchmark: median **0.003423 ms**, maximum **0.013069 ms**; lookup in-memory dictionary exact-match है, fuzzy scan नहीं।
+- Backend CI run #403 और follow-up run #408 दोनों में `python -m unittest backend.test_ai_router backend.test_rg_skills backend.test_rg_workflows backend.test_rg_memory backend.test_memory_save_intent backend.test_dharmik_kb` PASS (**39 tests**), `python backend/validate_dharmik_kb.py` PASS, frontend/Worker JavaScript syntax checks PASS।
+- Coding Engine Policy Tests run #257 PASS।
+- Dataset/backend deployment trigger commit: `b4fc54ca61ecc8633da4ae30836dcaa0abf92782`.
+
+### सीमा और अगला कदम
+- Changes केवल `feature/rg-smart-auto-memory` पर हैं। `main` और Production में कोई बदलाव/deploy नहीं किया गया।
+- `ALLOW_PAID_API=false` को बदला नहीं गया।
+- अगली session में यदि कोई नया backend/auth बदलाव हो तो Staging Account E2E को push-triggered run में दोबारा चलाकर PASS verify करें; KB में अगला batch जोड़ने से पहले नए IDs/normalized aliases को existing 1,135 keys के विरुद्ध deduplicate करें।
