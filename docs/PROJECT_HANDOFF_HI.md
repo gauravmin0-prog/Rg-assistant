@@ -871,3 +871,16 @@ The owner has approved proceeding with the next RG product work, including secur
 - First CI Run #382 (`50612285763`) executed 39 tests and failed one assertion because the test expected “FOUR VEDAS NAMES” but that alias was missing. Added the alias and a follow-up test commit. No workflow run was returned yet for the follow-up commit at last check, so final PASS is **not yet verified**.
 - Render Staging deployment of these latest commits has not yet been confirmed. Do not claim Live until checked.
 - No `main` or Production changes; `ALLOW_PAID_API=false` unchanged. Existing Fixed Reply Cache, RG Menu, Account System, Password Eye and Orb animations left untouched.
+
+## 2026-12-20 — Dharmik KB Batch 1 expansion
+
+- First verified the prior import fix: Backend CI Run #388 and Coding Engine Policy Run #244 both **success**; Render Staging backend deploy `dep-dcjqp2ff3r2c738ug9mg` for commit `46b7bc56d9dd4cdf86ed27da1e1c6820edd7058a` is **LIVE**.
+- Expanded `data/dharmik_kb.json` from **73 to 220 entries** (+147). New IDs are `dh-074` through `dh-220`; each entry includes a Hindi question, Hinglish alias and English alias, with concise answer.
+- Topics include Bhagavad Gita, Ramayana, Mahabharata, Vedas, Upanishads, Puranas, deities, Jyotirlingas, pilgrimage, festivals, vrat and devotional concepts. Textual facts are distinguished from popular/region-specific traditions where appropriate.
+- Added `backend/validate_dharmik_kb.py`: validates JSON parsing, duplicate IDs, duplicate normalized exact-match keys, and reports median/max in-memory dictionary lookup time.
+- Updated `.github/workflows/rg-backend-tests.yml` so data/** changes trigger CI and the validator runs after unit tests.
+- Updated `data/README_DHARMIK_KB.md` with batch notes, references and scale guidance. Curation references include Government of India's Vedic Heritage Portal, Shri Kashi Vishwanath official portal, Maharashtra Government Simhastha portal, Clay Sanskrit Library and Drik Panchang.
+- Staging code commits: `8b2ec97d24d51bb5e3acf33c4f7f8790dac8e7a6` (147-entry data batch), `261d734f6e4b0186b68019e70c051b285849ad9c` (CI path + validator step), `1884215011835d794c46802e5e475e74bada1b8a` (curation/import docs). Validator file `backend/validate_dharmik_kb.py` is committed on the feature branch.
+- At handoff update time, the new Batch 1 CI run and Render deploy for the latest data/code commits are pending verification; do not claim PASS/LIVE until refreshed.
+- SQLite recommendation: keep JSON + in-memory dict for now. Reassess around 10,000–25,000 entries or sooner if measured startup/RSS, write/update workflows or concurrent curation justify it. Use SQLite unique normalized-key lookup for exact match; FTS remains optional and separate.
+- No changes to main or Production. `ALLOW_PAID_API=false` remains unchanged. Fixed Reply Cache, RG Menu, Account System, Password Eye and Orb animations were not edited.
