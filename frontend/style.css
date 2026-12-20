@@ -329,3 +329,61 @@ input,.mic-button,.send,.new-chat{transition:border-color .2s ease,box-shadow .2
 .rg-header-orbit::before{animation:rg-header-ring 4s linear infinite}
 .rg-header-orbit::after{animation:rg-header-ring 6s linear infinite reverse}
 @media(max-width:380px){.core-wrap{height:210px}.core-wrap .ring-one{width:174px;height:174px}.core-wrap .ring-two{width:194px;height:138px}}
+
+
+/* Particle pass: richer, visible silent particle fields in both RG scenes. */
+.rg-loading-stars{
+ opacity:1;
+ background-image:
+  radial-gradient(2.5px 2.5px at 7% 14%,#fff 98%,transparent),
+  radial-gradient(2px 2px at 18% 42%,#e9a8ff 98%,transparent),
+  radial-gradient(3px 3px at 29% 8%,#f5d0fe 98%,transparent),
+  radial-gradient(1.5px 1.5px at 39% 31%,#fff 98%,transparent),
+  radial-gradient(2.5px 2.5px at 51% 12%,#c084fc 98%,transparent),
+  radial-gradient(2px 2px at 64% 38%,#f0abfc 98%,transparent),
+  radial-gradient(3px 3px at 77% 17%,#fff 98%,transparent),
+  radial-gradient(2px 2px at 91% 34%,#e879f9 98%,transparent),
+  radial-gradient(2px 2px at 12% 71%,#c084fc 98%,transparent),
+  radial-gradient(3px 3px at 26% 88%,#fff 98%,transparent),
+  radial-gradient(2px 2px at 43% 68%,#e879f9 98%,transparent),
+  radial-gradient(2.5px 2.5px at 58% 91%,#f5d0fe 98%,transparent),
+  radial-gradient(2px 2px at 73% 76%,#fff 98%,transparent),
+  radial-gradient(3px 3px at 88% 89%,#c084fc 98%,transparent);
+ background-size:100% 100%;
+ filter:drop-shadow(0 0 5px #d879ff);
+ animation:rg-loading-stars 10s ease-in-out infinite alternate;
+}
+.rg-loading-screen::before,.rg-loading-screen::after{
+ content:"";position:absolute;inset:-12%;pointer-events:none;z-index:0;
+ background-image:
+  radial-gradient(3px 3px at 12% 22%,#fff 98%,transparent),
+  radial-gradient(2px 2px at 34% 73%,#f0abfc 98%,transparent),
+  radial-gradient(2.5px 2.5px at 69% 19%,#e9a8ff 98%,transparent),
+  radial-gradient(3px 3px at 84% 62%,#fff 98%,transparent),
+  radial-gradient(2px 2px at 52% 48%,#c084fc 98%,transparent);
+ opacity:.65;filter:drop-shadow(0 0 7px #c084fc);
+ animation:rg-particle-drift 12s linear infinite;
+}
+.rg-loading-screen::after{opacity:.4;transform:scale(1.15);animation-duration:18s;animation-direction:reverse}
+.rg-loading-screen>*{z-index:1}
+@keyframes rg-particle-drift{from{transform:translate3d(-10px,8px,0)}to{transform:translate3d(18px,-18px,0)}}
+
+.core-wrap::before,.core-wrap::after{
+ width:220px;height:220px;top:6px;bottom:auto;left:calc(50% - 110px);right:auto;
+ background-color:transparent;
+ background-image:
+  radial-gradient(3px 3px at 8% 24%,#fff 98%,transparent),
+  radial-gradient(2.5px 2.5px at 22% 78%,#f0abfc 98%,transparent),
+  radial-gradient(3px 3px at 46% 8%,#e9a8ff 98%,transparent),
+  radial-gradient(2px 2px at 76% 22%,#fff 98%,transparent),
+  radial-gradient(3px 3px at 91% 62%,#f5d0fe 98%,transparent),
+  radial-gradient(2px 2px at 64% 91%,#c084fc 98%,transparent),
+  radial-gradient(2.5px 2.5px at 18% 48%,#fff 98%,transparent);
+ box-shadow:none;opacity:.9;filter:drop-shadow(0 0 5px #d879ff);
+}
+.core-wrap::before{animation:rg-particle-one 5s linear infinite!important}
+.core-wrap::after{animation:rg-particle-two 6s linear infinite!important;opacity:.7}
+@media(prefers-reduced-motion:reduce){
+ .rg-loading-screen::before,.rg-loading-screen::after,.rg-loading-stars{animation:none!important}
+ .core-wrap::before,.core-wrap::after{animation:none!important}
+}
