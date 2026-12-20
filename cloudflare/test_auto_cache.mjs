@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-const base = (process.env.RG_MEMORY_API_URL || "https://rg-assistant-memory-staging.gauravmin0.workers.dev").replace(/\\/$/, "");
+const base = (process.env.RG_MEMORY_API_URL || "https://rg-assistant-memory-staging.gauravmin0.workers.dev").replace(/\/$/, "");
 const key = process.env.RG_MEMORY_API_KEY;
 assert.ok(key, "RG_MEMORY_API_KEY is required");
 const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
@@ -27,7 +27,7 @@ assert.equal(freshClient.status, 200);
 const hit = await freshClient.json();
 assert.equal(hit.hit, true);
 assert.equal(hit.reply, answer);
-const apiBase = (process.env.RG_STAGING_API_URL || "https://rg-assistant-api-staging.onrender.com").replace(/\\/$/, "");
+const apiBase = (process.env.RG_STAGING_API_URL || "https://rg-assistant-api-staging.onrender.com").replace(/\/$/, "");
 const chat = await fetch(apiBase + "/api/chat", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
