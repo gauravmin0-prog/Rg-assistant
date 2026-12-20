@@ -391,8 +391,6 @@ def prepare_hindi_speech(text: str) -> str:
     )
     # Convert escaped newline markers to spacing before speech synthesis.
     spoken = spoken.replace(r"\n", " ").replace("\n", " ")
-    def replace_number(match):
-        raw = match.group(0).replace(",", "")
         try:
             n = int(raw)
             if n <= 999999999: return _number_to_hindi_words(n)
