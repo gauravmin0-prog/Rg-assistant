@@ -33,7 +33,7 @@ jobs:
         with:
           node-version: "20"
       - name: Check frontend JavaScript syntax
-        run: node --check frontend/app.js && node --check frontend/python-lab.js
+        run: node --check frontend/app.js && node --check frontend/python-lab.js && node --check cloudflare/worker.js
 
   staging-memory-crud:
     runs-on: ubuntu-latest
@@ -70,3 +70,47 @@ jobs:
           after_delete="$(curl --fail-with-body --silent --show-error "${headers[@]}" "${base}/memory?owner_id=${owner_id}")"
           jq -e --arg id "$memory_id" '[.memories[] | select(.id == $id)] | length == 0' <<<"$after_delete" >/dev/null
           echo "Isolated Staging memory save/read/update/read/delete/read-back passed."
+
+  staging-account-e2e:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - name: Verify Staging account, HttpOnly cookie, history and cross-account isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://rg-assistant-api-staging.onrender.com"
+          origin="https://rg-assistant-web-staging.onrender.com"
+          email_a="rg-ci-${GITHUB_RUN_ID}-a@example.test"
+          email_b="rg-ci-${GITHUB_RUN_ID}-b@example.test"
+          password="RG-CI-Only-${GITHUB_RUN_ID}-Secure!"
+          sid="rg-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          jar_a="$(mktemp)"; jar_b="$(mktemp)"
+          trap 'rm -f "$jar_a" "$jar_b"' EXIT
+          headers=(-H "Origin: $origin" -H "Content-Type: application/json")
+
+          reg_a="$(curl --fail-with-body --silent --show-error -D /tmp/rg-a.headers -c "$jar_a" "${headers[@]}" -X POST "$base/api/auth/register" -d "$(jq -n --arg e "$email_a" --arg p "$password" '{email:$e,password:$p}')")"
+          jq -e '.ok == true and .user.role == "user" and (.user.id|length>10)' <<<"$reg_a" >/dev/null
+          grep -qi 'set-cookie: rg_session=.*HttpOnly.*Secure' /tmp/rg-a.headers
+
+          reg_b="$(curl --fail-with-body --silent --show-error -c "$jar_b" "${headers[@]}" -X POST "$base/api/auth/register" -d "$(jq -n --arg e "$email_b" --arg p "$password" '{email:$e,password:$p}')")"
+          jq -e '.ok == true and .user.role == "user"' <<<"$reg_b" >/dev/null
+
+          me_a="$(curl --fail-with-body --silent --show-error -b "$jar_a" "$base/api/auth/me")"
+          jq -e --arg e "$email_a" '.user.email == $e' <<<"$me_a" >/dev/null
+
+          body_b="$(jq -n --arg sid "$sid" '{session_id:$sid,messages:[{role:"user",content:"private user B marker",created_at:1766200000},{role:"assistant",content:"private reply",created_at:1766200001}]}')"
+          curl --fail-with-body --silent --show-error "${headers[@]}" -b "$jar_b" -X POST "$base/api/account/history" -d "$body_b" | jq -e '.ok == true and .verified == true' >/dev/null
+
+          isolated="$(curl --fail-with-body --silent --show-error -b "$jar_a" "$base/api/account/history/$sid")"
+          jq -e '.messages|length==0' <<<"$isolated" >/dev/null
+          curl --fail-with-body --silent --show-error -b "$jar_a" -X DELETE "$base/api/account/history/$sid" | jq -e '.ok == true and .deleted == true' >/dev/null
+          preserved="$(curl --fail-with-body --silent --show-error -b "$jar_b" "$base/api/account/history/$sid")"
+          jq -e '[.messages[].content] | index("private user B marker") != null' <<<"$preserved" >/dev/null
+
+          duplicate_code="$(curl --silent --show-error -o /tmp/rg-duplicate.json -w '%{http_code}' "${headers[@]}" -X POST "$base/api/auth/register" -d "$(jq -n --arg e "$email_a" --arg p "$password" '{email:$e,password:$p}')")"
+          test "$duplicate_code" = "409"
+          curl --fail-with-body --silent --show-error "${headers[@]}" -b "$jar_a" -X POST "$base/api/auth/logout" | jq -e '.ok == true' >/dev/null
+          unauth_code="$(curl --silent --show-error -o /tmp/rg-unauth.json -w '%{http_code}' "$base/api/auth/me")"
+          test "$unauth_code" = "401"
+          echo "Staging account E2E passed: registration, HttpOnly cookie, identity, duplicate email, per-account history isolation, server-side delete, logout revocation."
