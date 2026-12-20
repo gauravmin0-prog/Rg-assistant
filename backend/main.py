@@ -180,7 +180,9 @@ async def _verified_identity_account_owner(request: Request) -> str:
 async def create_identity_link_code(body: IdentityCodeIn, request: Request):
     _account_origin_check(request)
     await _verified_identity_account_owner(request)
-    return await cloudflare_identity_request("/identity/link-code", _memory_owner_id(body.user_id))
+    account_owner = await _verified_identity_account_owner(request)
+    return await cloudflare_identity_request("/identity/link-code", _memory_owner_id(body.user_id),
+        {"target_owner_id": account_owner})
 
 
 @app.post("/api/identity/claim")
