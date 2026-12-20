@@ -586,7 +586,7 @@ def _explicit_memory_save_text(msg: str):
     # permanently remember karo". Capture the fact, not the instruction wrapper.
     persistent_remember_match = re.search(
         r"(?P<fact>.+?)\s+(?:ko\s+)?(?:meri\s+)?(?:persistent\s+)?"
-        r"(?:user\s+)?(?:memory|मेमोरी)\s*(?:में|मे|me)\s*"
+        r"(?:user\s+)?(?:memory|मेमोरी)\s*(?:में|मे|mein|me)\s*"
         r"(?:permanently\s+)?remember\s*(?:karo|karna|kar\s+lo|kar\s+do)?[.!।]*$",
         msg, re.I
     )
