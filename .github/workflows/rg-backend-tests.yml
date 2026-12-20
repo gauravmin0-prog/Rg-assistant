@@ -127,7 +127,7 @@ jobs:
           if ! jq -e '.ok == true and .user.role == "user" and (.user.id|length>10)' <<<"$reg_a" >/dev/null; then echo "Registration/login recovery response: $reg_a"; exit 1; fi
           grep -qi 'set-cookie: rg_session=.*HttpOnly.*Secure' /tmp/rg-a.headers
 
-          reg_b="$(curl --fail-with-body --silent --show-error -c "$jar_b" "${headers[@]}" -X POST "$base/api/auth/register" -d "$(jq -n --arg e "$email_b" --arg p "$password" '{email:$e,password:$p}')")"
+          reg_b="$(request_retry POST "$base/api/auth/register" "$jar_b" /tmp/rg-b.headers "$(jq -n --arg e "$email_b" --arg p "$password" '{email:$e,password:$p}')")"
           jq -e '.ok == true and .user.role == "user"' <<<"$reg_b" >/dev/null
 
           me_a="$(curl --fail-with-body --silent --show-error -b "$jar_a" "$base/api/auth/me")"
