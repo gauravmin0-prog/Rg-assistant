@@ -121,7 +121,8 @@ export default {
 
     try {
       await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS identity_links (alias_owner_id TEXT PRIMARY KEY, canonical_owner_id TEXT NOT NULL, created_at INTEGER NOT NULL)").run();
-      await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS identity_link_codes (code_hash TEXT PRIMARY KEY, source_owner_id TEXT NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER)").run();
+      await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS identity_link_codes (code_hash TEXT PRIMARY KEY, source_owner_id TEXT NOT NULL, target_owner_id TEXT, expires_at INTEGER NOT NULL, used_at INTEGER)").run();
+      try { await env.MEMORIES_DB.prepare("ALTER TABLE identity_link_codes ADD COLUMN target_owner_id TEXT").run(); } catch (_) { /* column already exists */ }
       const resolveOwner = async (input) => {
         let current = input;
         for (let i = 0; i < 8; i++) {
@@ -138,9 +139,14 @@ export default {
         const code = Array.from(codeBytes, b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
         const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
         const codeHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+        const body = await request.json();
+        const targetOwner = String(body.target_owner_id || "");
+        if (!/^[a-fA-F0-9]{64}$/.test(targetOwner)) return Response.json({error:"Authenticated target owner required"},{status:400,headers});
         const source = await resolveOwner(owner);
+        const target = await resolveOwner(targetOwner);
+        if (source === target) return Response.json({error:"These RG identities are already linked"},{status:409,headers});
         await env.MEMORIES_DB.prepare("DELETE FROM identity_link_codes WHERE expires_at < ? OR used_at IS NOT NULL").bind(Math.floor(Date.now()/1000)).run();
-        await env.MEMORIES_DB.prepare("INSERT INTO identity_link_codes(code_hash,source_owner_id,expires_at,used_at) VALUES(?,?,?,NULL)").bind(codeHash, source, Math.floor(Date.now()/1000)+600).run();
+        await env.MEMORIES_DB.prepare("INSERT INTO identity_link_codes(code_hash,source_owner_id,target_owner_id,expires_at,used_at) VALUES(?,?,?,?,NULL)").bind(codeHash, source, target, Math.floor(Date.now()/1000)+600).run();
         return Response.json({ok:true, code, expires_in:600}, {headers});
       }
 
@@ -151,10 +157,11 @@ export default {
         const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
         const codeHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join("");
         const now = Math.floor(Date.now()/1000);
-        const record = await env.MEMORIES_DB.prepare("SELECT source_owner_id,expires_at,used_at FROM identity_link_codes WHERE code_hash=?").bind(codeHash).first();
+        const record = await env.MEMORIES_DB.prepare("SELECT source_owner_id,target_owner_id,expires_at,used_at FROM identity_link_codes WHERE code_hash=?").bind(codeHash).first();
         if (!record || record.used_at || record.expires_at < now) return Response.json({error:"Invalid or expired code"}, {status:400,headers});
         const source = await resolveOwner(record.source_owner_id);
         const target = await resolveOwner(owner);
+        if (!record.target_owner_id || await resolveOwner(record.target_owner_id) !== target) return Response.json({error:"This link code belongs to another account"},{status:403,headers});
         if (source === target) return Response.json({error:"These RG identities are already linked"},{status:409,headers});
         const existing = await env.MEMORIES_DB.prepare("SELECT canonical_owner_id FROM identity_links WHERE alias_owner_id=?").bind(source).first();
         if (existing) return Response.json({error:"This source identity is already linked"},{status:409,headers});
