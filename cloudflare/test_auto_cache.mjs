@@ -4,7 +4,7 @@ const base = (process.env.RG_MEMORY_API_URL || "https://rg-assistant-memory-stag
 const key = process.env.RG_MEMORY_API_KEY;
 assert.ok(key, "RG_MEMORY_API_KEY is required");
 const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
-const suffix = process.env.GITHUB_RUN_ID || Date.now();
+const suffix = `${process.env.GITHUB_RUN_ID || Date.now()}-${process.env.GITHUB_RUN_ATTEMPT || "1"}`;
 const question = `Japan ki rajdhani kya hai ci${suffix}`;
 // Register a run-scoped account and retain its HttpOnly cookie for provider-only chat paths.
 const apiBase = (process.env.RG_STAGING_API_URL || "https://rg-assistant-api-staging.onrender.com").replace(/\/$/, "");
