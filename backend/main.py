@@ -842,7 +842,7 @@ async def chat(body: ChatIn, request: Request):
                 "found in the records returned by this successful read; do not invent a record."
             ),
         })
-    else:
+    elif persistent_memory_read_status != 'not_needed':
         model_messages.append({
             "role": "system",
             "content": (
