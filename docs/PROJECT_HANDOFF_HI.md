@@ -145,3 +145,5 @@
 - Added a shared parser that extracts the fact before explicit “Persistent Memory में सेव करो” wording, performs the owner-scoped Worker POST, and lets the assistant confirm only when the storage response reports success.
 - Added tests for the exact Hinglish pattern, the existing “याद रखना” phrasing, and a no-intent negative case.
 - Changes are Staging-branch only. CI and Render Staging deployment/live D1 verification are pending. No D1 rows were manually inserted; main and Production remain untouched.
+
+- Tightened save confirmation: backend now requires Worker `ok=true` plus the returned ID, then performs a fresh owner-scoped GET and confirms the exact ID and exact memory text are present before telling RG it was saved.
