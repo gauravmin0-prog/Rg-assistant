@@ -154,6 +154,18 @@ async def load_persistent_memories(user_id: str):
     return memories[:40] if isinstance(memories, list) else []
 
 
+async def load_persistent_memories_with_status(user_id: str):
+    """Return owner-scoped D1 memories plus an honest read status for chat grounding."""
+    if not os.getenv("RG_MEMORY_API_URL", "").strip() or not os.getenv("RG_MEMORY_API_KEY", "").strip():
+        return [], "not_configured"
+    result = await cloudflare_memory_request("GET", _memory_owner_id(user_id))
+    if result is None:
+        return [], "unavailable"
+    if not isinstance(result, dict) or not isinstance(result.get("memories"), list):
+        return [], "invalid_response"
+    return result["memories"][:40], "read_ok"
+
+
 class MemoryIn(BaseModel):
     session_id: str = "default"
     memory: str
@@ -709,7 +721,31 @@ PYTHON CODING LAB AND EXECUTION TRUTH:
 - Never call an expected/calculated output an executed result. Never claim all tests passed without seeing their actual test output.
 - When comparing buggy and corrected code, run or request separate executions for both versions if the user asks for old-versus-new outputs. Do not invent the old output as executed evidence."""}, *context]
     model_messages.append({"role": "system", "content": "RG CONTEXT STYLE: " + context_style_instruction(msg)})
-    persistent_memories = await load_persistent_memories(body.user_id)
+    persistent_memories, persistent_memory_read_status = await load_persistent_memories_with_status(body.user_id)
+    # Always ground RG on the actual storage result, including the empty/unavailable
+    # cases. An empty in-memory list is not evidence of an empty database unless GET succeeded.
+    if persistent_memory_read_status == "read_ok":
+        model_messages.append({
+            "role": "system",
+            "content": (
+                "PERSISTENT MEMORY DATABASE READ STATUS: SUCCESS. The owner-scoped memory service "
+                f"returned {len(persistent_memories)} record(s) for this user in this request. "
+                "Use only the records supplied below as saved facts. If the user asks whether a "
+                "specific memory exists and it is not among these returned records, say it was not "
+                "found in the records returned by this successful read; do not invent a record."
+            ),
+        })
+    else:
+        model_messages.append({
+            "role": "system",
+            "content": (
+                "PERSISTENT MEMORY DATABASE READ STATUS: NOT VERIFIED ("
+                + persistent_memory_read_status
+                + "). No database result was successfully loaded in this request. Do not claim "
+                "that the database is empty, that a record is absent, or that you personally "
+                "checked it. Explain that the memory read could not be verified."
+            ),
+        })
 
     # Explicit deletion is handled before ordinary extraction; never save the delete request itself.
     memory_deleted = False
