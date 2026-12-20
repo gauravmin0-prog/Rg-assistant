@@ -158,22 +158,36 @@ async def cloudflare_identity_request(path: str, owner_id: str, payload=None):
 
 
 class IdentityCodeIn(BaseModel):
+    # Browser-local source owner; never used as the authenticated account identity.
     user_id: str
 
 
 class IdentityClaimIn(BaseModel):
-    user_id: str
     code: str
 
 
+async def _verified_identity_account_owner(request: Request) -> str:
+    token = _cookie_token(request)
+    account = await _account_worker("/account/me", "GET", session_token=token)
+    user = account.get("user") if isinstance(account, dict) else None
+    account_id = user.get("id") if isinstance(user, dict) else None
+    if not isinstance(account_id, str) or not account_id or len(account_id) > 128:
+        raise HTTPException(401, "Authenticated account identity unavailable")
+    return _memory_owner_id("rg-account-" + account_id)
+
+
 @app.post("/api/identity/link-code")
-async def create_identity_link_code(body: IdentityCodeIn):
+async def create_identity_link_code(body: IdentityCodeIn, request: Request):
+    _account_origin_check(request)
+    await _verified_identity_account_owner(request)
     return await cloudflare_identity_request("/identity/link-code", _memory_owner_id(body.user_id))
 
 
 @app.post("/api/identity/claim")
-async def claim_identity_link(body: IdentityClaimIn):
-    return await cloudflare_identity_request("/identity/claim", _memory_owner_id(body.user_id),
+async def claim_identity_link(body: IdentityClaimIn, request: Request):
+    _account_origin_check(request)
+    account_owner = await _verified_identity_account_owner(request)
+    return await cloudflare_identity_request("/identity/claim", account_owner,
         {"code": body.code})
 
 
