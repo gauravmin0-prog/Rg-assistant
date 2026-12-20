@@ -583,7 +583,7 @@ async def chat(body: ChatIn):
     )
     memory_saved = False
     explicit_memory_update = bool(re.search(
-        r"(?:\\bupdate\\b|अपडेट).{0,40}(?:memory|मेमोरी)|"
+        r"(?:\bupdate\b|अपडेट).{0,40}(?:memory|मेमोरी)|"
         r"(?:memory|मेमोरी).{0,40}(?:update|अपडेट)",
         msg, re.I
     ))
