@@ -23,9 +23,9 @@ export default {
       const derived=await new Promise((resolve,reject)=>scrypt(password,salt,32,{N:32768,r:8,p:1,maxmem:64*1024*1024},(error,key)=>error?reject(error):resolve(key)));
       return hex(derived);
     };
-    const authRateAllowed = async request => {
+    const authRateAllowed = async (request,email) => {
       const now=Math.floor(Date.now()/1000);
-      const ipHash=await digest(request.headers.get("CF-Connecting-IP")||"unknown");
+      const ipHash=await digest((request.headers.get("CF-Connecting-IP")||"unknown")+"|"+String(email||"").trim().toLowerCase());
       await env.MEMORIES_DB.prepare("DELETE FROM rg_auth_attempts WHERE created_at < ?").bind(now-86400).run();
       const count=await env.MEMORIES_DB.prepare("SELECT COUNT(*) AS n FROM rg_auth_attempts WHERE ip_hash=? AND created_at>?").bind(ipHash,now-900).first();
       if((count?.n||0)>=10) return false;
@@ -45,8 +45,8 @@ export default {
         await accountTables();
         const now = Math.floor(Date.now()/1000);
         if (url.pathname === "/account/register" && request.method === "POST") {
-          if(!(await authRateAllowed(request))) return Response.json({error:"Too many attempts. Please wait 15 minutes."},{status:429,headers});
           const body=await request.json(), email=String(body.email||"").trim().toLowerCase(), password=String(body.password||"");
+          if(!(await authRateAllowed(request,email))) return Response.json({error:"Too many attempts. Please wait 15 minutes."},{status:429,headers});
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length>254 || password.length<10 || password.length>256) return Response.json({error:"Valid email and a 10-256 character password are required"},{status:400,headers});
           const exists=await env.MEMORIES_DB.prepare("SELECT id FROM rg_users WHERE email=? COLLATE NOCASE").bind(email).first();
           if(exists) return Response.json({error:"An account with this email already exists"},{status:409,headers});
@@ -60,8 +60,8 @@ export default {
           return Response.json({ok:true,session_token:token,expires_at:expires,user:confirmed},{status:201,headers});
         }
         if (url.pathname === "/account/login" && request.method === "POST") {
-          if(!(await authRateAllowed(request))) return Response.json({error:"Too many attempts. Please wait 15 minutes."},{status:429,headers});
           const body=await request.json(), email=String(body.email||"").trim().toLowerCase(), password=String(body.password||"");
+          if(!(await authRateAllowed(request,email))) return Response.json({error:"Too many attempts. Please wait 15 minutes."},{status:429,headers});
           if(password.length>256 || email.length>254) return Response.json({error:"Invalid credentials"},{status:400,headers});
           const user=await env.MEMORIES_DB.prepare("SELECT id,email,password_salt,password_hash,role,created_at FROM rg_users WHERE email=? COLLATE NOCASE").bind(email).first();
           const salt=user?.password_salt || "00000000000000000000000000000000", candidate=await passwordHash(password,salt);
