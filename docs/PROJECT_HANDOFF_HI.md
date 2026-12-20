@@ -233,3 +233,12 @@
   - Duplicate Backend Tests run #439 also completed PASS.
 - No merge, no Production deploy, and no changes to `main` were performed.
 - Exact next step: close superseded Draft PR #3 if still open, append this handoff update (done by this commit), wait for latest PR #4 CI to pass at the new head, then manually verify distinct Staging/Production `RG_MEMORY_API_KEY` values in Render Dashboard. Only after these checks should a separate explicit Merge Permission be requested. Keep `ALLOW_PAID_API = False` unchanged.
+
+## Persistent Memory Account Identity Linking (2026-12-20)
+- Production smoke testing exposed a mismatch: frontend chat requests sent the browser-local anonymous `userId`, while sign-in used a separate account identity. A memory saved under one browser owner could therefore be unavailable when another browser/device or a different local identity was used.
+- Updated `frontend/app.js` so successful login, registration, and restored authenticated sessions attempt to link the current browser's anonymous memory owner to a stable account-scoped owner (`rg-account-<account id>`).
+- The frontend requests a one-time Worker link code for the account owner, then claims it for the current browser owner. The Worker performs its existing owner-scoped memory + graph migration and identity alias operation before returning success.
+- The frontend changes its active `userId` and localStorage value only after the claim response explicitly confirms `ok=true` and `linked=true`. On failure it keeps the prior ID and logs a warning; it does not falsely report a successful link.
+- This is a Staging-branch change only. No Production files, Worker deployment, Render deployment, or D1 records were changed by this commit.
+- Required verification: frontend syntax/CI; inspect Worker source/target identity behavior; test first login link, repeat login no-op, second browser/device link, existing linked identity failure handling, then authenticated Persistent Memory Save → fresh GET → new chat Read. Confirm owner isolation across two separate accounts. Keep `ALLOW_PAID_API=false`.
+- Do not claim the issue fixed until Staging deploy and real account-scoped E2E tests pass.
