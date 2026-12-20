@@ -114,3 +114,4 @@ jobs:
           unauth_code="$(curl --silent --show-error -o /tmp/rg-unauth.json -w '%{http_code}' "$base/api/auth/me")"
           test "$unauth_code" = "401"
           echo "Staging account E2E passed: registration, HttpOnly cookie, identity, duplicate email, per-account history isolation, server-side delete, logout revocation."
+
