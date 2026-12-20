@@ -169,14 +169,15 @@ export default {
         await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_memory_entities_owner ON memory_entities(owner_id, entity_type)").run();
         await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS memory_relations (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, source_entity_id TEXT NOT NULL, relation_type TEXT NOT NULL, target_entity_id TEXT NOT NULL, source_memory_id TEXT, confidence REAL NOT NULL DEFAULT 0.8, created_at INTEGER NOT NULL, UNIQUE(owner_id, source_entity_id, relation_type, target_entity_id))").run();
         await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_memory_relations_owner ON memory_relations(owner_id)").run();
-        // D1 batch is transactional. Conditional code consumption and every migration
-        // statement share that transaction, so only one concurrent claimant can win.
+        // D1 batch is transactional. A unique per-attempt marker prevents a losing
+        // concurrent request from matching the winner's used_at value in later SQL.
+        const claimMarker = Date.now() * 1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 1000);
         const statements = [
-          env.MEMORIES_DB.prepare("UPDATE identity_link_codes SET used_at=? WHERE code_hash=? AND used_at IS NULL AND expires_at>=?").bind(now,codeHash,now),
-          env.MEMORIES_DB.prepare("UPDATE memories SET owner_id=? WHERE owner_id=? AND EXISTS (SELECT 1 FROM identity_link_codes WHERE code_hash=? AND used_at=?)").bind(target,source,codeHash,now),
-          env.MEMORIES_DB.prepare("UPDATE memory_entities SET owner_id=? WHERE owner_id=? AND EXISTS (SELECT 1 FROM identity_link_codes WHERE code_hash=? AND used_at=?)").bind(target,source,codeHash,now),
-          env.MEMORIES_DB.prepare("UPDATE memory_relations SET owner_id=? WHERE owner_id=? AND EXISTS (SELECT 1 FROM identity_link_codes WHERE code_hash=? AND used_at=?)").bind(target,source,codeHash,now),
-          env.MEMORIES_DB.prepare("INSERT INTO identity_links(alias_owner_id,canonical_owner_id,created_at) SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM identity_link_codes WHERE code_hash=? AND used_at=?)").bind(source,target,now,codeHash,now),
+          env.MEMORIES_DB.prepare("UPDATE identity_link_codes SET used_at=? WHERE code_hash=? AND used_at IS NULL AND expires_at>=?").bind(claimMarker,codeHash,now),
+          env.MEMORIES_DB.prepare("UPDATE memories SET owner_id=? WHERE owner_id=? AND EXISTS (SELECT 1 FROM identity_link_codes WHERE code_hash=? AND used_at=?)").bind(target,source,codeHash,claimMarker),
+          env.MEMORIES_DB.prepare("UPDATE memory_entities SET owner_id=? WHERE owner_id=? AND EXISTS (SELECT 1 FROM identity_link_codes WHERE code_hash=? AND used_at=?)").bind(target,source,codeHash,claimMarker),
+          env.MEMORIES_DB.prepare("UPDATE memory_relations SET owner_id=? WHERE owner_id=? AND EXISTS (SELECT 1 FROM identity_link_codes WHERE code_hash=? AND used_at=?)").bind(target,source,codeHash,claimMarker),
+          env.MEMORIES_DB.prepare("INSERT INTO identity_links(alias_owner_id,canonical_owner_id,created_at) SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM identity_link_codes WHERE code_hash=? AND used_at=?)").bind(source,target,now,codeHash,claimMarker),
         ];
         const results = await env.MEMORIES_DB.batch(statements);
         if (!results?.[0]?.success || results[0].meta?.changes !== 1) {
