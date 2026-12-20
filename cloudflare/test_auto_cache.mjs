@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
 
-const base = (process.env.RG_MEMORY_API_URL || "https://rg-assistant-memory-staging.gauravmin0.workers.dev").replace(/\/$/, "");
+const base = (process.env.RG_MEMORY_API_URL || "https://rg-assistant-memory-staging.gauravmin0.workers.dev").replace(/\\/$/, "");
 const key = process.env.RG_MEMORY_API_KEY;
 assert.ok(key, "RG_MEMORY_API_KEY is required");
 const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
-const normalized = `japan ki rajdhani kya hai ci${process.env.GITHUB_RUN_ID || Date.now()}`;
+const suffix = process.env.GITHUB_RUN_ID || Date.now();
+const question = `Japan ki rajdhani kya hai ci${suffix}`;
+// Backend universal normalization removes the wrapper "kya hai" before lookup.
+// Seed D1 with that canonical key, not the raw user question.
+const normalized = `japan ki rajdhani ci${suffix}`;
 const answer = "Japan ki rajdhani Tokyo hai.";
 assert.ok(normalized.length > 20, "CI-scoped cache key must be unique per run");
 const write = await fetch(base + "/auto-cache", { method: "POST", headers, body: JSON.stringify({
-  normalized_key: normalized, original_question: "Japan ki rajdhani kya hai", reply: answer
+  normalized_key: normalized, original_question: question, reply: answer
 }) });
 const writeBody = await write.text();
 assert.equal(write.status, 201, `D1 write failed: ${writeBody}`);
@@ -23,13 +27,13 @@ assert.equal(freshClient.status, 200);
 const hit = await freshClient.json();
 assert.equal(hit.hit, true);
 assert.equal(hit.reply, answer);
-const apiBase = (process.env.RG_STAGING_API_URL || "https://rg-assistant-api-staging.onrender.com").replace(/\/$/, "");
+const apiBase = (process.env.RG_STAGING_API_URL || "https://rg-assistant-api-staging.onrender.com").replace(/\\/$/, "");
 const chat = await fetch(apiBase + "/api/chat", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({
-    message: normalized,
-    session_id: "fresh-client-" + (process.env.GITHUB_RUN_ID || Date.now()),
+    message: question,
+    session_id: "fresh-client-" + suffix,
     user_id: "ci-fresh-client"
   })
 });
