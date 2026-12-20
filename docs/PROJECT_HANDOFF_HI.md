@@ -586,3 +586,20 @@ The following is the authoritative outstanding-work list. Mark an item complete 
 - Commits: a7b1a70580f4ac07af46110ba818f9801b553cda (feature), 4b078b49debe2a8b88f10c184da4ef849073af24 (styles), 26b3dc38a1c4a953d541659fb4a8d79b990adb0f (asset versions), 267b3ca748af31b49007fe2ba9d34a573e221433 (cache), 306f170f1024624da5829f5e5f8014cdb73e302f (initialization/search fix).
 - Latest frontend deployment dep-dcjlhjou01pc73ebsl50 is Live (commit 306f170f1024624da5829f5e5f8014cdb73e302f).
 - GitHub Actions run 50580701545 was still in progress at handoff update; staging-memory-crud job succeeded, backend/unit/frontend syntax job pending.
+
+
+## 2026-12-20 — Phase 1: Chat UI / Message Actions / Markdown (Staging only)
+- User explicitly approved only Phase 1. All code changes were committed to feature/rg-smart-auto-memory. No changes were made to main or Production. Backend, Cloudflare Worker, database, Tools Hub, User Dashboard, and Settings were not changed in this phase. ALLOW_PAID_API guardrail was not modified.
+- Replaced the large per-message Copy button and separate replay control with a compact three-dot message action menu.
+- Assistant message actions: Copy, Select Text, Read Aloud / Stop, Regenerate, Share (Web Share API where available; clipboard fallback otherwise).
+- User message action: Edit & Resend.
+- Added safe DOM-based Markdown rendering (no raw HTML interpretation): headings (h1-h6 rendered up to h4 sizing), ordered/unordered lists, Markdown pipe tables, HTTP(S) links, inline bold/italic/inline code, blockquotes, fenced code blocks and per-code-block Copy Code.
+- Composer changed from single-line input to auto-growing multiline textarea (up to 132px); Enter sends and Shift+Enter inserts a newline. Stop Generation aborts the active /api/chat fetch via AbortController and preserves the interrupted message with a stopped notice.
+- Improved message bubble typography, spacing, tables, code block and action menu styling.
+- Existing RG Orb, orbital rings, waveform and their animation/keyframe declarations were intentionally not modified; CSS additions are appended after the existing animation definitions.
+- Frontend files updated: frontend/app.js, frontend/index.html, frontend/style.css, frontend/sw.js. Cache bumped to rg-shell-v29; asset query string bumped to 20261220-phase1-ui.
+- Commits: 765d82816eff9043e417c3fa6bd262b532edd199 (app.js), f702542571ffa638c2a66e4e6008b2f43ec1c137 (index.html), 24074522ff91fd9599959eccc760bb482e3b06c6 (style.css), b579956308d87a8221119f388365c2c45932b129 (service worker cache).
+- Render Staging frontend deployment dep-dcjloitflo6c73atb97g is Live for commit b579956308d87a8221119f388365c2c45932b129.
+- GitHub Actions RG Backend Tests run 50581974167: isolated staging-memory-crud job succeeded; backend unit tests succeeded; frontend JavaScript syntax check succeeded. The backend-tests job was still completing post-job cleanup at the last poll; no test step failures were reported.
+- Manual device/browser interaction QA remains required for native share sheet, clipboard fallback, speech synthesis behavior, and Stop Generation on the target Android browser. The renderer is a safe lightweight Markdown subset, not full CommonMark/GFM (e.g. nested lists/task lists are not guaranteed).
+- Phase 2 (secure account-based chat history/server-side deletion and Tools Hub status redesign) and Phase 3 (dashboard/settings/new micro-interactions) remain explicitly out of scope and untouched.
