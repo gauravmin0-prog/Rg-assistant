@@ -25,8 +25,25 @@ except ImportError:
 
 load_dotenv()
 DB = os.getenv("DATABASE_PATH", "rg_memory.db")
+
+
+def get_allowed_frontend_origins():
+    """Read one or more explicitly configured frontend origins (comma-separated)."""
+    configured = os.getenv("RG_FRONTEND_ORIGIN", "https://rg-assistant-web-staging.onrender.com")
+    return tuple(dict.fromkeys(
+        origin.strip().rstrip("/")
+        for origin in configured.split(",")
+        if origin.strip()
+    ))
+
+
+def is_allowed_frontend_origin(origin: str) -> bool:
+    normalized = (origin or "").strip().rstrip("/")
+    return not normalized or normalized in get_allowed_frontend_origins()
+
+
 app = FastAPI(title="RG Assistant API")
-app.add_middleware(CORSMiddleware, allow_origins=[os.getenv("RG_FRONTEND_ORIGIN", "https://rg-assistant-web-staging.onrender.com")], allow_credentials=True,
+app.add_middleware(CORSMiddleware, allow_origins=list(get_allowed_frontend_origins()), allow_credentials=True,
                    allow_methods=["GET", "POST", "DELETE", "OPTIONS"], allow_headers=["Content-Type", "Authorization", "X-RG-Admin-Token"])
 
 def init_db():
@@ -545,10 +562,9 @@ def _account_worker_config():
     return base,key
 
 def _account_origin_check(request: Request):
-    allowed=os.getenv("RG_FRONTEND_ORIGIN","https://rg-assistant-web-staging.onrender.com").rstrip("/")
-    origin=(request.headers.get("origin") or "").rstrip("/")
-    if origin and origin != allowed:
-        raise HTTPException(403,"Request origin not allowed")
+    origin = request.headers.get("origin") or ""
+    if not is_allowed_frontend_origin(origin):
+        raise HTTPException(403, "Request origin not allowed")
 
 async def _account_worker(path: str, method: str, *, payload=None, session_token="", admin=False):
     base,key=_account_worker_config()
