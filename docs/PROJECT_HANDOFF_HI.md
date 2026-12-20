@@ -257,3 +257,11 @@
 - Production end-to-end login, authenticated chat, Auto-Cache first/second request, and Memory CRUD were NOT synthetically exercised in this deployment session because no dedicated Production test account/session was supplied. Do not claim these production workflows passed. Staging had previously passed user-reported Auto-Cache/privacy and E2E/Memory CRUD checks.
 - No Production rollback was performed. No paid API enabled.
 - Next step: verify both frontend deployments are LIVE; inspect live frontend config behavior and perform a user-controlled Production smoke test for login, chat, Auto-Cache, and memory using a dedicated test account. Keep `ALLOW_PAID_API = False`.
+
+### Deployment status update — 2026-12-20 11:10 UTC
+
+- Production static frontend `rg-assistant-web` deployment `dep-dcjrf80n74is739baefg` for host-aware config commit `516c896ee8c9712cafe9951e80ef12ae3954b283`: `live`.
+- Staging static frontend `rg-assistant-web-staging` deployment `dep-dcjrf8s9v7es73as6ea0` for matching host-aware config commit `9aa17f7a1faaf6875c18d222b03f105933b916ef`: `live`.
+- Production API deployment `dep-dcjrehcs728c73c4ee80` remains `live`; repeated Render health-check GETs to `/api/health` returned HTTP 200, and `/api/ai-status` returned HTTP 200.
+- The Production web frontend was successfully fetched and renders the RG Assistant 2.0 page.
+- Render request logs show no Production login, authenticated chat, or memory CRUD test requests during this verification window. Therefore those workflows remain unverified in Production, as noted above; do not infer PASS from the service health check.
