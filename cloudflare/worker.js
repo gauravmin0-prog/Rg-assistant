@@ -5,6 +5,94 @@ export default {
     if (request.headers.get("Authorization") !== "Bearer " + env.RG_MEMORY_API_KEY) {
       return Response.json({ error: "Unauthorized" }, { status: 401, headers });
     }
+    const accountTables = async () => {
+      await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS rg_users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, password_salt TEXT NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', created_at INTEGER NOT NULL)").run();
+      await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS rg_sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL, revoked_at INTEGER)").run();
+      await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_rg_sessions_user ON rg_sessions(user_id, expires_at)").run();
+      await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS rg_chat_messages (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, session_id TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, created_at INTEGER NOT NULL)").run();
+      await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_rg_chat_user_session ON rg_chat_messages(user_id, session_id, created_at)").run();
+    };
+    const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,"0")).join("");
+    const digest = async value => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+    const passwordHash = async (password, saltHex) => {
+      const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+      return hex(await crypto.subtle.deriveBits({name:"PBKDF2",salt:Uint8Array.from(saltHex.match(/../g),x=>parseInt(x,16)),iterations:310000,hash:"SHA-256"},key,256));
+    };
+    const accountSession = async request => {
+      const token = request.headers.get("X-RG-Session") || "";
+      if (!/^[A-Fa-f0-9]{64}$/.test(token)) return null;
+      const tokenHash = await digest(token);
+      const now = Math.floor(Date.now()/1000);
+      const row = await env.MEMORIES_DB.prepare("SELECT s.user_id,u.email,u.role FROM rg_sessions s JOIN rg_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>?").bind(tokenHash,now).first();
+      return row || null;
+    };
+    if (url.pathname.startsWith("/account/")) {
+      try {
+        await accountTables();
+        const now = Math.floor(Date.now()/1000);
+        if (url.pathname === "/account/register" && request.method === "POST") {
+          const body=await request.json(), email=String(body.email||"").trim().toLowerCase(), password=String(body.password||"");
+          if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length>254 || password.length<10 || password.length>256) return Response.json({error:"Valid email and a 10-256 character password are required"},{status:400,headers});
+          const exists=await env.MEMORIES_DB.prepare("SELECT id FROM rg_users WHERE email=? COLLATE NOCASE").bind(email).first();
+          if(exists) return Response.json({error:"An account with this email already exists"},{status:409,headers});
+          const id=crypto.randomUUID(), salt=hex(crypto.getRandomValues(new Uint8Array(16))), hash=await passwordHash(password,salt);
+          const write=await env.MEMORIES_DB.prepare("INSERT INTO rg_users(id,email,password_salt,password_hash,role,created_at) VALUES(?,?,?,?, 'user', ?)").bind(id,email,salt,hash,now).run();
+          if(!write?.success || write.meta?.changes!==1) throw new Error("Account write not confirmed");
+          const token=hex(crypto.getRandomValues(new Uint8Array(32))), tokenHash=await digest(token), expires=now+60*60*24*30;
+          await env.MEMORIES_DB.prepare("INSERT INTO rg_sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)").bind(tokenHash,id,expires,now).run();
+          const confirmed=await env.MEMORIES_DB.prepare("SELECT id,email,role,created_at FROM rg_users WHERE id=?").bind(id).first();
+          if(!confirmed || confirmed.email!==email) throw new Error("Account verification failed");
+          return Response.json({ok:true,session_token:token,expires_at:expires,user:confirmed},{status:201,headers});
+        }
+        if (url.pathname === "/account/login" && request.method === "POST") {
+          const body=await request.json(), email=String(body.email||"").trim().toLowerCase(), password=String(body.password||"");
+          const user=await env.MEMORIES_DB.prepare("SELECT id,email,password_salt,password_hash,role,created_at FROM rg_users WHERE email=? COLLATE NOCASE").bind(email).first();
+          const salt=user?.password_salt || "00000000000000000000000000000000", candidate=await passwordHash(password,salt);
+          if(!user || candidate!==user.password_hash) return Response.json({error:"Email or password is incorrect"},{status:401,headers});
+          const token=hex(crypto.getRandomValues(new Uint8Array(32))), tokenHash=await digest(token), expires=now+60*60*24*30;
+          await env.MEMORIES_DB.prepare("INSERT INTO rg_sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)").bind(tokenHash,user.id,expires,now).run();
+          return Response.json({ok:true,session_token:token,expires_at:expires,user:{id:user.id,email:user.email,role:user.role,created_at:user.created_at}},{headers});
+        }
+        if (url.pathname === "/account/logout" && request.method === "POST") {
+          const token=request.headers.get("X-RG-Session")||"";
+          if(/^[A-Fa-f0-9]{64}$/.test(token)) await env.MEMORIES_DB.prepare("UPDATE rg_sessions SET revoked_at=? WHERE token_hash=? AND revoked_at IS NULL").bind(now,await digest(token)).run();
+          return Response.json({ok:true},{headers});
+        }
+        const account=await accountSession(request);
+        if(!account) return Response.json({error:"Authentication required"},{status:401,headers});
+        if(url.pathname === "/account/me" && request.method === "GET") return Response.json({user:{id:account.user_id,email:account.email,role:account.role}},{headers});
+        if(url.pathname === "/account/history" && request.method === "GET") {
+          const rows=await env.MEMORIES_DB.prepare("SELECT session_id,MAX(created_at) AS updated_at,COUNT(*) AS message_count FROM rg_chat_messages WHERE user_id=? GROUP BY session_id ORDER BY updated_at DESC LIMIT 100").bind(account.user_id).all();
+          return Response.json({chats:rows.results||[]},{headers});
+        }
+        if(url.pathname === "/account/history" && request.method === "POST") {
+          const body=await request.json(), sessionId=String(body.session_id||"").slice(0,128), messages=Array.isArray(body.messages)?body.messages.slice(-100):[];
+          if(!sessionId || !messages.length || messages.some(m=>!["user","assistant"].includes(m.role)||typeof m.content!=="string"||m.content.length>20000)) return Response.json({error:"Invalid chat history"},{status:400,headers});
+          const statements=messages.map(m=>env.MEMORIES_DB.prepare("INSERT INTO rg_chat_messages(id,user_id,session_id,role,content,created_at) VALUES(?,?,?,?,?,?)").bind(crypto.randomUUID(),account.user_id,sessionId,m.role,m.content,Number(m.created_at)||now));
+          await env.MEMORIES_DB.batch(statements);
+          const check=await env.MEMORIES_DB.prepare("SELECT COUNT(*) AS n FROM rg_chat_messages WHERE user_id=? AND session_id=?").bind(account.user_id,sessionId).first();
+          if(!check || check.n<messages.length) return Response.json({error:"Chat history save could not be verified"},{status:500,headers});
+          return Response.json({ok:true,verified:true},{headers});
+        }
+        const historyMatch=url.pathname.match(/^\\/account\\/history\\/([^/]+)$/);
+        if(historyMatch && request.method==="GET") {
+          const sid=decodeURIComponent(historyMatch[1]);
+          const rows=await env.MEMORIES_DB.prepare("SELECT role,content,created_at FROM rg_chat_messages WHERE user_id=? AND session_id=? ORDER BY created_at ASC LIMIT 500").bind(account.user_id,sid).all();
+          return Response.json({session_id:sid,messages:rows.results||[]},{headers});
+        }
+        if(historyMatch && request.method==="DELETE") {
+          const sid=decodeURIComponent(historyMatch[1]);
+          await env.MEMORIES_DB.prepare("DELETE FROM rg_chat_messages WHERE user_id=? AND session_id=?").bind(account.user_id,sid).run();
+          const left=await env.MEMORIES_DB.prepare("SELECT 1 AS found FROM rg_chat_messages WHERE user_id=? AND session_id=? LIMIT 1").bind(account.user_id,sid).first();
+          if(left) return Response.json({error:"Chat deletion could not be verified"},{status:500,headers});
+          return Response.json({ok:true,deleted:true},{headers});
+        }
+        return Response.json({error:"Not found"},{status:404,headers});
+      } catch(error) {
+        console.error("Account operation failed",error&&error.name);
+        return Response.json({error:"Account operation failed"},{status:500,headers});
+      }
+    }
     const owner = url.searchParams.get("owner_id") || "";
     if (!/^[a-fA-F0-9]{64}$/.test(owner)) {
       return Response.json({ error: "Invalid owner_id" }, { status: 400, headers });
