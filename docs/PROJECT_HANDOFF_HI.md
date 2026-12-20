@@ -200,3 +200,9 @@
 - All code changes are on `feature/rg-smart-auto-memory` only. No `main` update and no Production deployment.
 - `ALLOW_PAID_API=false` remains unchanged; only the existing free Groq/Gemini path can populate Auto-Cache.
 - Staging backend code is committed and CI/E2E passed. Verify the Render Staging deployment has picked up commit `6183e6fd50ae954c0e62ca674a5050ea4fed5ce2`, then manually test one public question twice and one private question; expected second public response is `RG Auto-Cache • 0 tokens`, and private question must not create a row.
+
+### Final Staging deployment read-back (2026-12-20)
+- Render Staging service `rg-assistant-api-staging` deployment for commit `6183e6fd50ae954c0e62ca674a5050ea4fed5ce2` reached **live** (deploy `dep-dcjr496o40vs7380nlpg`).
+- Push workflow #430 for the same commit: Backend Tests **success**, Account E2E **success**, and Staging memory CRUD **success**. Unit test count **44/44**.
+- Coding Engine Policy Tests push run #277 and PR run #278: **success**. PR backend run #431: **success**.
+- Final next check is a manual RG chat smoke test: one new public question twice (second response should show `RG Auto-Cache • 0 tokens`) and one private/personal question (must not be stored). No Production deployment was performed.
