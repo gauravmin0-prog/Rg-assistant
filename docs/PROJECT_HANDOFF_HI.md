@@ -151,10 +151,10 @@
 ## Dharmik KB Batch 2 और Account E2E Retest (2026-12-20)
 
 ### Account E2E — transient 502 retest
-- Staging-only workflow run #403: **PASS** (commit `19a953ec53fb03dd6e6410d0505e329c7d62b925`).
+- Staging-only workflow run #407: **PASS retest on the Batch 2 dataset commit** `b4fc54ca61ecc8633da4ae30836dcaa0abf92782` (the earlier #403 retest also passed on `19a953ec53fb03dd6e6410d0505e329c7d62b925`).
 - Test ने registration, Secure + HttpOnly session cookie, identity lookup, duplicate-email rejection (409), per-account history isolation, server-side history deletion और logout के बाद session revocation (401) verify किया।
 - Registration request में bounded transient-network/server-error retry रखा गया: `curl --retry 8 --retry-all-errors --retry-delay 5 --retry-max-time 90`; successful retest के बाद Account E2E PASS।
-- Latest follow-up workflow run #408 (commit `b4fc54ca61ecc8633da4ae30836dcaa0abf92782`) में backend tests और KB validator PASS रहे; PR event पर staging E2E jobs skipped थे। इसलिए Account E2E PASS का evidence run #403 है, run #408 नहीं।
+- PR workflow run #408 (same Batch 2 commit) में backend tests और KB validator PASS रहे; PR event पर staging E2E jobs skipped थे। Push workflow run #407 में Account E2E और memory CRUD दोनों PASS हुए।
 
 ### Dharmik Knowledge Base — Batch 2
 - File: `data/dharmik_kb.json`.
@@ -162,7 +162,7 @@
 - Entries में Hindi question text और Hindi/Hinglish/English search aliases शामिल हैं; existing exact-match lookup schema बरकरार रखा गया।
 - Validator ने **400 unique IDs** और **1,135 unique exact-match keys** confirm किए; duplicate IDs/keys नहीं मिले।
 - Lookup benchmark: median **0.003423 ms**, maximum **0.013069 ms**; lookup in-memory dictionary exact-match है, fuzzy scan नहीं।
-- Backend CI run #403 और follow-up run #408 दोनों में `python -m unittest backend.test_ai_router backend.test_rg_skills backend.test_rg_workflows backend.test_rg_memory backend.test_memory_save_intent backend.test_dharmik_kb` PASS (**39 tests**), `python backend/validate_dharmik_kb.py` PASS, frontend/Worker JavaScript syntax checks PASS।
+- Backend CI run #407 और PR follow-up run #408 दोनों में `python -m unittest backend.test_ai_router backend.test_rg_skills backend.test_rg_workflows backend.test_rg_memory backend.test_memory_save_intent backend.test_dharmik_kb` PASS (**39 tests**), `python backend/validate_dharmik_kb.py` PASS, frontend/Worker JavaScript syntax checks PASS।
 - Coding Engine Policy Tests run #257 PASS।
 - Dataset/backend deployment trigger commit: `b4fc54ca61ecc8633da4ae30836dcaa0abf92782`.
 
