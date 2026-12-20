@@ -32,7 +32,7 @@ export default {
         const now = Math.floor(Date.now()/1000);
         if (url.pathname === "/account/register" && request.method === "POST") {
           const body=await request.json(), email=String(body.email||"").trim().toLowerCase(), password=String(body.password||"");
-          if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length>254 || password.length<10 || password.length>256) return Response.json({error:"Valid email and a 10-256 character password are required"},{status:400,headers});
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length>254 || password.length<10 || password.length>256) return Response.json({error:"Valid email and a 10-256 character password are required"},{status:400,headers});
           const exists=await env.MEMORIES_DB.prepare("SELECT id FROM rg_users WHERE email=? COLLATE NOCASE").bind(email).first();
           if(exists) return Response.json({error:"An account with this email already exists"},{status:409,headers});
           const id=crypto.randomUUID(), salt=hex(crypto.getRandomValues(new Uint8Array(16))), hash=await passwordHash(password,salt);
