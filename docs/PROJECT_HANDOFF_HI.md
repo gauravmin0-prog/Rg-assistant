@@ -368,3 +368,29 @@
 - The focused fixes requested by the user are implemented and CI verified. Do not restart or broaden the same phase unless a new failure is reported.
 - Next action: ask the user what RG project phase/task to work on next. Before changing code, read this entire handoff file and inspect current branch/deploy/CI state.
 - Always retain the project guardrails: no main changes, no Production changes/deploys, ALLOW_PAID_API=false, and Staging-only development unless the user explicitly changes scope.
+
+
+## Phase 04 addendum — Multi-Provider Free Fallback Chain (2026-12-20)
+
+### Implemented on feature branch
+- Reworked `backend/ai_router.py` into a shared OpenAI-compatible chat-completions router with this fixed default order:
+  1. Groq (existing `LLM_API_KEY`, existing model)
+  2. Gemini (existing `GEMINI_API_KEY`, existing model)
+  3. Cerebras (optional `CEREBRAS_API_KEY`, optional `CEREBRAS_MODEL`; default model `llama3.1-8b`)
+  4. OpenRouter (optional `OPENROUTER_API_KEY`; requires `OPENROUTER_FREE_MODEL` ending exactly in `:free`; any other model value is skipped)
+  5. Local OpenAI-compatible endpoint (optional `LLM_LOCAL_BASE_URL`, or `LLAMA_CPP_BASE_URL`, or `OLLAMA_BASE_URL`; model from `LLM_LOCAL_MODEL` / `OLLAMA_MODEL`, default `qwen`; optional `LLM_LOCAL_API_KEY`).
+- Local endpoint appends `/chat/completions` to the configured OpenAI-compatible base URL. Use llama.cpp server or Ollama's OpenAI-compatible `/v1` endpoint.
+- All remote provider credentials and the local endpoint are optional; absent or invalid optional configuration is skipped without startup failure.
+- HTTP 429 honors bounded `Retry-After` and enters provider cooldown. Timeout/network errors and 5xx use transient cooldown; auth/permission and rejected-model/request errors use longer cooldown. The router then continues to the next configured provider.
+- Provider status returns all five route states without exposing keys or response bodies.
+- `ALLOW_PAID_API = False` is unchanged. No paid route or automatic paid fallback was added.
+- Existing Groq/Gemini models, text wrapper `get_ai_reply`, response structure, and 2048 max output token setting are preserved.
+
+### Tests added
+- Expanded `backend/test_ai_router.py` to cover Groq success and token limit, 429 fallback, preferred provider ordering, cooldown skip, Cerebras fallback, OpenRouter :free-only enforcement and call, keyless local endpoint, timeout cooldown/fallback, absent optional configuration, and key-safe provider status.
+- Router implementation commit: `d331508526172df77d6be46be4c12f8e4d146e29`.
+- Router test commit: `749669670096cd1f4f6ef0faa3fc1fbb5e4d4759`.
+- Draft PR #5 was opened and marked ready for review solely to request PR CI: https://github.com/gauravmin0-prog/Rg-assistant/pull/5. It is open and unmerged. Do not merge it or deploy it.
+- At handoff capture, GitHub Actions had not returned any workflow runs for head commit `749669670096cd1f4f6ef0faa3fc1fbb5e4d4759`; therefore new router tests and 5/5 CI are **NOT YET VERIFIED**. Do not report Phase 04 complete until the test suite and all five required CI checks are green on this exact head (or a later feature-branch head).
+- Next step: investigate why PR #5 head has no associated Actions runs, get CI to execute, fix any failures only on `feature/rg-smart-auto-memory`, and verify the complete check set. Then update this handoff with exact run IDs and results.
+- No Render environment variables, Staging deployment, Production service, `main`, or `ALLOW_PAID_API=false` setting was changed by this addendum.
