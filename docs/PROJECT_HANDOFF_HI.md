@@ -559,3 +559,9 @@ The following is the authoritative outstanding-work list. Mark an item complete 
 - **Not yet end-to-end verified:** Worker HTTP Save/Update/Delete through authenticated API and fresh-chat recall. The Worker API secret was not exposed or guessed, so no authenticated route test was attempted. D1 table counts and deployment confirmation are not a substitute for those tests.
 - Render backend's latest observed live deployment remains commit `a6a876f276f87fe6bd3b5a0fecc36639644a093e`; the Worker-only commit `005b08520acc5c923b09f9677f52eaeb04ea5a15` does not change backend source. Refresh backend health and exact-head CI before user testing.
 - No production Worker, production D1, production Render service, default branch, or PR merge was touched.
+
+
+### 2026-12-20 — Exact-head CI recheck
+- GitHub Actions for exact candidate SHA `005b08520acc5c923b09f9677f52eaeb04ea5a15` completed successfully: `RG Backend Tests` run #211 and `RG Coding Engine Policy Tests` run #148.
+- Staging backend service configuration was re-read: branch `feature/rg-smart-auto-memory`, auto-deploy on commit, health path `/api/health`, not suspended. Latest observed Live Render deploy remains `a6a876f276f87fe6bd3b5a0fecc36639644a093e`; Worker-only changes do not require a backend redeploy.
+- Direct HTTP health check could not be completed in this session. Authenticated Worker Save/Update/Delete and fresh-chat recall remain the release-validation blockers. Do not invite user testing until those checks are complete.
