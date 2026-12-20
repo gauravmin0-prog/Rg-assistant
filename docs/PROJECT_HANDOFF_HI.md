@@ -670,3 +670,12 @@ The owner has approved proceeding with the next RG product work, including secur
 - Updated `frontend/app.js` commit **bf17aa8668f996fd6262f8e6379203784063865a**, `frontend/index.html` commit **843310d6eb675eb6703da80b7560a3e9c3868149**, `frontend/style.css` commit **2ad7174357d6588bae3ed4e3b66f732df2946539**, and `frontend/sw.js` cache-bump commit **353811ed7dbb068405111b94246af862be9a4adf** (cache `rg-shell-v30`, asset query `20261220-compact-icons-v1`). All on `feature/rg-smart-auto-memory`.
 - Render Staging frontend service `rg-assistant-web-staging` auto-deployed commit `353811ed7dbb068405111b94246af862be9a4adf`; deployment `dep-dcjm2m6o40vs73ft7dq0` confirmed **Live** at 2026-12-20 05:02:37Z. This is Staging only; Production and `main` untouched.
 - No screenshot-based device QA has yet been performed after this deployment. Ask user to refresh the Staging page once and inspect; if the Android browser retains old assets, close/reopen the tab or clear site data only as a last resort. Next engineering tasks remain: review/test the changed UI in a real browser, then continue account backend proxy, Login/Register UI, Admin User Directory UI, D1 chat history integration and cross-account security tests. Do not claim these account features are complete.
+
+
+## 27. 2026-12-20 — Tool shortcut labels added and deployed
+
+- User reviewed the compact icon menu and asked for small visible names beneath each tool icon so the purpose is clear.
+- Added labels below New Chat and More Tools icons; More Tools grid items now show compact names: AI टूल्स, Python Lab, Dashboard, Memory Link, Admin. Kept icons and labels together in compact touch-friendly tiles.
+- Updated `frontend/index.html` commit **4186bc9a76788505f688581f7fbae5e763167239**, `frontend/style.css` commit **dbcc242fa0630ab3e5d01e17a2ca0d612a93e51a**, and `frontend/sw.js` cache commit **f134d9b15bb370103c2c081a5e00f61380eb490e** (`rg-shell-v31`). All on `feature/rg-smart-auto-memory`.
+- Render Staging frontend deployment `dep-dcjm3p7rm9kc739ee4f0` confirmed **Live** for commit `f134d9b15bb370103c2c081a5e00f61380eb490e` at 2026-12-20 05:04:47Z. Production/main untouched.
+- Device screenshot QA is still pending. Ask user to reopen/refresh Staging and review labels. Remaining work unchanged: secure account backend proxy, Login/Register UI, Admin User Directory UI, D1 account-scoped chat history and cross-account security tests.
