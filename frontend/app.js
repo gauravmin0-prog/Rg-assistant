@@ -165,76 +165,20 @@ function showWelcome(){
     '</div>';
   startLogoSequence();
 }
-function renderMessage(item){
-  const d=document.createElement("div");
-  d.className="bubble "+item.role;
-  const messageText=String(item.text||"").replace(/\\n/g,"\n");
-  // Render a deliberately small, safe Markdown subset without interpreting HTML.
-  const parts=messageText.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/g);
-  for(const part of parts){
-    if(part.startsWith("**")&&part.endsWith("**")&&part.length>4){
-      const strong=document.createElement("strong");strong.textContent=part.slice(2,-2);d.appendChild(strong);
-    }else if(part.startsWith("*")&&part.endsWith("*")&&part.length>2){
-      const em=document.createElement("em");em.textContent=part.slice(1,-1);d.appendChild(em);
-    }else d.appendChild(document.createTextNode(part));
-  }
-  box.appendChild(d);
-  if(item.text){
-    const copy=document.createElement("button");
-    copy.type="button";
-    copy.className="copy-message";
-    copy.textContent="📋 कॉपी करें";
-    copy.setAttribute("aria-label","इस संदेश को कॉपी करें");
-    copy.addEventListener("click",async()=>{
-      const original=copy.textContent;
-      try{
-        if(navigator.clipboard && window.isSecureContext){
-          await navigator.clipboard.writeText(String(item.text));
-        }else{
-          const area=document.createElement("textarea");
-          area.value=String(item.text);
-          area.setAttribute("readonly","");
-          area.style.cssText="position:fixed;left:-9999px;top:0;opacity:0";
-          document.body.appendChild(area);
-          area.select();
-          const ok=document.execCommand("copy");
-          area.remove();
-          if(!ok)throw new Error("copy command failed");
-        }
-        copy.textContent="✓ कॉपी हो गया";
-      }catch(error){
-        copy.textContent="कॉपी नहीं हुआ";
-        console.warn("RG copy failed",error);
-      }
-      setTimeout(()=>{copy.textContent=original;},1800);
-    });
-    d.appendChild(document.createElement("br"));
-    d.appendChild(copy);
-  }
-  if(item.role==="assistant" && item.text){
-    if(item.provider || item.model || item.fallback){
-      const meta=document.createElement("small");
-      meta.className="provider-meta";
-      meta.textContent=item.fallback
-        ? "AI Provider: Fallback"
-        : "AI Provider: "+(item.provider==="groq"?"Groq":item.provider==="gemini"?"Gemini":item.provider==="local"?"RG Local":"Unknown")+(item.model?" • "+item.model:"");
-      meta.style.cssText="display:block;opacity:.68;font-size:11px;margin-top:7px;overflow-wrap:anywhere;";
-      d.appendChild(meta);
-    }
-    const b=document.createElement("button");b.type="button";b.className="speak";b.textContent="🔊 फिर सुनें";
-    b.onclick=()=>speak(item.text,b,false,item.mood||"general");
-    d.appendChild(document.createElement("br"));d.appendChild(b);
-  }
-}
+function appendInlineMarkdown(parent,text){const pattern=/(\x60[^\x60]+\x60|\*\*[^*]+\*\*|\*[^*\n]+\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;let last=0,match;while((match=pattern.exec(text))){if(match.index>last)parent.appendChild(document.createTextNode(text.slice(last,match.index)));const token=match[0];let node;if(token.charCodeAt(0)===96){node=document.createElement('code');node.textContent=token.slice(1,-1);}else if(token.startsWith('**')){node=document.createElement('strong');node.textContent=token.slice(2,-2);}else if(token.startsWith('*')){node=document.createElement('em');node.textContent=token.slice(1,-1);}else{const m=token.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);node=document.createElement('a');node.textContent=m[1];node.href=m[2];node.target='_blank';node.rel='noopener noreferrer';}parent.appendChild(node);last=pattern.lastIndex;}if(last<text.length)parent.appendChild(document.createTextNode(text.slice(last)));}
+function renderMarkdown(target,source){const lines=String(source||'').replace(/\r\n?/g,'\n').split('\n');let i=0;while(i<lines.length){const line=lines[i];if(!line.trim()){i++;continue;}if(line.startsWith('```')){const lang=line.slice(3).trim();i++;const code=[];while(i<lines.length&&!lines[i].startsWith('```'))code.push(lines[i++]);if(i<lines.length)i++;const wrap=document.createElement('section');wrap.className='code-block';const head=document.createElement('div');head.className='code-block-head';const label=document.createElement('span');label.textContent=lang||'Code';const copy=document.createElement('button');copy.type='button';copy.className='copy-code';copy.textContent='Copy code';const pre=document.createElement('pre');const el=document.createElement('code');el.textContent=code.join('\n');pre.appendChild(el);copy.onclick=async()=>{try{await copyText(code.join('\n'));copy.textContent='Copied ✓';}catch(_){copy.textContent='Copy failed';}setTimeout(()=>copy.textContent='Copy code',1500);};head.append(label,copy);wrap.append(head,pre);target.appendChild(wrap);continue;}if(/^#{1,6}\s/.test(line)){const level=line.match(/^#+/)[0].length;const h=document.createElement('h'+Math.min(level,4));appendInlineMarkdown(h,line.replace(/^#{1,6}\s+/,''));target.appendChild(h);i++;continue;}if(/^\s*\|/.test(line)&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1])){const parse=s=>s.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(x=>x.trim());const wrap=document.createElement('div');wrap.className='markdown-table-wrap';const table=document.createElement('table');const head=document.createElement('thead');const row=document.createElement('tr');parse(line).forEach(v=>{const th=document.createElement('th');appendInlineMarkdown(th,v);row.appendChild(th);});head.appendChild(row);table.appendChild(head);i+=2;const body=document.createElement('tbody');while(i<lines.length&&/^\s*\|/.test(lines[i])){const tr=document.createElement('tr');parse(lines[i++]).forEach(v=>{const td=document.createElement('td');appendInlineMarkdown(td,v);tr.appendChild(td);});body.appendChild(tr);}table.appendChild(body);wrap.appendChild(table);target.appendChild(wrap);continue;}if(/^\s*[-*+]\s+/.test(line)||/^\s*\d+[.)]\s+/.test(line)){const ordered=/^\s*\d+[.)]\s+/.test(line);const list=document.createElement(ordered?'ol':'ul');while(i<lines.length&&(/^\s*[-*+]\s+/.test(lines[i])||/^\s*\d+[.)]\s+/.test(lines[i]))){const li=document.createElement('li');appendInlineMarkdown(li,lines[i++].replace(/^\s*(?:[-*+]|\d+[.)])\s+/,''));list.appendChild(li);}target.appendChild(list);continue;}const p=document.createElement('p');appendInlineMarkdown(p,line);target.appendChild(p);i++;}}
+async function copyText(value){if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(String(value));return;}const area=document.createElement('textarea');area.value=String(value);area.setAttribute('readonly','');area.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';document.body.appendChild(area);area.select();const ok=document.execCommand('copy');area.remove();if(!ok)throw Error('Copy failed');}
+let activeChatController=null;
+function renderMessage(item,index=chatMessages.indexOf(item)){const d=document.createElement('article');d.className='bubble '+item.role;d.dataset.messageIndex=String(index);const content=document.createElement('div');content.className='message-content';renderMarkdown(content,item.text);d.appendChild(content);if(item.role==='assistant'&&(item.provider||item.model||item.fallback)){const meta=document.createElement('small');meta.className='provider-meta';meta.textContent=item.fallback?'AI Provider: Fallback':'AI Provider: '+(item.provider==='groq'?'Groq':item.provider==='gemini'?'Gemini':item.provider==='local'?'RG Local':'Unknown')+(item.model?' • '+item.model:'');d.appendChild(meta);}if(item.text){const actions=document.createElement('div');actions.className='message-actions';const trigger=document.createElement('button');trigger.type='button';trigger.className='message-more';trigger.textContent='⋮';trigger.setAttribute('aria-label','Message actions');trigger.setAttribute('aria-expanded','false');const menu=document.createElement('div');menu.className='message-action-menu';menu.hidden=true;const add=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=async()=>{menu.hidden=true;trigger.setAttribute('aria-expanded','false');await fn(b);};menu.appendChild(b);};add('Copy',async b=>{try{await copyText(item.text);b.textContent='Copied ✓';}catch(_){b.textContent='Copy failed';}setTimeout(()=>b.textContent='Copy',1400);});add('Select Text',()=>{const range=document.createRange();range.selectNodeContents(content);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);});if(item.role==='assistant'){add('Read Aloud / Stop',b=>{if(window.speechSynthesis?.speaking){window.speechSynthesis.cancel();setCoreState('idle');}else speak(item.text,b,false,item.mood||'general');});add('Regenerate',()=>{const idx=chatMessages.findLastIndex(m=>m.role==='user');if(idx<0)return;const text=chatMessages[idx].text;chatMessages=chatMessages.slice(0,idx+1);saveChat();renderChat();send(text);});add('Share',async b=>{if(navigator.share)await navigator.share({title:'RG Assistant',text:item.text});else{await copyText(item.text);b.textContent='Copied ✓';}});}else{add('Edit & Resend',()=>{const edited=window.prompt('अपना संदेश बदलें:',item.text);if(edited===null||!edited.trim())return;chatMessages=chatMessages.slice(0,index);saveChat();renderChat();send(edited.trim());});}trigger.onclick=()=>{const opening=menu.hidden;document.querySelectorAll('.message-action-menu').forEach(m=>m.hidden=true);menu.hidden=!opening;trigger.setAttribute('aria-expanded',String(opening));};actions.append(trigger,menu);d.appendChild(actions);}box.appendChild(d);}
 function renderChat(){
   box.innerHTML="";
   if(!chatMessages.length){showWelcome();return;}
-  chatMessages.forEach(renderMessage);
+  chatMessages.forEach((item,index)=>renderMessage(item,index));
   box.scrollTop=box.scrollHeight;
 }
 function append(role,text,metadata={}){
   const item={role,text,created_at:Date.now(),...metadata};
-  chatMessages.push(item);saveChat();renderMessage(item);box.scrollTop=box.scrollHeight;
+  chatMessages.push(item);saveChat();renderMessage(item,chatMessages.length-1);box.scrollTop=box.scrollHeight;
   return item;
 }
 function newSession(){
@@ -417,7 +361,7 @@ async function send(text){
   setCoreState("thinking");
   const waiting=document.createElement("div");waiting.className="bubble assistant";waiting.textContent="सोच रही हूँ…";box.appendChild(waiting);box.scrollTop=box.scrollHeight;
   try{
-    const r=await requestWithRecovery(API+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text,session_id:sessionId,user_id:userId})});
+    activeChatController=new AbortController();updateComposerState();const r=await requestWithRecovery(API+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},signal:activeChatController.signal,body:JSON.stringify({message:text,session_id:sessionId,user_id:userId})});
     let j={};try{j=await r.json();}catch(_){throw new Error("Backend ने valid JSON नहीं दिया (HTTP "+r.status+")");}
     if(!r.ok)throw Error(j.detail||("Server HTTP "+r.status));
     let reply=String(j.reply||"").trim();
@@ -430,12 +374,18 @@ async function send(text){
     speak(item.text,b,true,item.mood||"general");
   }catch(e){
     setCoreState("idle");
+    if(e.name==="AbortError"){waiting.textContent="Generation रोक दी गई।";return;}
     waiting.textContent="RG कनेक्शन जाँच: "+String(e.message||e)+"। संदेश चैट में सुरक्षित है; फिर से भेजने के लिए Send दबाएँ।";
     console.warn("RG chat connection diagnostic:",e);
-  }
+  }finally{activeChatController=null;setCoreState("idle");updateComposerState();}
 }
+function updateComposerState(){const stop=document.querySelector("#stop-generation"),sendBtn=form.querySelector(".send"),running=!!activeChatController;if(stop)stop.hidden=!running;if(sendBtn)sendBtn.hidden=running;}
+function stopGeneration(){if(activeChatController){activeChatController.abort();activeChatController=null;updateComposerState();setCoreState("idle");}}
 form.addEventListener("submit",e=>{e.preventDefault();if(input.value.trim())send(input.value.trim());});
 window.rgSendToChat = (text) => { input.value = String(text || ""); send(input.value.trim()); };
+document.querySelector("#stop-generation").onclick=stopGeneration;
+input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,132)+"px";});
+input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});
 document.querySelector("#mic").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){append("assistant","इस browser में voice input उपलब्ध नहीं है।");return;}const s=new SR();s.lang="hi-IN";s.onstart=()=>setCoreState("listening");s.onresult=e=>{input.value=e.results[0][0].transcript;};s.onerror=()=>setCoreState("idle");s.onend=()=>setCoreState("idle");s.start();};
 document.querySelector("#new-chat").onclick=newSession;
 function renderRecentChats(){
