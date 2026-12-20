@@ -134,14 +134,29 @@ export default {
           "SELECT id FROM memories WHERE owner_id=? AND lower(trim(memory))=lower(trim(?)) LIMIT 1"
         ).bind(resolvedOwner, memory).first();
         if (existing) {
-          return Response.json({ ok: true, id: existing.id, duplicate: true, created: false }, { headers });
+          const confirmed = await env.MEMORIES_DB.prepare(
+            "SELECT id,memory,category FROM memories WHERE id=? AND owner_id=?"
+          ).bind(existing.id, resolvedOwner).first();
+          if (!confirmed || confirmed.memory !== memory) {
+            return Response.json({ ok: false, error: "Existing memory could not be verified" }, { status: 500, headers });
+          }
+          return Response.json({ ok: true, id: confirmed.id, duplicate: true, created: false, verified: true }, { headers });
         }
 
         const id = crypto.randomUUID();
-        await env.MEMORIES_DB.prepare(
+        const write = await env.MEMORIES_DB.prepare(
           "INSERT INTO memories(id,owner_id,memory,category) VALUES(?,?,?,?)"
         ).bind(id, resolvedOwner, memory, category).run();
-        return Response.json({ ok: true, id, duplicate: false, created: true }, { status: 201, headers });
+        if (!write || write.success !== true || !write.meta || write.meta.changes !== 1) {
+          return Response.json({ ok: false, error: "Memory write was not confirmed" }, { status: 500, headers });
+        }
+        const confirmed = await env.MEMORIES_DB.prepare(
+          "SELECT id,memory,category FROM memories WHERE id=? AND owner_id=?"
+        ).bind(id, resolvedOwner).first();
+        if (!confirmed || confirmed.memory !== memory || confirmed.category !== category) {
+          return Response.json({ ok: false, error: "Memory save could not be verified" }, { status: 500, headers });
+        }
+        return Response.json({ ok: true, id: confirmed.id, duplicate: false, created: true, verified: true }, { status: 201, headers });
       }
 
       if (request.method === "PUT") {
@@ -155,10 +170,16 @@ export default {
         const result = await env.MEMORIES_DB.prepare(
           "UPDATE memories SET memory=?,category=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner_id=?"
         ).bind(memory, category, id, resolvedOwner).run();
-        if (!result.meta || result.meta.changes === 0) {
-          return Response.json({ error: "Memory not found" }, { status: 404, headers });
+        if (!result || result.success !== true || !result.meta || result.meta.changes !== 1) {
+          return Response.json({ ok: false, error: "Memory update was not confirmed" }, { status: 404, headers });
         }
-        return Response.json({ ok: true, id, updated: true }, { headers });
+        const confirmed = await env.MEMORIES_DB.prepare(
+          "SELECT id,memory,category FROM memories WHERE id=? AND owner_id=?"
+        ).bind(id, resolvedOwner).first();
+        if (!confirmed || confirmed.memory !== memory || confirmed.category !== category) {
+          return Response.json({ ok: false, error: "Memory update could not be verified" }, { status: 500, headers });
+        }
+        return Response.json({ ok: true, id, updated: true, verified: true }, { headers });
       }
 
       if (request.method === "DELETE") {
@@ -167,8 +188,8 @@ export default {
         const result = await env.MEMORIES_DB.prepare(
           "DELETE FROM memories WHERE id=? AND owner_id=?"
         ).bind(id, resolvedOwner).run();
-        if (!result.meta || result.meta.changes !== 1) {
-          return Response.json({ ok: false, deleted: false, error: "Memory not found" }, { status: 404, headers });
+        if (!result || result.success !== true || !result.meta || result.meta.changes !== 1) {
+          return Response.json({ ok: false, deleted: false, error: "Memory delete was not confirmed" }, { status: 404, headers });
         }
         const remaining = await env.MEMORIES_DB.prepare(
           "SELECT id FROM memories WHERE id=? AND owner_id=?"
