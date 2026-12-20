@@ -772,6 +772,6 @@ The owner has approved proceeding with the next RG product work, including secur
 
 - User clarified that the recent Phase 1 compact three-dot message-menu request was sent accidentally and explicitly asked to restore the prior RG message-action UI.
 - Reverted only the accidental UI changes on `feature/rg-smart-auto-memory`: restored the prior always-visible message action buttons in `frontend/app.js`, removed the compact-menu CSS from `frontend/style.css`, and restored the previous service-worker cache key (`rg-shell-v33`) in `frontend/sw.js`.
-- Rollback commits: `e45944727bba2a166fed2d3345cc5fd64236304e` (app.js), `eafd0332c72c8ae78d3455d0c0a60ef7725243af` (style.css), and the cache-key restoration commit recorded below after update.
+- Rollback commits: `e45944727bba2a166fed2d3345cc5fd64236304e` (app.js), `eafd0332c72c8ae78d3455d0c0a60ef7725243af` (style.css), and f8f0e71e969310015d42fd5061c9aae11de57eb3 (service-worker cache key restored to rg-shell-v33).
 - The existing Markdown renderer, Copy Code control, multiline composer, Stop Generation, RG Orb/rings/waveform, and unrelated account/security features were not intentionally changed by this rollback.
 - No changes to `main` or Production. Staging deployment status must be checked after the rollback commits; do not claim the live app is reverted until Render confirms deployment.
