@@ -180,6 +180,12 @@ jobs:
           grep -qi 'set-cookie: rg_session=.*HttpOnly.*Secure' /tmp/rg-a.headers
 
           reg_b="$(request_retry POST "$base/api/auth/register" "$jar_b" /tmp/rg-b.headers "$(jq -n --arg e "$email_b" --arg p "$password" '{email:$e,password:$p}')")"
+          if ! jq -e '.ok == true and .user.role == "user"' <<<"$reg_b" >/dev/null; then
+            # A retry of this workflow run can encounter the account created by its previous attempt.
+            if jq -e '.detail == "An account with this email already exists"' <<<"$reg_b" >/dev/null; then
+              reg_b="$(curl --fail-with-body --silent --show-error -D /tmp/rg-b.headers -c "$jar_b" "${headers[@]}" -X POST "$base/api/auth/login" -d "$(jq -n --arg e "$email_b" --arg p "$password" '{email:$e,password:$p}')")"
+            fi
+          fi
           jq -e '.ok == true and .user.role == "user"' <<<"$reg_b" >/dev/null
 
           me_a="$(curl --fail-with-body --silent --show-error -b "$jar_a" "$base/api/auth/me")"
