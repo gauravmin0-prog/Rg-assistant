@@ -311,3 +311,35 @@
 - No unrelated feature was modified.
 - Phase 02 Smart Memory graph/authentication/migration scope satisfies: Phase complete → all tests PASS → handoff updated.
 - Phase 03 D1 Auto-Cache was previously completed and remains unchanged. No subsequent phase has been started.
+## Usage Meter / Zero-Token Chat 500 और Identity Claim CI Fix (2026-12-20)
+
+### Backend root cause और fix
+- Render Staging traceback ने /api/chat के zero-token D1 Auto-Cache return पर UnboundLocalError: now_ts दिखाया। Fixed Reply और Dharmik KB paths भी उसी timestamp variable का उपयोग करते हैं।
+- backend/main.py में now_ts = int(time.time()) को chat input validation के तुरंत बाद initialize किया गया, ताकि Fixed Reply, Dharmik KB, D1 Auto-Cache और calculator जैसे सभी local zero-token exits provider routing से पहले सुरक्षित रूप से लौटें।
+- Gemini daily usage query और Worker quota reservation provider path में ही हैं: verified HttpOnly session से owner_key resolve होने के बाद, और सभी zero-token early returns के बाद। Caller-supplied body.user_id को quota owner नहीं बनाया गया।
+- Provider usage query केवल valid verified owner के साथ चलेगी; provider quota reservation भी उसी verified owner key पर है।
+
+### Identity / Auto-Cache E2E test reliability
+- cloudflare/test_identity_security.mjs: हर link-code issuance के लिए नया random source identity बनाया जाता है और test process में duplicate/reused link code को reject करने का assertion जोड़ा गया।
+- cloudflare/test_auto_cache.mjs: account email को workflow run + attempt से isolate किया गया, ताकि rerun पुराने attempt के duplicate email से fail न हो।
+- Auto-Cache prompt में numeric suffix calculator intent trigger कर रहा था; इसे unique alphabetic random suffix में बदला गया। D1 seed key और raw chat question अब एक ही canonical normalized key पर मिलते हैं, जबकि prompt calculator के रूप में misclassify नहीं होता।
+
+### Commit, Staging deploy और CI
+- Backend runtime fix commit: c4ed15d421be22ba5f724a595ca00d38c7f4fb0c — Render Staging deployment dep-dcju9k7f3r2c7392fiog LIVE।
+- Identity fresh-code test commit: 1679d747e24f82c1d4c13cd344159b7e33a514e2.
+- Auto-Cache E2E fixture commits: 4c7ada35b28221c3297256e56257c2f36b68f320 और final 0550175510be9eccf2ba37784ac628c957eda2e9.
+- Final GitHub Actions RG Backend Tests #505, run ID 50637265121, final head 0550175510be9eccf2ba37784ac628c957eda2e9: 5/5 jobs PASS:
+  1. backend-tests
+  2. staging-memory-crud
+  3. staging-auto-cache-d1
+  4. staging-identity-security
+  5. staging-account-e2e
+- Backend unit tests, Dharmik KB validator, frontend/Worker syntax, D1 Auto-Cache chat hit, identity claim security, account E2E और memory CRUD सभी PASS।
+
+### Scope / safety
+- सभी commits केवल feature/rg-smart-auto-memory पर हैं।
+- Render Staging backend runtime fix Live है। अंतिम commit 0550175 test-harness-only है; उसमें backend runtime code नहीं बदला।
+- main और Production untouched; कोई Production deploy/Worker change नहीं।
+- ALLOW_PAID_API=false unchanged।
+- कोई unrelated RG feature नहीं बदला।
+- अगला कदम: केवल user के अगले निर्देश की प्रतीक्षा करें; कोई नया phase स्वतः शुरू न करें।
