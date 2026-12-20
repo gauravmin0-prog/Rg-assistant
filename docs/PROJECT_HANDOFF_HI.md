@@ -170,3 +170,33 @@
 - Changes केवल `feature/rg-smart-auto-memory` पर हैं। `main` और Production में कोई बदलाव/deploy नहीं किया गया।
 - `ALLOW_PAID_API=false` को बदला नहीं गया।
 - अगली session में यदि कोई नया backend/auth बदलाव हो तो Staging Account E2E को push-triggered run में दोबारा चलाकर PASS verify करें; KB में अगला batch जोड़ने से पहले नए IDs/normalized aliases को existing 1,135 keys के विरुद्ध deduplicate करें।
+
+## Universal Synonym Matching और Self-Learning Auto-Cache (2026-12-20)
+
+### Implemented — Staging branch only
+- Added `backend/universal_qa.py` with universal Hindi/Hinglish/English wrapper cleanup, punctuation/case normalization, and canonical aliases:
+  - Bholenath / Mahakal / Mahadev / Shankar / Shiva / Shivji → canonical Shiv topic.
+  - Kanha / Kanhaiya / Madhav / Govinda / Gopal / Shyam → canonical Krishna topic.
+  - Kashi / Banaras → canonical Varanasi topic.
+- Normalizer removes question framing such as “who is”, “what is”, “kaun hai”, “kya hota hai”, “ke baare mein”, “batao”, and “please”, while retaining meaningful intent words (e.g. history vs teachings).
+- Dharmik KB lookup now tries its original exact-match index first, then an unambiguous universal alias index. The original validator key and existing 400-entry dataset are preserved; ambiguous normalized collisions are excluded from the universal index rather than guessed.
+- Added a separate SQLite `auto_cache` table with normalized question key, original question, answer, and timestamp. It is local to the configured backend SQLite database, capped at 5,000 rows, and uses a primary-key exact lookup.
+- Chat checks Fixed Reply Cache and Dharmik KB first, then Auto-Cache. A hit returns `provider=cache`, `model=RG Auto-Cache • 0 tokens`, `cached=true`, and zero prompt/completion/total token usage.
+- After a successful Groq/Gemini response, stable public questions can be saved for later exact normalized retrieval. Cache learning is skipped for live-search answers, active skills, personal-context questions, conversation-context-dependent answers, explicit memory save/update/delete requests, and questions rejected by the privacy gate.
+- Privacy gate blocks first-/second-person pronouns and personal/private terms including `mere`, `mujhe`, `main`, family references, password, OTP, account, email, phone, address, and login. Personal queries are neither stored nor served from shared Auto-Cache.
+- Existing `rg_answer_cache` (RG Fixed Reply Cache), existing Dharmik KB JSON, RG Menu, account/auth implementation, Password Eye, and Orb animations were not modified. The account E2E workflow gained a retry-safe recovery: if a registration retry returns duplicate-email after a transient 502, it logs into the same run-scoped test account.
+
+### Tests and verification
+- Added `backend/test_universal_qa.py`: wrapper and deity/place alias convergence, intent preservation, first-generation/second-hit cache lifecycle, personal/private exclusion, and live/transactional exclusion.
+- GitHub Actions push run #430 on commit `6183e6fd50ae954c0e62ca674a5050ea4fed5ce2`: **PASS**.
+- Unit tests: **44 passed**.
+- Dharmik KB validator: **PASS**, 400 unique IDs and 1,135 unique exact-match keys; lookup median 0.003916 ms, max 0.013620 ms.
+- Staging Account E2E in run #430: **PASS** (registration, Secure + HttpOnly cookie, identity, duplicate email, per-account history isolation, delete, logout revocation).
+- Staging memory CRUD in run #430: **PASS**.
+- Coding Engine Policy Tests push run #277: **PASS**.
+- A PR-event backend run #431 was still running at handoff update time; push run #430 is the completed verification baseline.
+
+### Scope and next step
+- All code changes are on `feature/rg-smart-auto-memory` only. No `main` update and no Production deployment.
+- `ALLOW_PAID_API=false` remains unchanged; only the existing free Groq/Gemini path can populate Auto-Cache.
+- Staging backend code is committed and CI/E2E passed. Verify the Render Staging deployment has picked up commit `6183e6fd50ae954c0e62ca674a5050ea4fed5ce2`, then manually test one public question twice and one private question; expected second public response is `RG Auto-Cache • 0 tokens`, and private question must not create a row.
