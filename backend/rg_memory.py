@@ -86,6 +86,7 @@ async def extract_memory_candidates(
     ai_call: Callable[[list[dict[str, str]]], Awaitable[dict[str, Any]]],
     recent_context: list[dict[str, str]] | None = None,
     force_update: bool = False,
+    force_delete: bool = False,
 ) -> list[dict[str, str]]:
     """Ask the configured free-first model for at most two durable memory candidates."""
     safe_existing = []
@@ -99,7 +100,7 @@ async def extract_memory_candidates(
     prompt = [
         {"role": "system", "content": (
             "You are RG's conservative long-term memory selector. Analyze the latest user message together with recent conversation context. "
-            "Return ONLY valid JSON: {\"memories\":[{\"action\":\"new|update\",\"existing_id\":\"existing memory id for update, otherwise empty\",\"memory\":\"...\",\"category\":\"relationship|preference|goal|project|event|context\"}]}. "
+            "Return ONLY valid JSON: {\"memories\":[{\"action\":\"new|update|delete\",\"existing_id\":\"exact existing memory id for update/delete, otherwise empty\",\"memory\":\"...\",\"category\":\"relationship|preference|goal|project|event|context\"}]}. "
             "Return an empty array for casual one-off events, small losses, temporary details, jokes, speculation, "
             "or facts unlikely to help future conversations. Save durable preferences, ongoing projects, long-term goals, "
             "important relationships, and meaningful events. Infer importance from context, not from a save command. "
@@ -111,6 +112,7 @@ async def extract_memory_candidates(
             "Compare with existing memories and return only genuinely new information; do not repeat existing facts. "
             + ("EXPLICIT UPDATE MODE: The user directly asked to update an existing memory. You MUST select the single best matching existing memory and return action=update with its exact id. Rewrite that same memory to preserve its existing facts and incorporate all new durable details from the latest user message. Do not return action=new. If no matching existing record exists, return an empty array; never insert a replacement. "
                if force_update else "")
+            + ("EXPLICIT DELETE MODE: The user directly asked to delete one existing memory. Select only the single best matching record from EXISTING MEMORIES and return action=delete with its exact existing_id. Keep the memory field equal to the existing memory text. Never return new or update. If no unique clear match exists, return an empty array. Do not infer a target from unrelated conversation. " if force_delete else "")
             + "Maximum two concise memories, each under 300 characters. No prose or markdown."
         )},
         {"role": "user", "content": (
@@ -142,13 +144,16 @@ async def extract_memory_candidates(
         memory = str(item.get("memory") or "").strip()[:500]
         if not memory or is_sensitive_memory_text(memory):
             continue
-        action = "update" if item.get("action") == "update" else "new"
-        existing_id = str(item.get("existing_id") or "").strip()[:80] if action == "update" else ""
-        if action == "update" and not existing_id:
+        requested_action = str(item.get("action") or "").strip().lower()
+        action = requested_action if requested_action in {"new", "update", "delete"} else "new"
+        existing_id = str(item.get("existing_id") or "").strip()[:80] if action in {"update", "delete"} else ""
+        if action in {"update", "delete"} and not existing_id:
             continue
         if force_update and action != "update":
             continue
-        if force_update and existing_id not in {str(row.get("id") or "") for row in safe_existing}:
+        if force_delete and action != "delete":
+            continue
+        if (force_update or force_delete) and existing_id not in {str(row.get("id") or "") for row in safe_existing}:
             continue
         output.append({"action": action, "existing_id": existing_id, "memory": memory, "category": str(item.get("category") or "context")[:40]})
     return output
