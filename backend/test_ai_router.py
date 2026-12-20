@@ -46,6 +46,17 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(ai_router.cooldown_until["groq"], time.monotonic())
         self.assertEqual(ai_router.last_error["groq"], "rate_limited")
 
+    async def test_preferred_gemini_is_tried_before_groq(self):
+        calls = []
+        def handler(request):
+            calls.append(request.url.host)
+            return httpx.Response(200, json={"model": "preferred", "choices": [{"message": {"content": "ok"}}]})
+        with patch.dict(os.environ, {"LLM_API_KEY": "test-groq", "GEMINI_API_KEY": "test-gemini"}):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                result = await ai_router.get_ai_response([], client, preferred_provider="gemini")
+        self.assertEqual(result["provider"], "gemini")
+        self.assertEqual(calls, ["generativelanguage.googleapis.com"])
+
     async def test_no_configured_providers_returns_safe_fallback(self):
         with patch.dict(os.environ, {"LLM_API_KEY": "", "GEMINI_API_KEY": ""}):
             result = await ai_router.get_ai_response([])
