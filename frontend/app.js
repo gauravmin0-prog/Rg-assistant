@@ -19,6 +19,13 @@ function setCoreState(state="idle"){
   if(state!=="idle")core.classList.add("is-"+state);
 }
 
+function finishLoadingScreen(){
+  const screen=document.querySelector("#rg-loading-screen");
+  if(!screen||screen.classList.contains("is-done"))return;
+  screen.classList.add("is-done");
+  window.setTimeout(()=>screen.remove(),650);
+}
+window.setTimeout(finishLoadingScreen,9000);
 function storageKey(){return "rg_chat_"+sessionId;}
 function saveChat(){try{localStorage.setItem(storageKey(),JSON.stringify(chatMessages));}catch(e){console.warn("Chat history could not be saved",e);}}
 function startLogoSequence(){
@@ -131,6 +138,7 @@ function renderMessage(item){
   }
 }
 function renderChat(){
+  finishLoadingScreen();
   box.innerHTML="";
   if(!chatMessages.length){showWelcome();return;}
   chatMessages.forEach(renderMessage);
