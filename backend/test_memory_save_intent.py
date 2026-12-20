@@ -23,6 +23,22 @@ class ExplicitMemorySaveIntentTests(unittest.TestCase):
     def test_does_not_extract_without_explicit_save_intent(self):
         self.assertIsNone(_explicit_memory_save_text("आज मौसम अच्छा है"))
 
+    def test_extracts_permanent_hinglish_remember_phrase(self):
+        self.assertEqual(
+            _explicit_memory_save_text(
+                "RG-2026 ko meri Persistent Memory mein permanently remember karo."
+            ),
+            "RG-2026",
+        )
+
+    def test_extracts_fact_without_memory_instruction_wrapper(self):
+        self.assertEqual(
+            _explicit_memory_save_text(
+                "Mera test code RG-2026 hai, ise meri memory mein permanently remember karo."
+            ),
+            "Mera test code RG-2026 hai",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
