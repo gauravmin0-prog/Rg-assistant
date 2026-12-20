@@ -60,3 +60,5 @@ class DharmikKnowledgeBaseTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# CI trigger: verifies the English alias in the JSON knowledge pack.
