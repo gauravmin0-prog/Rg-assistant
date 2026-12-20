@@ -29,3 +29,19 @@ Top-level shape:
 - Complex questions must remain unmatched and go through normal Gemini/Groq routing.
 - After bulk import, run `python -m unittest backend.test_dharmik_kb` and the full backend workflow. Do not import unreviewed scraped content directly.
 - The KB is loaded once at backend startup. A new deployment is needed after changing the JSON file.
+
+## Batch 1 — 2026-12-20
+
+- Added 147 additional concise Q&A records (dh-074 through dh-220); total **220** entries.
+- Every new record has one Hindi question plus separate Hinglish and English exact-match aliases.
+- Coverage: Gita, Ramayana, Mahabharata, Vedas, Upanishads, Puranas, deities, Jyotirlingas, pilgrimage, festivals, vrat and common devotional concepts.
+- Wording distinguishes textual facts from popular/region-specific traditions. The Lakshman Rekha answer explicitly notes its later-tradition status; Jyotirlinga location answers follow a commonly used list while acknowledging variant identifications.
+- Reference material used for curation:
+  - Government of India's Vedic Heritage Portal — Upanishads and Vedic affiliations: https://vedicheritage.gov.in/Upanishads/
+  - Shri Kashi Vishwanath official portal — traditional twelve Jyotirlinga list: https://www.shrikashivishwanath.org/mythology/jyotirlings
+  - Maharashtra Government Simhastha portal — Jyotirlinga list and location variants: https://simhasthamahakumbh.maharashtra.gov.in/trimbakeshwar-jyotirlinga
+  - Clay Sanskrit Library — Valmiki Ramayana seven-kanda structure: https://claysanskritlibrary.org/book-extras/ramayana-book-i-boyhood-ancilliaries-introduction/
+  - Drik Panchang — commonly observed vrat categories: https://www.drikpanchang.com/vrats/hindu-vrat-list.html
+- Run: python backend/validate_dharmik_kb.py. It checks JSON parsing, unique IDs, unique normalized question/keyword keys, and in-memory exact-lookup timing.
+- CI now runs this validator and triggers on data/** changes.
+- SQLite migration guidance: keep JSON while the dataset remains read-only and loaded once into a Python dictionary. Reassess around 10,000–25,000 entries or sooner if startup/RSS measurements become material, or if incremental edits, admin CRUD, filtering, source metadata or concurrent curation are introduced. SQLite FTS is not a replacement for exact matching; retain a unique normalized-key table/index and use FTS only as an optional discovery layer.
