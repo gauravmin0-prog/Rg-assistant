@@ -775,3 +775,16 @@ The owner has approved proceeding with the next RG product work, including secur
 - Rollback commits: `e45944727bba2a166fed2d3345cc5fd64236304e` (app.js), `eafd0332c72c8ae78d3455d0c0a60ef7725243af` (style.css), and f8f0e71e969310015d42fd5061c9aae11de57eb3 (service-worker cache key restored to rg-shell-v33).
 - The existing Markdown renderer, Copy Code control, multiline composer, Stop Generation, RG Orb/rings/waveform, and unrelated account/security features were not intentionally changed by this rollback.
 - No changes to `main` or Production. Staging deployment status must be checked after the rollback commits; do not claim the live app is reverted until Render confirms deployment.
+
+
+## 2026-12-20 — Part 1: Smart routing, token slimming, cache and rate limits
+
+- User approved Part 1 only on `feature/rg-smart-auto-memory`. Password Eye and BYOK were explicitly excluded and were not changed.
+- `backend/ai_router.py`: added `preferred_provider`; the chat route requests Gemini first until 30 successful Gemini responses for the same owner and UTC date are recorded, then prefers Groq. Existing provider cooldown/fallback behavior remains; when neither free provider responds, the API returns HTTP 503 with a calm availability message.
+- `backend/main.py`: added SQLite tables/indexes for per-owner daily provider success counts, per-account/per-IP request throttling, and fixed-reply cache. Chat requests are limited to 10/minute per hashed account key and IP key, and 500/account/UTC calendar day. The limit is applied before memory-save and chat handling.
+- Fixed deterministic greetings are served from a server-side cache with zero provider token usage. The cache is intentionally limited to exact common greetings/identity prompt; it does not cache arbitrary or personal answers.
+- Normal chat uses a compact 354-character system prompt and only the last 3 stored message records rather than 16. Owner-scoped persistent memory is loaded only for personal/project or explicit memory-intent questions. Automatic memory extraction is skipped for ordinary messages and remains available for explicit memory intent/update flows.
+- Static prompt comparison against the previous prompt: 7,915 characters to 354 characters (about 95.5% fewer characters in the main system prompt). Conversation history cap: 16 records to 3 (81.25% fewer records). These are source-size proxies, not measured provider-token savings; actual prompt/completion token savings require comparable live usage samples from before and after.
+- Added router test asserting Gemini is tried before Groq when requested. GitHub Actions RG Backend Tests run #354: all 25 Python unit tests passed; frontend and Worker JavaScript syntax checks passed. Staging memory CRUD passed. Staging account E2E passed.
+- Render Staging backend deployment for commit `ba27589706b289e796fb2f6d8331e96698a7efdc` was still `update_in_progress` at handoff update time; do not call the new backend live until Render confirms `live` and a staging `/api/health` check succeeds.
+- `ALLOW_PAID_API=false` remains enforced by the existing free-only router. No changes to `main`, Production, frontend menu/actions, account UI, or RG Orb animation. Part 2 (Password Eye and encrypted BYOK) remains untouched.
