@@ -537,3 +537,5 @@ The following is the authoritative outstanding-work list. Mark an item complete 
 - Added regression coverage for permanent Hinglish remember phrasing. GitHub Actions and Render staging auto-deploy are still running/pending at the time of this note; do not mark the fix live or tests passed until exact candidate SHA checks finish.
 - No D1 rows were inserted/updated/deleted during diagnosis. No PR was merged and no production service or production branch was changed.
 - Remaining: confirm CI on the exact latest branch head, confirm Render staging is Live on `4191d688...`, check staging health/logs, then ask the user to run the supplied save + fresh-chat recall test in RG. Verify D1 owner-scoped row read-back before declaring persistence fixed.
+
+- Follow-up correction: the parser now also recognizes the Romanized Hindi connector `mein` and strips instruction fillers such as `ise`/ `isko` from the factual memory text. Latest source commit: `a6a876f276f87fe6bd3b5a0fecc36639644a093e`. Exact-head CI and Render deployment are pending; regression cases include the user's exact `...mein permanently remember karo` phrasing.
