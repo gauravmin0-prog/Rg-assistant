@@ -603,3 +603,46 @@ The following is the authoritative outstanding-work list. Mark an item complete 
 - GitHub Actions RG Backend Tests run 50581974167: isolated staging-memory-crud job succeeded; backend unit tests succeeded; frontend JavaScript syntax check succeeded. The backend-tests job was still completing post-job cleanup at the last poll; no test step failures were reported.
 - Manual device/browser interaction QA remains required for native share sheet, clipboard fallback, speech synthesis behavior, and Stop Generation on the target Android browser. The renderer is a safe lightweight Markdown subset, not full CommonMark/GFM (e.g. nested lists/task lists are not guaranteed).
 - Phase 2 (secure account-based chat history/server-side deletion and Tools Hub status redesign) and Phase 3 (dashboard/settings/new micro-interactions) remain explicitly out of scope and untouched.
+
+## 24. Owner-approved mandatory handoff continuity rule (2026-12-20)
+
+The owner explicitly requires the master project file to be maintained automatically, without asking again:
+- After every approved/completed project phase, meaningful implementation step, configuration change, test, or staging deployment, update this file on `docs/rg-project-handoff`.
+- Record the exact stopping point: completed work, changed paths, commit SHAs, test commands and actual results, staging deployment IDs/status, unresolved issues, safety constraints, and the single next action.
+- Keep this document aligned with the actual development branch `feature/rg-smart-auto-memory`; inspect the live repository and deployment state before assuming an earlier note is still current.
+- In a new chat, if the owner says “GitHub ki project file dekh lo” (or equivalent), first read this exact file, then verify current branch/commits/PRs/staging state and continue from the last verified next action. Do not ask the owner to repeat information already recorded here.
+- Do not wait for the owner to remind you to update the handoff. Updating this file is part of completing each project step, not an optional final extra.
+- This continuity record must contain technical project state only; never put passwords, API keys, admin tokens, private user records, or secret values in it.
+
+### Current approved workstream to resume
+
+The owner has approved proceeding with the next RG product work, including secure email/password registration and login, account-scoped chat history with server-side ownership enforcement and deletion, and an Admin-only user directory. Requirements already agreed:
+- Passwords must be securely hashed; email addresses must be unique.
+- Sessions must be authenticated, expiring, and securely validated server-side.
+- A normal first registrant must never automatically become Admin.
+- Admin-only user listing must be protected using the existing server-side `RG_ADMIN_TOKEN`; never expose its value to frontend code or GitHub.
+- User A must not be able to list, read, or delete User B's chats. Enforce ownership on every relevant backend operation, not only by hiding UI.
+- Existing anonymous/device-local chat history must not be silently merged into an account. Any legacy linking/migration must be explicit and safe.
+- Use Staging D1 / a durable database for accounts and chat history; do not rely on ephemeral `/tmp/rg_memory.db` as the authoritative store.
+- Preserve the existing RG Orb, rotating rings, and waveform animation. Keep the compact icon-only message actions and the other approved UI requirements recorded in the current project history.
+- Keep `ALLOW_PAID_API=false`. Work only on `feature/rg-smart-auto-memory`; do not merge PRs or touch Production without separate explicit approval.
+
+### Verified starting point for this workstream (2026-12-20)
+
+- Backend currently has `POST /api/chat`, `GET /api/history?session_id=...`, SQLite `messages` and `cloud_usage` tables, and browser-local `user_id` / `session_id` values. The existing history endpoint is session-ID scoped, not account-authenticated; it is not safe to describe as account-secure.
+- Existing owner dashboard is `frontend/admin.html`; it currently authenticates `/api/admin/overview` with the owner token and shows provider/token usage. It does not yet show a registered-user directory.
+- Existing public provider status page is `frontend/user-dashboard.html`; it is not a login/registration screen.
+- Backend Render environment variable names previously observed include `RG_ADMIN_TOKEN`, `RG_MEMORY_API_URL`, and `RG_MEMORY_API_KEY`; no dedicated session-signing secret was observed. Secret values must never be retrieved or recorded.
+- Cloudflare Worker + D1 currently store persistent memories and identity-link data, not yet the account-authentication/chat-history schema.
+- The existing SQLite database path has been configured as `/tmp/rg_memory.db` in deployment notes; treat it as ephemeral until a persistent volume or durable DB is verified.
+- No secure email/password account system or account-owned chat-history API has been implemented/verified yet. Do not claim otherwise.
+
+### Safest implementation sequence
+
+1. Design and add durable D1 account/session/chat tables and Worker endpoints with strict owner checks, password hashing, session expiry/revocation, admin-only user directory, and read-after-write verification. Never expose internal API credentials to the browser.
+2. Add backend routes that authenticate every account operation from the server-verified session; ignore client-supplied owner IDs for authorization.
+3. Add frontend registration/login/logout and account-aware history UI; keep legacy anonymous chats isolated unless the user explicitly links them.
+4. Add automated tests for duplicate email, wrong password, session expiry/revocation, User A vs User B list/read/delete isolation, and admin-only user directory.
+5. Run CI, deploy only the Staging Worker/backend/frontend, verify the exact deployed commits, and perform controlled staging E2E tests. If a new secret or configuration is required, identify the exact variable and ask only for the required user-side action; never ask the user to paste its value into chat.
+6. Update this handoff after each completed step and again after the final verification. Keep all production branches/services unchanged.
+
