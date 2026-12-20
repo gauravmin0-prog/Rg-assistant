@@ -155,25 +155,26 @@ export default {
         if (!record || record.used_at || record.expires_at < now) return Response.json({error:"Invalid or expired code"}, {status:400,headers});
         const source = await resolveOwner(record.source_owner_id);
         const target = await resolveOwner(owner);
-        if (source === target) return Response.json({error:"These RG identities are already linked"}, {status:409,headers});
-        const existing = await env.MEMORIES_DB.prepare("SELECT canonical_owner_id FROM identity_links WHERE alias_owner_id=?").bind(owner).first();
-        if (existing) return Response.json({error:"This identity is already linked"}, {status:409,headers});
-        // Move the target identity's existing memories into the canonical owner
-        // before recording the alias, so both devices retain their prior history.
-        // Ensure graph tables exist before migrating older identities.
+        if (source === target) return Response.json({error:"These RG identities are already linked"},{status:409,headers});
+        const existing = await env.MEMORIES_DB.prepare("SELECT canonical_owner_id FROM identity_links WHERE alias_owner_id=?").bind(source).first();
+        if (existing) return Response.json({error:"This source identity is already linked"},{status:409,headers});
         await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS memory_entities (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, entity_type TEXT NOT NULL, canonical_name TEXT NOT NULL, display_name TEXT NOT NULL, metadata_json TEXT NOT NULL DEFAULT '{}', source_memory_id TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(owner_id, entity_type, canonical_name))").run();
         await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_memory_entities_owner ON memory_entities(owner_id, entity_type)").run();
         await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS memory_relations (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, source_entity_id TEXT NOT NULL, relation_type TEXT NOT NULL, target_entity_id TEXT NOT NULL, source_memory_id TEXT, confidence REAL NOT NULL DEFAULT 0.8, created_at INTEGER NOT NULL, UNIQUE(owner_id, source_entity_id, relation_type, target_entity_id))").run();
         await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_memory_relations_owner ON memory_relations(owner_id)").run();
-        // Migrate memories and graph rows atomically before linking identities.
+        // D1 batch is transactional. Conditional code consumption and every migration
+        // statement share that transaction, so only one concurrent claimant can win.
         const statements = [
-          env.MEMORIES_DB.prepare("UPDATE memories SET owner_id=? WHERE owner_id=?").bind(source,target),
-          env.MEMORIES_DB.prepare("UPDATE memory_entities SET owner_id=? WHERE owner_id=?").bind(source,target),
-          env.MEMORIES_DB.prepare("UPDATE memory_relations SET owner_id=? WHERE owner_id=?").bind(source,target),
-          env.MEMORIES_DB.prepare("INSERT INTO identity_links(alias_owner_id,canonical_owner_id,created_at) VALUES(?,?,?)").bind(target,source,now),
-          env.MEMORIES_DB.prepare("UPDATE identity_link_codes SET used_at=? WHERE code_hash=? AND used_at IS NULL").bind(now,codeHash),
+          env.MEMORIES_DB.prepare("UPDATE identity_link_codes SET used_at=? WHERE code_hash=? AND used_at IS NULL AND expires_at>=?").bind(now,codeHash,now),
+          env.MEMORIES_DB.prepare("UPDATE memories SET owner_id=? WHERE owner_id=? AND EXISTS (SELECT 1 FROM identity_link_codes WHERE code_hash=? AND used_at=?)").bind(target,source,codeHash,now),
+          env.MEMORIES_DB.prepare("UPDATE memory_entities SET owner_id=? WHERE owner_id=? AND EXISTS (SELECT 1 FROM identity_link_codes WHERE code_hash=? AND used_at=?)").bind(target,source,codeHash,now),
+          env.MEMORIES_DB.prepare("UPDATE memory_relations SET owner_id=? WHERE owner_id=? AND EXISTS (SELECT 1 FROM identity_link_codes WHERE code_hash=? AND used_at=?)").bind(target,source,codeHash,now),
+          env.MEMORIES_DB.prepare("INSERT INTO identity_links(alias_owner_id,canonical_owner_id,created_at) SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM identity_link_codes WHERE code_hash=? AND used_at=?)").bind(source,target,now,codeHash,now),
         ];
-        await env.MEMORIES_DB.batch(statements);
+        const results = await env.MEMORIES_DB.batch(statements);
+        if (!results?.[0]?.success || results[0].meta?.changes !== 1) {
+          return Response.json({error:"Invalid, expired, or already used code"},{status:409,headers});
+        }
         return Response.json({ok:true,linked:true}, {headers});
       }
 
