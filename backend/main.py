@@ -738,40 +738,36 @@ async def chat(body: ChatIn, request: Request):
         raise HTTPException(400, "Message is empty")
     if len(msg) > MAX_INPUT_CHARS:
         raise HTTPException(413, f"Message is too long. Maximum allowed length is {MAX_INPUT_CHARS} characters.")
+    # Apply account + IP request limits before local or AI handling.
+    now_ts = int(time.time())
+    owner_key = _memory_owner_id(body.user_id)
+    ip = (request.client.host if request.client else "unknown")[:80]
+    ip_key = hashlib.sha256(ip.encode("utf-8")).hexdigest()
+    day_key = time.strftime("%Y-%m-%d", time.gmtime(now_ts))
+    with closing(sqlite3.connect(DB, timeout=10)) as limit_con:
+        limit_con.execute("BEGIN IMMEDIATE")
+        limit_con.execute("DELETE FROM rg_request_limits WHERE created_at < ?", (now_ts - 86400,))
+        for subject in (owner_key, ip_key):
+            recent = limit_con.execute(
+                "SELECT COUNT(*) FROM rg_request_limits WHERE subject_key=? AND created_at>?",
+                (subject, now_ts - 60)).fetchone()[0]
+            if recent >= 10:
+                limit_con.rollback()
+                raise HTTPException(429, "आपने एक मिनट में 10 संदेश भेज दिए हैं। कृपया थोड़ी देर बाद कोशिश करें।")
+        daily = limit_con.execute(
+            "SELECT COUNT(*) FROM rg_request_limits WHERE subject_key=? AND created_at>=?",
+            (owner_key, now_ts - (now_ts % 86400))).fetchone()[0]
+        if daily >= 500:
+            limit_con.rollback()
+            raise HTTPException(429, "आज की 500 संदेशों की सीमा पूरी हो गई है। कल फिर कोशिश करें।")
+        limit_con.executemany("INSERT INTO rg_request_limits(subject_key,created_at) VALUES(?,?)",
+                              [(owner_key, now_ts), (ip_key, now_ts)])
+        limit_con.commit()
+
     explicit_save_text = _explicit_memory_save_text(msg)
     memory_saved = False
     explicit_memory_delete = bool(re.search(
-        r"(?:\bdelete\b|\bremove\b|forget|डिलीट|हटा(?:ओ|ना| दो)|मिटा(?:ओ| दो)).{0,100}(?:memory|मेमोरी|याद|record|रिकॉर्ड)|"
-        r"(?:memory|मेमोरी|याद|record|रिकॉर्ड).{0,100}(?:\bdelete\b|\bremove\b|forget|डिलीट|हटा(?:ओ|ना| दो)|मिटा(?:ओ| दो))",
-        msg, re.I
-    ))
-    explicit_memory_update = bool(re.search(
-        r"(?:\bupdate\b|अपडेट).{0,40}(?:memory|मेमोरी)|"
-        r"(?:memory|मेमोरी).{0,40}(?:update|अपडेट)",
-        msg, re.I
-    ))
-    memory_intent = explicit_memory_update or bool(explicit_save_text) or bool(re.search(
-        r"(?:याद\s*(?:रख|कर)|remember\s+(?:this|that)|"
-        r"(?:memory|मेमोरी)\s*(?:में|को)?\s*(?:save|सेव|add|जोड़)|"
-        r"(?:save|सेव)\s*(?:this|it|करो|करना))",
-        msg, re.I
-    ))
-    if explicit_save_text:
-        saved = await cloudflare_memory_request(
-            "POST", _memory_owner_id(body.user_id),
-            payload={"memory": explicit_save_text, "category": "user"},
-        )
-        # Confirm the Worker insert response and read the exact ID back from owner-scoped storage.
-        if isinstance(saved, dict) and saved.get("ok") is True and saved.get("id"):
-            saved_id = str(saved["id"])
-            refreshed = await load_persistent_memories(body.user_id)
-            memory_saved = any(
-                isinstance(item, dict)
-                and str(item.get("id") or "") == saved_id
-                and str(item.get("memory") or "") == explicit_save_text
-                for item in refreshed
-            )
-    # Apply account + IP request limits before local or AI handling.
+      # Apply account + IP request limits before local or AI handling.
     now_ts = int(time.time())
     owner_key = _memory_owner_id(body.user_id)
     ip = (request.client.host if request.client else "unknown")[:80]
