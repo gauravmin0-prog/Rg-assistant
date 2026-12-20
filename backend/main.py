@@ -575,12 +575,18 @@ async def chat(body: ChatIn):
         raise HTTPException(400, "Message is empty")
     if len(msg) > MAX_INPUT_CHARS:
         raise HTTPException(413, f"Message is too long. Maximum allowed length is {MAX_INPUT_CHARS} characters.")
-    # Save only when the user explicitly asks RG to remember something.
+    # Recognize both short "याद रखना" requests and explicit Persistent Memory save phrasing.
     remember_match = re.search(
         r"(?:इसे(?:\s+भी)?|यह|ये)?\s*(?:(?:हमेशा|सदा)(?:\s+ही)?\s+)?"
         r"(?:याद\s*रखना|याद\s*रखो|याद\s*कर\s*लेना|remember\s+(?:this|that)|save\s+(?:this|it))\s*[.!।]*$",
         msg, re.I
     )
+    persistent_save_match = re.search(
+        r"(?:इसे|इसको|यह|ये)?\s*(?:मेरी\s+)?(?:persistent\s+)?(?:user\s+)?"
+        r"(?:memory|मेमोरी)\s*(?:में|को)?\s*(?:save|सेव)\s*(?:करो|करना|कर\s+दो|कर\s+दें|कर\s+दीजिए)?",
+        msg, re.I
+    )
+    save_match = remember_match or persistent_save_match
     memory_saved = False
     explicit_memory_delete = bool(re.search(
         r"(?:\bdelete\b|\bremove\b|forget|डिलीट|हटा(?:ओ|ना| दो)|मिटा(?:ओ| दो)).{0,100}(?:memory|मेमोरी|याद|record|रिकॉर्ड)|"
@@ -592,14 +598,15 @@ async def chat(body: ChatIn):
         r"(?:memory|मेमोरी).{0,40}(?:update|अपडेट)",
         msg, re.I
     ))
-    memory_intent = explicit_memory_update or bool(re.search(
+    memory_intent = explicit_memory_update or bool(persistent_save_match) or bool(re.search(
         r"(?:याद\s*(?:रख|कर)|remember\s+(?:this|that)|"
         r"(?:memory|मेमोरी)\s*(?:में|को)?\s*(?:save|सेव|add|जोड़)|"
         r"(?:save|सेव)\s*(?:this|it|करो|करना))",
         msg, re.I
     ))
-    if remember_match:
-        memory_text = msg[:remember_match.start()].strip(" ,.!।-")
+    if save_match:
+        memory_text = msg[:save_match.start()].strip(" ,.!।-")
+        memory_text = re.sub(r"^(?:इसे|इसको|यह|ये)\s+", "", memory_text, flags=re.I).strip()
         memory_text = re.sub(r"^(?:please\s+)?(?:मुझे\s+)?(?:याद\s+रखना\s+कि|remember\s+that)\s*", "", memory_text, flags=re.I).strip()
         if memory_text:
             saved = await cloudflare_memory_request(
