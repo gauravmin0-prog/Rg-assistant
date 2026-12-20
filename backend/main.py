@@ -391,6 +391,8 @@ def prepare_hindi_speech(text: str) -> str:
     )
     # Convert escaped newline markers to spacing before speech synthesis.
     spoken = spoken.replace(r"\n", " ").replace("\n", " ")
+    def replace_number(match):
+        raw = match.group(0).replace(",", "")
         try:
             n = int(raw)
             if n <= 999999999: return _number_to_hindi_words(n)
@@ -479,9 +481,7 @@ def _math_reply(message: str):
         spoken = _number_to_hindi_words(abs(result))
         if result < 0:
             spoken = "माइनस " + spoken
-    return f"गणना का सही उत्तर: **{result_text}**।
-
-आवाज़ में: {spoken}।"
+    return f"गणना का सही उत्तर: **{result_text}**।\\n\\nआवाज़ में: {spoken}।"
 
 def needs_live_search(query: str) -> bool:
     """Return True only when the user is asking for information that needs the live web.
