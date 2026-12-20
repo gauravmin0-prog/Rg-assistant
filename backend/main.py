@@ -546,7 +546,7 @@ async def _account_worker(path: str, method: str, *, payload=None, session_token
         try: data=response.json()
         except ValueError: data={}
         if response.status_code>=400:
-            detail=(data.get("error","Account request failed")+" ("+str(data.get("code",""))+")").strip() if isinstance(data,dict) else "Account request failed"
+            detail=data.get("error","Account request failed") if isinstance(data,dict) else "Account request failed"
             raise HTTPException(response.status_code,detail)
         return data
     except HTTPException: raise
