@@ -10,12 +10,14 @@ from pydantic import BaseModel
 
 try:
     from .dharmik_kb import lookup_dharmik_answer
+    from .universal_qa import init_auto_cache, lookup_auto_cache, save_auto_cache
     from .ai_router import get_ai_response, provider_status
     from .rg_skills import select_skills, public_skill_catalog
     from .rg_workflows import build_workflow
     from .rg_memory import extract_memory_candidates, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, classify_conversation_context, extract_explicit_relation
 except ImportError:
     from dharmik_kb import lookup_dharmik_answer
+    from universal_qa import init_auto_cache, lookup_auto_cache, save_auto_cache
     from ai_router import get_ai_response, provider_status
     from rg_skills import select_skills, public_skill_catalog
     from rg_workflows import build_workflow
@@ -48,6 +50,7 @@ def init_db():
         con.execute("CREATE INDEX IF NOT EXISTS idx_rg_request_limits_subject_time ON rg_request_limits(subject_key, created_at)")
         con.execute("""CREATE TABLE IF NOT EXISTS rg_answer_cache
           (cache_key TEXT PRIMARY KEY, reply TEXT NOT NULL, created_at INTEGER NOT NULL)""")
+        init_auto_cache(DB)
         columns = [row[1] for row in con.execute("PRAGMA table_info(messages)").fetchall()]
         if "session_id" not in columns:
             con.execute("ALTER TABLE messages ADD COLUMN session_id TEXT NOT NULL DEFAULT 'default'")
@@ -899,6 +902,21 @@ async def chat(body: ChatIn, request: Request):
             'knowledge_id': dharmik_match["id"],
             'token_usage': {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0},
         }
+    auto_cached_reply = lookup_auto_cache(DB, msg)
+    if auto_cached_reply:
+        with closing(sqlite3.connect(DB)) as cache_con:
+            cache_con.execute('INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)', ('user', msg, now_ts, body.session_id))
+            cache_con.execute('INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)', ('assistant', auto_cached_reply, now_ts, body.session_id))
+            cache_con.commit()
+        return {
+            "reply": auto_cached_reply,
+            "provider": "cache",
+            "model": "RG Auto-Cache • 0 tokens",
+            "fallback": False,
+            "cached": True,
+            "cache_source": "auto_cache",
+            "token_usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+        }
     math_reply = _math_reply(msg)
     if math_reply:
         with closing(sqlite3.connect(DB)) as con:
@@ -1113,6 +1131,18 @@ async def chat(body: ChatIn, request: Request):
     print(f"RG Free Router selected provider: {ai_result['provider']}", flush=True)
 
     reply = clean_user_visible_reply(reply)
+    # Learn only stable public answers produced by an approved free provider.
+    # Never cache personal context, private/memory operations, skills, or live-search results.
+    if (
+        ai_result.get("provider") in {"groq", "gemini"}
+        and not web_context
+        and not active_skills
+        and not is_personal_context
+        and not memory_intent
+        and not explicit_memory_delete
+        and not explicit_save_text
+    ):
+        save_auto_cache(DB, msg, reply)
     if auto_saved_memories:
         saved_summary = " और मैंने यह उपयोगी बात आगे के लिए याद रख ली: " + "; ".join(auto_saved_memories)
         reply += saved_summary
