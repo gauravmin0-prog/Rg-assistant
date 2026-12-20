@@ -6,6 +6,7 @@ assert.ok(key, "RG_MEMORY_API_KEY is required");
 const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
 const normalized = `japan ki rajdhani kya hai ci${process.env.GITHUB_RUN_ID || Date.now()}`;
 const answer = "Japan ki rajdhani Tokyo hai.";
+assert.ok(normalized.length > 20, "CI-scoped cache key must be unique per run");
 const write = await fetch(base + "/auto-cache", { method: "POST", headers, body: JSON.stringify({
   normalized_key: normalized, original_question: "Japan ki rajdhani kya hai", reply: answer
 }) });
