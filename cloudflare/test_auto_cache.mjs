@@ -22,12 +22,12 @@ assert.equal(freshClient.status, 200);
 const hit = await freshClient.json();
 assert.equal(hit.hit, true);
 assert.equal(hit.reply, answer);
-const apiBase = (process.env.RG_STAGING_API_URL || "https://rg-assistant-api-staging.onrender.com").replace(/\\/$/, "");
+const apiBase = (process.env.RG_STAGING_API_URL || "https://rg-assistant-api-staging.onrender.com").replace(/\/$/, "");
 const chat = await fetch(apiBase + "/api/chat", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({
-    message: "Japan ki rajdhani kya hai",
+    message: normalized,
     session_id: "fresh-client-" + (process.env.GITHUB_RUN_ID || Date.now()),
     user_id: "ci-fresh-client"
   })
