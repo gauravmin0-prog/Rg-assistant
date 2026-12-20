@@ -15,7 +15,7 @@ import httpx
 
 ALLOW_PAID_API = False
 FALLBACK_MESSAGE = "Abhi AI services busy hain. Kripya kuch der baad dobara try karein."
-REQUEST_TIMEOUT_SECONDS = 18.0
+REQUEST_TIMEOUT_SECONDS = 60.0
 DEFAULT_429_COOLDOWN_SECONDS = 60.0
 MAX_RETRY_AFTER_SECONDS = 3600.0
 TRANSIENT_COOLDOWN_SECONDS = 20.0
@@ -93,7 +93,7 @@ async def _ask_provider(
                 "model": provider["model"],
                 "messages": messages,
                 "temperature": 0.7,
-                "max_tokens": 500,
+                "max_tokens": 2048,
             },
         )
     except httpx.TimeoutException as exc:
