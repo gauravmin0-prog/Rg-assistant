@@ -158,7 +158,9 @@ export default {
         const codeHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join("");
         const now = Math.floor(Date.now()/1000);
         const record = await env.MEMORIES_DB.prepare("SELECT source_owner_id,target_owner_id,expires_at,used_at FROM identity_link_codes WHERE code_hash=?").bind(codeHash).first();
-        if (!record || record.used_at || record.expires_at < now) return Response.json({error:"Invalid or expired code"}, {status:400,headers});
+        if (!record) return Response.json({error:"Invalid or expired code"}, {status:400,headers});
+        if (record.used_at) return Response.json({error:"Link code already used"}, {status:409,headers});
+        if (record.expires_at < now) return Response.json({error:"Invalid or expired code"}, {status:410,headers});
         const source = await resolveOwner(record.source_owner_id);
         const target = await resolveOwner(owner);
         if (!record.target_owner_id || await resolveOwner(record.target_owner_id) !== target) return Response.json({error:"This link code belongs to another account"},{status:403,headers});
