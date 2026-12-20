@@ -6,6 +6,20 @@ assert.ok(key, "RG_MEMORY_API_KEY is required");
 const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
 const suffix = process.env.GITHUB_RUN_ID || Date.now();
 const question = `Japan ki rajdhani kya hai ci${suffix}`;
+// Register a run-scoped account and retain its HttpOnly cookie for provider-only chat paths.
+const apiBase = (process.env.RG_STAGING_API_URL || "https://rg-assistant-api-staging.onrender.com").replace(/\/$/, "");
+const origin = "https://rg-assistant-web-staging.onrender.com";
+const email = `rg-auto-cache-${suffix}@example.test`;
+const password = `RG-CI-AutoCache-${suffix}-Secure!`;
+const register = await fetch(apiBase + "/api/auth/register", {
+  method: "POST", headers: { "Content-Type": "application/json", Origin: origin },
+  body: JSON.stringify({ email, password })
+});
+const registerBody = await register.text();
+assert.ok([200,201].includes(register.status), `Staging account registration failed: ${registerBody}`);
+const cookie = (register.headers.get("set-cookie") || "").split(";")[0];
+assert.match(cookie, /^rg_session=/, "authenticated HttpOnly session cookie required");
+
 // Backend universal normalization removes the wrapper "kya hai" before lookup.
 // Seed D1 with that canonical key, not the raw user question.
 const normalized = `japan ki rajdhani ci${suffix}`;
@@ -27,14 +41,13 @@ assert.equal(freshClient.status, 200);
 const hit = await freshClient.json();
 assert.equal(hit.hit, true);
 assert.equal(hit.reply, answer);
-const apiBase = (process.env.RG_STAGING_API_URL || "https://rg-assistant-api-staging.onrender.com").replace(/\/$/, "");
 const chat = await fetch(apiBase + "/api/chat", {
   method: "POST",
-  headers: { "Content-Type": "application/json" },
+  headers: { "Content-Type": "application/json", Origin: origin, Cookie: cookie },
   body: JSON.stringify({
     message: question,
     session_id: "fresh-client-" + suffix,
-    user_id: "ci-fresh-client"
+    user_id: "attacker-controlled-id"
   })
 });
 const chatBody = await chat.text();
