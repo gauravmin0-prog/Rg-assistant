@@ -583,8 +583,8 @@ async def chat(body: ChatIn):
     )
     memory_saved = False
     explicit_memory_delete = bool(re.search(
-        r"(?:\\bdelete\\b|\\bremove\\b|forget|डिलीट|हटा(?:ओ|ना| दो)|मिटा(?:ओ| दो)).{0,100}(?:memory|मेमोरी|याद|record|रिकॉर्ड)|"
-        r"(?:memory|मेमोरी|याद|record|रिकॉर्ड).{0,100}(?:\\bdelete\\b|\\bremove\\b|forget|डिलीट|हटा(?:ओ|ना| दो)|मिटा(?:ओ| दो))",
+        r"(?:\bdelete\b|\bremove\b|forget|डिलीट|हटा(?:ओ|ना| दो)|मिटा(?:ओ| दो)).{0,100}(?:memory|मेमोरी|याद|record|रिकॉर्ड)|"
+        r"(?:memory|मेमोरी|याद|record|रिकॉर्ड).{0,100}(?:\bdelete\b|\bremove\b|forget|डिलीट|हटा(?:ओ|ना| दो)|मिटा(?:ओ| दो))",
         msg, re.I
     ))
     explicit_memory_update = bool(re.search(
