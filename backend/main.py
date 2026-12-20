@@ -390,9 +390,7 @@ def prepare_hindi_speech(text: str) -> str:
         str(text or ""),
     )
     # Convert escaped newline markers to spacing before speech synthesis.
-    spoken = spoken.replace(r"
-", " ").replace("
-", " ")
+    spoken = spoken.replace(r"\n", " ").replace("\n", " ")
     def replace_number(match):
         raw = match.group(0).replace(",", "")
         try:
