@@ -5,10 +5,12 @@ on:
     paths:
       - "backend/**"
       - "frontend/**"
+      - "cloudflare/worker.js"
       - ".github/workflows/rg-backend-tests.yml"
   pull_request:
     paths:
       - "backend/**"
+      - "cloudflare/worker.js"
       - ".github/workflows/rg-backend-tests.yml"
   workflow_dispatch:
 
@@ -25,10 +27,46 @@ jobs:
       - name: Install backend requirements
         run: python -m pip install -r backend/requirements.txt
       - name: Run RG unit tests
-        run: python -m unittest backend.test_ai_router backend.test_rg_skills backend.test_rg_workflows backend.test_rg_memory
+        run: python -m unittest backend.test_ai_router backend.test_rg_skills backend.test_rg_workflows backend.test_rg_memory backend.test_memory_save_intent
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "20"
       - name: Check frontend JavaScript syntax
         run: node --check frontend/app.js && node --check frontend/python-lab.js
+
+  staging-memory-crud:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - name: Run isolated Cloudflare Staging memory CRUD test
+        env:
+          RG_MEMORY_API_KEY: ${{ secrets.RG_MEMORY_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${RG_MEMORY_API_KEY:-}" ]]; then
+            echo "::notice::Skipped live Staging CRUD test: repository secret RG_MEMORY_API_KEY is not configured."
+            exit 0
+          fi
+
+          base="https://rg-assistant-memory-staging.gauravmin0.workers.dev"
+          owner_id="$(printf '%s' "${GITHUB_REPOSITORY}:${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}" | sha256sum | cut -d' ' -f1)"
+          marker="RG_CI_CRUD_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
+          headers=(-H "Authorization: Bearer ${RG_MEMORY_API_KEY}" -H "Content-Type: application/json")
+
+          saved="$(curl --fail-with-body --silent --show-error "${headers[@]}" -X POST "${base}/memory?owner_id=${owner_id}" -d "{\"memory\":\" ${marker} initial\",\"category\":\"ci_test\"}")"
+          memory_id="$(jq -er 'select(.ok == true and .verified == true) | .id' <<<"$saved")"
+
+          updated="$(curl --fail-with-body --silent --show-error "${headers[@]}" -X PUT "${base}/memory?owner_id=${owner_id}&id=${memory_id}" -d "{\"memory\":\" ${marker} updated\",\"category\":\"ci_test\"}")"
+          jq -e --arg id "$memory_id" '.ok == true and .updated == true and .verified == true and .id == $id' <<<"$updated" >/dev/null
+
+          listed="$(curl --fail-with-body --silent --show-error "${headers[@]}" "${base}/memory?owner_id=${owner_id}")"
+          jq -e --arg id "$memory_id" --arg expected "${marker} updated" '[.memories[] | select(.id == $id and .memory == $expected and .category == "ci_test")] | length == 1' <<<"$listed" >/dev/null
+
+          deleted="$(curl --fail-with-body --silent --show-error "${headers[@]}" -X DELETE "${base}/memory?owner_id=${owner_id}&id=${memory_id}")"
+          jq -e --arg id "$memory_id" '.ok == true and .deleted == true and .id == $id' <<<"$deleted" >/dev/null
+
+          after_delete="$(curl --fail-with-body --silent --show-error "${headers[@]}" "${base}/memory?owner_id=${owner_id}")"
+          jq -e --arg id "$memory_id" '[.memories[] | select(.id == $id)] | length == 0' <<<"$after_delete" >/dev/null
+          echo "Isolated Staging memory save/read/update/read/delete/read-back passed."
