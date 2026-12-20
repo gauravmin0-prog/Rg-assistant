@@ -279,3 +279,40 @@ input,.mic-button,.send,.new-chat{transition:border-color .2s ease,box-shadow .2
 @media(prefers-reduced-motion:reduce){
  .core-orb .logo-typewriter.logo-rg,.core-orb .logo-typewriter.logo-redgold{animation:none!important}
 }
+
+
+/* RG Project 1: silent full-screen startup animation */
+.rg-loading-screen{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#351052 0%,#160a28 34%,#08040f 72%,#030207 100%);transition:opacity .55s ease,visibility .55s ease}
+.rg-loading-screen.is-done{opacity:0;visibility:hidden;pointer-events:none}
+.rg-loading-stars{position:absolute;inset:0;opacity:.8;background-image:radial-gradient(2px 2px at 12% 18%,#f5d0fe 99%,transparent),radial-gradient(2px 2px at 76% 13%,#c084fc 99%,transparent),radial-gradient(1.5px 1.5px at 85% 69%,#fff 99%,transparent),radial-gradient(2px 2px at 23% 78%,#e879f9 99%,transparent),radial-gradient(1px 1px at 56% 28%,#fff 99%,transparent),radial-gradient(2px 2px at 91% 42%,#c084fc 99%,transparent);background-size:310px 290px;animation:rg-loading-stars 16s linear infinite}
+.rg-loading-core{width:220px;height:220px;position:relative;display:grid;place-items:center;margin-bottom:24px}
+.rg-loading-orb{width:116px;height:116px;display:grid;place-items:center;border-radius:50%;font-size:48px;font-weight:900;letter-spacing:-3px;color:#fff;background:radial-gradient(circle at 35% 25%,#f5d0fe,#c084fc 20%,#8b2bd1 53%,#260d45 82%);border:1px solid #f0abfc;box-shadow:0 0 24px #d879ff,0 0 75px #9333ea,inset 0 0 28px #f5d0fe88;animation:rg-loading-pulse 2.2s ease-in-out infinite}
+.rg-loading-orbit{position:absolute;border:2px solid #d879ff;border-radius:50%;box-shadow:0 0 14px #c084fc;transform-style:preserve-3d}
+.rg-loading-orbit-a{width:210px;height:82px;transform:rotate(-24deg);border-left-color:transparent;border-right-color:#f0abfc;animation:rg-loading-orbit-a 4.8s linear infinite}
+.rg-loading-orbit-b{width:190px;height:105px;transform:rotate(42deg);border-top-color:#fff;border-bottom-color:transparent;animation:rg-loading-orbit-b 6s linear infinite}
+.rg-loading-spark{position:absolute;right:4px;top:16px;color:#f5d0fe;font-size:25px;text-shadow:0 0 16px #e879f9;animation:rg-loading-twinkle 1.8s ease-in-out infinite}
+.rg-loading-wave{height:38px;display:flex;align-items:center;gap:5px;margin:2px 0 24px}
+.rg-loading-wave i{display:block;width:4px;height:12px;border-radius:5px;background:linear-gradient(#f0abfc,#9333ea);box-shadow:0 0 10px #c084fc;animation:rg-loading-wave .72s ease-in-out infinite alternate}
+.rg-loading-wave i:nth-child(3n){animation-delay:.2s}.rg-loading-wave i:nth-child(2n){animation-delay:.38s}.rg-loading-wave i:nth-child(4n){animation-delay:.52s}
+.rg-loading-title{font-size:13px;letter-spacing:5px;font-weight:800;color:#f5d0fe;text-shadow:0 0 15px #c084fc}
+.rg-loading-caption{margin-top:9px;font-size:12px;color:#bda3d4}
+.rg-loading-track{width:170px;height:3px;margin-top:28px;overflow:hidden;border-radius:5px;background:#ffffff20}
+.rg-loading-track i{display:block;width:45%;height:100%;border-radius:5px;background:linear-gradient(90deg,#9333ea,#f0abfc);box-shadow:0 0 12px #e879f9;animation:rg-loading-progress 1.5s ease-in-out infinite}
+.rg-loading-status{margin-top:12px;color:#9e83b5;font-size:10px;letter-spacing:.5px}
+@keyframes rg-loading-orbit-a{to{transform:rotate(336deg)}}@keyframes rg-loading-orbit-b{to{transform:rotate(-318deg)}}
+@keyframes rg-loading-pulse{50%{transform:scale(1.07);box-shadow:0 0 34px #e879f9,0 0 95px #9333ea,inset 0 0 32px #fff8}}
+@keyframes rg-loading-twinkle{50%{opacity:.25;transform:scale(.7) rotate(90deg)}}
+@keyframes rg-loading-wave{to{height:34px}}@keyframes rg-loading-progress{0%{transform:translateX(-110%)}100%{transform:translateX(340%)}}
+@keyframes rg-loading-stars{to{transform:translate3d(-25px,20px,0)}}
+
+/* RG Project 2: separate in-app orbital treatment */
+.rg-header-orbit{position:relative;width:46px;height:46px;display:grid;place-items:center;flex-shrink:0}
+.rg-header-orbit::before,.rg-header-orbit::after{content:"";position:absolute;inset:-3px;border:1px solid #d879ff99;border-radius:50%;pointer-events:none;box-shadow:0 0 10px #a855f766;animation:rg-header-ring 7s linear infinite}
+.rg-header-orbit::after{inset:-7px;border-color:#e879f955;transform:rotateX(65deg);animation:rg-header-ring 10s linear infinite reverse}
+.rg-header-orbit .brand-orb{position:relative;z-index:1;width:38px;height:38px;font-size:14px}
+.core-ring{border-width:1.5px;filter:drop-shadow(0 0 5px #c084fc88)}
+.core-wrap .ring-one{width:180px;height:180px;border:1px solid #d879ff99;border-left-color:transparent;border-bottom-color:#f0abfc;animation:rg-orbit-one 9s linear infinite}
+.core-wrap .ring-two{width:194px;height:194px;border:1px solid #a855f777;border-top-color:#f5d0fe;border-right-color:transparent;transform:rotate(35deg);animation:rg-orbit-two 13s linear infinite}
+.core-wrap .core-orb::before{content:"";position:absolute;inset:-19px;border-radius:50%;border:1px solid #e879f955;box-shadow:0 0 25px #a855f755;pointer-events:none}
+@keyframes rg-header-ring{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.rg-loading-screen *,.rg-header-orbit::before,.rg-header-orbit::after,.core-ring,.core-orb::after{animation-duration:12s!important;transition:none!important}}
