@@ -163,11 +163,20 @@ export default {
 
       if (request.method === "DELETE") {
         const id = url.searchParams.get("id") || "";
-        if (!id) return Response.json({ error: "Missing id" }, { status: 400, headers });
-        await env.MEMORIES_DB.prepare(
+        if (!id) return Response.json({ ok: false, deleted: false, error: "Missing id" }, { status: 400, headers });
+        const result = await env.MEMORIES_DB.prepare(
           "DELETE FROM memories WHERE id=? AND owner_id=?"
         ).bind(id, resolvedOwner).run();
-        return Response.json({ ok: true }, { headers });
+        if (!result.meta || result.meta.changes !== 1) {
+          return Response.json({ ok: false, deleted: false, error: "Memory not found" }, { status: 404, headers });
+        }
+        const remaining = await env.MEMORIES_DB.prepare(
+          "SELECT id FROM memories WHERE id=? AND owner_id=?"
+        ).bind(id, resolvedOwner).first();
+        if (remaining) {
+          return Response.json({ ok: false, deleted: false, error: "Deletion could not be verified" }, { status: 500, headers });
+        }
+        return Response.json({ ok: true, deleted: true, id }, { headers });
       }
 
       return Response.json({ error: "Method not allowed" }, { status: 405, headers });
