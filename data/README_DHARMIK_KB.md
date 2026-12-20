@@ -45,3 +45,10 @@ Top-level shape:
 - Run: python backend/validate_dharmik_kb.py. It checks JSON parsing, unique IDs, unique normalized question/keyword keys, and in-memory exact-lookup timing.
 - CI now runs this validator and triggers on data/** changes.
 - SQLite migration guidance: keep JSON while the dataset remains read-only and loaded once into a Python dictionary. Reassess around 10,000–25,000 entries or sooner if startup/RSS measurements become material, or if incremental edits, admin CRUD, filtering, source metadata or concurrent curation are introduced. SQLite FTS is not a replacement for exact matching; retain a unique normalized-key table/index and use FTS only as an optional discovery layer.
+## Batch 2 — 2026-12-20
+
+- Expanded the KB from 220 to **400 entries** (+180 new records; IDs `dh-221` through `dh-400`).
+- New records carry a Hindi question plus Hinglish and English aliases and a concise answer.
+- Added coverage for Gita chapter titles and concepts, Ramayana Kandas and characters, Mahabharata relationships, Vedangas, selected Upanishad-Veda affiliations, Puranas, deity attributes, Jyotirlinga and pilgrimage locations, festivals, vrat and common Hindu concepts.
+- Answers use cautious qualifiers for traditions that vary (for example, Baidyanath/Nageshwar identifications, Hanuman's parentage, regional festival dates and avatar lists).
+- Batch 2 is on `feature/rg-smart-auto-memory`; GitHub Actions run #403 (`50614111270`) is currently validating unit tests, duplicate-key/JSON/lookup checks and Staging E2E. Do not mark PASS until all jobs complete.
