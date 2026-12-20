@@ -813,3 +813,12 @@ The owner has approved proceeding with the next RG product work, including secur
 - CI and Render deployment verification for these exact commits: pending at handoff update time. Do not claim PASS or Live until the corresponding workflow and Render deployment report success.
 - Live provider/token test for one greeting and one normal question: not performed by connector tools in this pass. Do not infer provider usage or token counts from code alone.
 - Safety boundary: do not merge to `main` or deploy Production without separate explicit approval.
+
+### Verification update — 2026-12-20
+
+- GitHub Actions Run #361 (`50610091064`) for Staging frontend commit `10b5d1449898d6b286cca025959f16a22092801d`: **SUCCESS**.
+- Jobs all completed successfully: `backend-tests` (including Python unit tests and frontend JavaScript syntax check), `staging-memory-crud`, and `staging-account-e2e`.
+- Render Staging frontend deploy `dep-dcjqbfnf3r2c738u1sfg` for commit `10b5d1449898d6b286cca025959f16a22092801d`: **LIVE**.
+- Manual visual interaction test of eye icon on Android/browser is still pending; automated CI confirms syntax and existing backend/account tests, not visual click behavior.
+- Live chat test for one greeting and one normal question, including real provider and token usage, remains **not performed**. Render request log query returned no matching records; connector actions available here do not issue authenticated POST chat requests or expose the response token_usage field. User can send the two messages in Staging and share the returned usage values/screenshots for verification.
+- BYOK remains deferred; no secrets were created or modified.
