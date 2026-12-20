@@ -798,3 +798,18 @@ The owner has approved proceeding with the next RG product work, including secur
 - Smart routing test in `backend/test_ai_router.py` confirms Gemini is attempted first when requested. The live provider free quotas remain provider-controlled; the backend falls back to the other configured free provider and returns HTTP 503 if neither is usable.
 - Deployment confirms the backend release is live. A direct `/api/health` request through the available web inspection path was not accessible, so do not claim a separate external health endpoint check. No dedicated live chat request has yet measured actual prompt-token deltas.
 - Current branch implementation tip: `d67cd098da5d40e48adfd1fa34558c08b1adf4fe`. Part 1 only. Part 2 not started.
+
+## 2026-12-20 — RG Account Password Eye (Staging only)
+
+- User-approved scope: add a show/hide password control inside the RG Account modal on `feature/rg-smart-auto-memory`.
+- Implemented an inline eye icon button inside the password field. It toggles the password input between `type=password` and `type=text`, updates accessible `aria-label` and `aria-pressed`, and does not change authentication request behavior.
+- Added focused responsive styles; did not touch RG Menu, Direct Action Icons, chat behavior, account API, or Orb animation rules.
+- Updated the service-worker shell cache from `rg-shell-v33` to `rg-shell-v35` so Staging clients can receive the updated frontend assets.
+- Staging commits:
+  - `fcb78387bdf061db36d05f7b44024ed77cb17819` — password visibility control in `frontend/app.js`.
+  - `1f0ac99e364d69b14fbc754b8bfd123904a0b003` — account eye-button styles in `frontend/style.css`.
+  - `10b5d1449898d6b286cca025959f16a22092801d` — service-worker cache refresh.
+- BYOK remains intentionally deferred. No encryption secret, provider key, or new paid API was configured. `ALLOW_PAID_API=false` remains unchanged.
+- CI and Render deployment verification for these exact commits: pending at handoff update time. Do not claim PASS or Live until the corresponding workflow and Render deployment report success.
+- Live provider/token test for one greeting and one normal question: not performed by connector tools in this pass. Do not infer provider usage or token counts from code alone.
+- Safety boundary: do not merge to `main` or deploy Production without separate explicit approval.
