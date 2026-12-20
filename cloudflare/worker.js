@@ -115,7 +115,7 @@ export default {
       }
     }
     const owner = url.searchParams.get("owner_id") || "";
-    if (!/^[a-fA-F0-9]{64}$/.test(owner)) {
+    if (url.pathname !== "/auto-cache" && !/^[a-fA-F0-9]{64}$/.test(owner)) {
       return Response.json({ error: "Invalid owner_id" }, { status: 400, headers });
     }
 
