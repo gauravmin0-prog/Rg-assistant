@@ -1,15 +1,16 @@
 # RG Assistant — Complete Project Handoff (Hindi)
 
-> Last inspected: 2026-12-19. This document is a code-and-operations handoff, not a claim that every feature is production-ready. It describes the repository branch `feature/rg-persistent-memory` as inspected. Re-check live services before changing anything.
+> Last inspected: 2026-12-20. This is the master project handoff and consolidated roadmap, not a claim that every feature is production-ready. Current development is on `feature/rg-smart-auto-memory`, built on the persistent-memory work. Re-check live services and commit SHAs before changing anything.
 
 ## 1. Project identity
 
 - Project: **RG Assistant 2.0 / RG Premium 2.1**
 - Repository: https://github.com/gauravmin0-prog/Rg-assistant
 - Default branch: `main`
-- Active development branch inspected: `feature/rg-persistent-memory`
-- Documentation branch: `docs/rg-project-handoff`
-- Open pull request: [PR #2 — Add Cloudflare-backed persistent memory](https://github.com/gauravmin0-prog/Rg-assistant/pull/2)
+- Active development branch: `feature/rg-smart-auto-memory`
+- Documentation branch / master handoff: `docs/rg-project-handoff`
+- Open pull requests: [PR #2 — Add Cloudflare-backed persistent memory](https://github.com/gauravmin0-prog/Rg-assistant/pull/2) and [PR #3 — Add context-aware automatic smart memory](https://github.com/gauravmin0-prog/Rg-assistant/pull/3)
+- PR #2 and PR #3 were both observed open and in Draft state on 2026-12-20; PR #3 targets PR #2's feature branch, not `main`.
 - Product goal: mobile-first Hindi/Hinglish personal AI assistant, with a gentle feminine RG persona, voice, image generation, skills, Python Lab, and persistent user memory.
 
 ## 2. Important safety rules — read first
@@ -182,7 +183,7 @@ Image generation is implemented separately in `backend/main.py`; it prefers Gemi
 7. API response includes `memory_saved` so the UI/model can be honest.
 
 ### Important implementation note
-The explicit remember regex currently recognizes several Hindi and English endings. The specific phrase `save kar lo` / `isko permanent memory me save kar lo` was found not to match at the last code inspection. Do not assume all Hinglish phrasings are supported; add extraction tests and extend matching carefully.
+The explicit remember regex currently recognizes several Hindi and English endings. The earlier `save kar lo` / `isko permanent memory me save kar lo` recognition gap was addressed on the smart-memory development branch. The screenshot-backed update reports new Hinglish recognition and GitHub tests passing. The backend also added a post-save D1 read-back check requiring the same ID and memory text before reporting success. This is a code/CI status, not yet proof of a complete live end-to-end test in RG; perform the staging save/read/delete/recall checks listed in the current roadmap before merge.
 
 ### Admin-route identity caveat
 The admin `/api/memory` endpoints currently accept a parameter named `session_id` and hash it, while normal chat memory uses `user_id`. Review this before building a memory management UI; ensure admin operations use the same canonical owner identity as chat.
@@ -222,9 +223,9 @@ The Manish memory was confirmed stored in D1. This proves insertion, not yet a c
 
 Known services from project operations (re-check before acting):
 - Production backend: `rg-assistant-api`, service ID `srv-dch8022vcj2c73a81h1g`, branch `main`.
-- Staging backend: `rg-assistant-api-staging`, service ID `srv-dcikv16gekts73fd8nrg`, branch `feature/rg-persistent-memory`, root directory `backend`.
+- Staging backend: `rg-assistant-api-staging`, service ID `srv-dcikv16gekts73fd8nrg`, currently configured to branch `feature/rg-smart-auto-memory`, root directory `backend`.
 - Staging backend URL: https://rg-assistant-api-staging.onrender.com
-- Staging frontend: `rg-assistant-web-staging`, service ID `srv-dcilummk1f9s73cf4f7g`, branch `feature/rg-persistent-memory`, root directory `frontend`.
+- Staging frontend: `rg-assistant-web-staging`, service ID `srv-dcilummk1f9s73cf4f7g`, currently configured to branch `feature/rg-smart-auto-memory`, root directory `frontend`.
 - Staging frontend URL: https://rg-assistant-web-staging.onrender.com
 - Production API URL: https://rg-assistant-api.onrender.com
 - Render workspace ID: `tea-dch7uess728c73c720n0`.
@@ -249,14 +250,14 @@ Known services from project operations (re-check before acting):
 - Runs `python -m compileall -q .`
 - Runs `python -m pytest -q tests/test_coding_engine.py`
 
-CI definitions exist in the branch. This document does not assert that the latest run passed; check the Actions tab for the exact current commit and status.
+CI definitions exist in the branch. On 2026-12-20, the owner-provided screenshots and repository status review reported both GitHub Actions workflows passing for the smart-memory development work. Before relying on this for a later commit, re-check the exact commit's Actions runs. A passing CI suite is not a substitute for live staging tests.
 
 ## 13. Current deployment / PR safety state
 
-- PR #2 is open at the time it was inspected. It is titled “Add Cloudflare-backed persistent memory for RG”.
-- PR description says staging validation is required for memory save, read, delete and chat recall before merge.
-- Keep PR unmerged until the owner explicitly approves after staging checks.
-- Last known feature branch commit when inspected: `caa62538bfc5ba5cfc6c40ce54d09fc8f7957570`.
+- PR #2 is open and Draft: “Add Cloudflare-backed persistent memory for RG”; head `feature/rg-persistent-memory`, head SHA `caa62538bfc5ba5cfc6c40ce54d09fc8f7957570`, base `main`.
+- PR #3 is open and Draft: “Add context-aware automatic smart memory”; head `feature/rg-smart-auto-memory`, head SHA `6db04dab5c3fb59a0fce9a8f45cb1080fc6c068d`, base `feature/rg-persistent-memory`.
+- The repository default `main` was observed at `107d2e810e209a05f5a3d6ed4777d02aede40280` (2026-12-18); neither PR had been merged at the time of review.
+- Keep both PRs unmerged until staging validation is complete and Gaurav explicitly approves.
 - The docs branch is intentionally separate and should not auto-deploy to Render.
 
 ## 14. Environment variable checklist (names only; values must remain secret)
@@ -281,11 +282,14 @@ Never paste secret values into GitHub, screenshots or chat. Set them only in the
 ## 15. Known gaps / next work — prioritized
 
 ### P0 — before merging memory work
-1. Test Manish memory recall in a new chat on the same browser.
-2. Test memory read and delete using the correct canonical user identity.
-3. Fix admin memory route identity mismatch (`session_id` vs `user_id`) with tests.
-4. Add Hinglish extraction support for `isko permanent/parmanent memory me save kar lo` and `save kar lo`.
-5. Check staging logs and CI results. Keep production untouched until approval.
+1. Run a real staging test for Hinglish explicit save phrases including `save kar lo`, `isko permanent memory me save kar lo`, and spelling variants.
+2. Confirm the save response is only successful after the Worker/D1 read-back returns the same memory ID and exact text for the same owner.
+3. Test memory recall in a fresh chat on the same browser; verify the saved memory is injected for the same stable user ID.
+4. Test memory list/read and delete with the canonical owner identity; confirm deletion cannot affect another user's records.
+5. Resolve and test the admin memory identity mismatch (`session_id` vs `user_id`) before building a memory manager.
+6. Inspect staging logs for errors without exposing secrets; verify backend health and frontend-to-backend connectivity.
+7. Re-check GitHub Actions on the exact current head commit. Keep PR #2 and PR #3 unmerged until Gaurav approves.
+8. Confirm no production service, `main` branch, production database, or production secrets were changed.
 
 ### P1 — account and cross-device continuity
 1. Add a secure sign-in/account identity system; browser localStorage ID is not a cross-device identity.
@@ -329,13 +333,7 @@ Never paste secret values into GitHub, screenshots or chat. Set them only in the
 
 ## 17. Last known next step
 
-Do not start a new feature immediately. First perform a read-only status check of:
-- current branch and PR #2 status,
-- latest CI checks,
-- staging frontend and backend deploy status,
-- D1 memory recall in a new chat.
-
-Then report the evidence and ask Gaurav before any production or merge action.
+Do not start a new feature immediately. First perform the P0 staging validation in section 15, beginning with the backend health check and a controlled Hinglish memory save/read-back test. Do not repeat the test until the latest deployment is confirmed Live. Then test fresh-chat recall, read/list, and delete. Report actual evidence and ask Gaurav before any merge or production action.
 
 ## 18. Approved change-record workflow
 
@@ -428,3 +426,105 @@ Important deployment boundary:
 - These Worker changes are source-only at this stage. The live Worker and production D1 have NOT been changed. Do not deploy this Worker code directly to production until a separate staging Worker + staging D1 are provisioned and tested.
 - The Worker endpoint's POST duplicate guard checks exact case-insensitive trimmed text. Near-duplicate detection remains in the backend; simultaneous identical requests could still race because the production table currently has no unique expression index.
 - Before production rollout, validate POST exact duplicate, PUT same-owner update, PUT wrong-owner rejection, DELETE owner isolation, and backend scenario tests against staging resources.
+
+
+## 21. Current verified project snapshot — 2026-12-20
+
+This section supersedes older operational notes where they conflict. It records only what was observed or reported in the owner-provided screenshots and the live repository/Render checks performed on 2026-12-20.
+
+### Development and GitHub
+- Current smart-memory PR head: `6db04dab5c3fb59a0fce9a8f45cb1080fc6c068d` on `feature/rg-smart-auto-memory`.
+- PR #2: open, Draft, not merged; branch `feature/rg-persistent-memory`; base `main`.
+- PR #3: open, Draft, not merged; branch `feature/rg-smart-auto-memory`; base `feature/rg-persistent-memory`.
+- Default `main` head observed: `107d2e810e209a05f5a3d6ed4777d02aede40280`.
+- Owner-provided screenshots show the Hinglish save recognition and D1 read-back verification changes, and report both GitHub Actions tests passing. The repository review also found both CI workflows successful for the smart-memory work. Re-check exact commit status before future release decisions.
+
+### Staging services and latest observed deployments
+- Render frontend service `rg-assistant-web-staging` is configured on `feature/rg-smart-auto-memory`; service is not suspended. Its latest observed deployment was Live at commit `3a6593dce22d1212dc3b8446f8236f69b7823649` (2026-12-19).
+- Render backend service `rg-assistant-api-staging` is configured on `feature/rg-smart-auto-memory`; service is not suspended. Its latest observed deployment was Live at commit `1d109b773594c70ee6502e3fca5aff5ee668673e` (2026-12-20).
+- The PR #3 head SHA `6db04da...` differs from the latest observed backend deployed SHA `1d109b7...`; therefore do not assume the full latest PR head is already deployed. Re-check deployment history and health endpoint before testing.
+- Staging URLs: frontend https://rg-assistant-web-staging.onrender.com ; backend https://rg-assistant-api-staging.onrender.com.
+- No production deployment, merge, or main-branch change was performed as part of this review/update.
+
+### Smart-memory changes reported in the latest work
+- Add recognition for Hinglish save instructions that were previously not reliably treated as explicit persistent-memory commands.
+- Separate factual content from the instruction phrase before saving.
+- Add a post-save verification: backend reads the record back from D1 and only reports successful save when the same ID and exact text are returned.
+- Add tests for this behavior.
+- These are implementation/CI claims; staging end-to-end save, recall, list and delete still require direct verification.
+
+## 22. Consolidated RG backlog — master checklist
+
+The following is the authoritative outstanding-work list. Mark an item complete only after implementation and actual verification. Do not delete unfinished items; move completed work to the completed changelog with commit and test evidence.
+
+### P0 — Persistent memory release blockers
+- [ ] Confirm the exact latest smart-memory commit is deployed to both staging services; reconcile PR head SHA with Render deployment SHAs.
+- [ ] Check backend `/api/health` and frontend-to-backend connectivity on staging.
+- [ ] Test Hinglish save phrases: `save kar lo`, `isko permanent memory me save kar lo`, and common spelling variants.
+- [ ] Confirm the factual memory text is stored without the instruction words.
+- [ ] Confirm backend D1 read-back returns the same record ID and exact text before success is shown.
+- [ ] Start a fresh chat in the same browser and verify the saved memory is recalled for the same stable user ID.
+- [ ] Verify memory list/read uses the same canonical owner identity as normal chat memory.
+- [ ] Verify delete removes only the selected user's intended memory and does not affect another owner; test owner isolation.
+- [ ] Fix and test the admin-route `session_id` versus `user_id` identity mismatch.
+- [ ] Review staging logs and errors with all tokens, keys and private memory content redacted.
+- [ ] Re-run both GitHub Actions workflows on the exact candidate commit.
+- [ ] Complete staging evidence review, then ask Gaurav before merging either PR. Do not merge automatically.
+
+### P1 — Identity, accounts and continuity
+- [ ] Design secure sign-in/account identity; current stable ID is browser-local localStorage and is not cross-device authentication.
+- [ ] Introduce server-issued authenticated user IDs and enforce authorization on every memory operation.
+- [ ] Define safe memory export/import with explicit consent and ownership validation.
+- [ ] Decide on durable chat-history storage; current SQLite at `/tmp/rg_memory.db` may be lost on ephemeral Render restarts/redeploys.
+- [ ] Define backup, restore, retention and user-requested deletion procedures.
+- [ ] Decide whether and how account identity can be linked across Android, desktop and browsers.
+
+### P1 — Security, reliability and operations
+- [ ] Replace wildcard CORS with explicit allowed origins.
+- [ ] Add authentication/authorization, rate limits, abuse controls and per-user quotas.
+- [ ] Review memory endpoints and owner isolation; do not treat a browser-generated ID as authentication.
+- [ ] Review public `/api/cloudflare-check` behavior and restrict sensitive diagnostics.
+- [ ] Add structured redacted logs, provider health checks, alerting and safe error reporting.
+- [ ] Pin dependencies and add dependency/security scanning.
+- [ ] Document rollback steps for frontend, backend, Worker and D1 schema changes.
+- [ ] Verify secret rotation and ensure no secrets or private user data enter this public repository.
+
+### P1 — AI quality and provider operations
+- [ ] Verify Groq primary and Gemini fallback behavior with real staging configuration, without exposing keys.
+- [ ] Verify rate-limit cooldowns, timeouts and safe fallback messages.
+- [ ] Confirm the paid API prohibition remains enforced unless Gaurav explicitly changes the policy.
+- [ ] Verify image generation, speech/ElevenLabs and Tavily search independently; do not claim availability until tested.
+- [ ] Add provider usage limits, observability and free-tier quota handling.
+
+### P2 — Android, PWA and voice
+- [ ] Add valid PWA icons; manifest currently has an empty icons array.
+- [ ] Review service-worker cache versioning and offline update behavior.
+- [ ] Test installability, offline shell, permissions, speech and network recovery on real Android devices.
+- [ ] Decide on TWA/native wrapper, signing, privacy policy, store listing and Play Console release before calling it a Play Store app/APK.
+- [ ] Test voice input/output and ElevenLabs configuration across supported devices/browsers.
+
+### P2 — Product features and user experience
+- [ ] Build a user-facing memory manager (view, edit, delete, export) only after identity and authorization are fixed.
+- [ ] Add safe file upload/download and document storage workflows.
+- [ ] Add automated end-to-end tests for chat, voice, image generation, memory and connection recovery.
+- [ ] Continue UI/accessibility/mobile polish and test on low-end Android devices.
+- [ ] Document feature flags and staged rollout/rollback for user-facing features.
+
+### P2 — Coding Engine and developer tools
+- [ ] Continue from the Coding Engine policy foundation; it is not yet a full autonomous code runner.
+- [ ] Design an isolated execution environment outside the FastAPI web process; never execute user code inside the web server.
+- [ ] Define workspace isolation, filesystem/network restrictions, resource limits, timeout, audit log and approval gates.
+- [ ] Add backup-first patch workflow, diff review, tests and explicit approval before repository writes.
+- [ ] Add GitHub integration for branch/PR workflows with least privilege; no automatic merge or production deployment.
+- [ ] Test Python Lab iframe isolation and document its browser-side limitations.
+
+### Project governance — always required
+- [ ] Keep production `main` and production Render services untouched unless Gaurav explicitly approves a specific action.
+- [ ] Keep code work on a development/staging branch; use the docs branch for handoff-only updates to avoid staging auto-deploy.
+- [ ] Every approved behavior change must update relevant source/config/test/docs files, run the appropriate tests, and record actual results.
+- [ ] For each significant change, record date, branch, commit SHA, PR, changed files, tests, deployment SHA and remaining caveats here.
+- [ ] Never mark an unrun test, unverified deployment or unconfirmed D1 write as successful.
+
+## 23. Change log — handoff maintenance
+
+- 2026-12-20: Updated the master handoff to reflect the Hinglish explicit-save recognition work, D1 post-save read-back verification, reported passing GitHub tests, PR #2/#3 status, current smart-memory branch, current staging service branch configuration and latest observed Render deployment SHAs. Added a consolidated P0/P1/P2 backlog. This documentation update does not modify application code, merge a PR, or deploy production.
