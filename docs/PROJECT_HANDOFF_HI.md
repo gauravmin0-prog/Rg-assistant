@@ -127,3 +127,13 @@
 - Backend sends PUT only for the selected existing ID. Explicit update requests never silently fall back to POST/INSERT.
 - Backend now accepts an update as successful only when the Worker response confirms `ok=true`, `updated=true`, and the same memory ID`.
 - Staging branch only. CI, Render Staging deployment, and a live authenticated update/read-back test are pending. `main` and Production remain untouched.
+
+
+## Explicit Persistent Memory Delete Reliability (2026-12-20)
+- Added an explicit-delete mode to the memory selector. It may select only an exact existing memory ID returned by the current user's owner-scoped memory list; unknown IDs and ambiguous/no-match results are rejected.
+- Chat requests that explicitly ask to delete/forget a memory bypass ordinary automatic memory extraction, preventing the deletion request itself from being saved as a new memory.
+- Backend calls the owner-scoped Worker DELETE endpoint and requires an explicit `ok=true`, `deleted=true`, and matching ID response.
+- Backend then reloads the user's persistent memories and confirms that exact ID is absent before allowing RG to say deletion succeeded.
+- Cloudflare Worker DELETE now checks that exactly one row was deleted and performs a read-back query. It returns success only when the row is absent; missing/non-owner IDs return a failure.
+- Added unit tests for accepted exact-ID deletion and rejection of an unknown ID.
+- Code is committed to `feature/rg-smart-auto-memory` only. Automated tests, Worker Staging deployment, Render Staging deployment, and a real RG chat deletion test must pass before calling this end-to-end verified. `main` and Production remain untouched.
