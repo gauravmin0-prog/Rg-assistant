@@ -573,19 +573,19 @@ def _explicit_memory_save_text(msg: str):
     # Common Hinglish construction: "RG-2026 ko meri Persistent Memory mein
     # permanently remember karo". Capture the fact, not the instruction wrapper.
     persistent_remember_match = re.search(
-        r"(?P<fact>.+?)\\s+(?:ko\\s+)?(?:meri\\s+)?(?:persistent\\s+)?"
-        r"(?:user\\s+)?(?:memory|मेमोरी)\\s*(?:में|मे|me)\\s*"
-        r"(?:permanently\\s+)?remember\\s*(?:karo|karna|kar\\s+lo|kar\\s+do)?[.!।]*$",
+        r"(?P<fact>.+?)\s+(?:ko\s+)?(?:meri\s+)?(?:persistent\s+)?"
+        r"(?:user\s+)?(?:memory|मेमोरी)\s*(?:में|मे|me)\s*"
+        r"(?:permanently\s+)?remember\s*(?:karo|karna|kar\s+lo|kar\s+do)?[.!।]*$",
         msg, re.I
     )
     remember_match = re.search(
-        r"(?:इसे(?:\\s+भी)?|यह|ये)?\\s*(?:(?:हमेशा|सदा)(?:\\s+ही)?\\s+)?"
-        r"(?:याद\\s*रखना|याद\\s*रखो|याद\\s*कर\\s*लेना|remember\\s+(?:this|that)|save\\s+(?:this|it))\\s*[.!।]*$",
+        r"(?:इसे(?:\s+भी)?|यह|ये)?\s*(?:(?:हमेशा|सदा)(?:\s+ही)?\s+)?"
+        r"(?:याद\s*रखना|याद\s*रखो|याद\s*कर\s*लेना|remember\s+(?:this|that)|save\s+(?:this|it))\s*[.!।]*$",
         msg, re.I
     )
     persistent_save_match = re.search(
-        r"(?:इसे|इसको|यह|ये)?\\s*(?:मेरी\\s+)?(?:persistent\\s+)?(?:user\\s+)?"
-        r"(?:memory|मेमोरी)\\s*(?:में|मे|me|को)?\\s*(?:save|सेव)\\s*(?:करो|करना|कर\\s+दो|कर\\s+दें|कर\\s+दीजिए)?",
+        r"(?:इसे|इसको|यह|ये)?\s*(?:मेरी\s+)?(?:persistent\s+)?(?:user\s+)?"
+        r"(?:memory|मेमोरी)\s*(?:में|मे|me|को)?\s*(?:save|सेव)\s*(?:करो|करना|कर\s+दो|कर\s+दें|कर\s+दीजिए)?",
         msg, re.I
     )
     match = persistent_remember_match or remember_match or persistent_save_match
@@ -593,8 +593,8 @@ def _explicit_memory_save_text(msg: str):
         return None
     memory_text = (persistent_remember_match.group("fact") if persistent_remember_match else msg[:match.start()])
     memory_text = memory_text.strip(" ,.!।-")
-    memory_text = re.sub(r"^(?:इसे|इसको|यह|ये)\\s+", "", memory_text, flags=re.I).strip()
-    memory_text = re.sub(r"^(?:please\\s+)?(?:मुझे\\s+)?(?:याद\\s+रखना\\s+कि|remember\\s+that)\\s*", "", memory_text, flags=re.I).strip()
+    memory_text = re.sub(r"^(?:इसे|इसको|यह|ये)\s+", "", memory_text, flags=re.I).strip()
+    memory_text = re.sub(r"^(?:please\s+)?(?:मुझे\s+)?(?:याद\s+रखना\s+कि|remember\s+that)\s*", "", memory_text, flags=re.I).strip()
     return memory_text[:2000] or None
 
 
