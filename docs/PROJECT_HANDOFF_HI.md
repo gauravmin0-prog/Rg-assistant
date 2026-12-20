@@ -242,3 +242,34 @@
 - This is a Staging-branch change only. No Production files, Worker deployment, Render deployment, or D1 records were changed by this commit.
 - Required verification: frontend syntax/CI; inspect Worker source/target identity behavior; test first login link, repeat login no-op, second browser/device link, existing linked identity failure handling, then authenticated Persistent Memory Save → fresh GET → new chat Read. Confirm owner isolation across two separate accounts. Keep `ALLOW_PAID_API=false`.
 - Do not claim the issue fixed until Staging deploy and real account-scoped E2E tests pass.
+
+
+## Phase 03 — D1 Auto-Cache & Zero-Token Hit COMPLETE (2026-12-20)
+
+### Root-cause investigation
+- Backend cloudflare_auto_cache_request("GET", msg) already runs after Fixed Reply/Dharmik KB checks and before calculator/context/provider routing. A cache hit returns immediately; the Gemini/Groq provider is not called.
+- Backend and Worker use exact normalized-key lookup: Python normalizes the incoming question with normalize_universal_question() and sends it as /auto-cache?key=...; Worker performs an exact D1 lookup on normalized_key.
+- The failing CI fixture was seeding the raw question japan ki rajdhani kya hai ci<run> as if it were already normalized. The backend removes wrapper wording such as kya hai, so its lookup key was japan ki rajdhani ci<run>; the fixture's D1 key did not match.
+- Compared backend/main.py at the old Render Staging deployment commit 951b5af and Feature Branch commit f264fa1: both resolve to the same file blob SHA ec4f0aa26fb4ddd0254aecdcb888871a31d0a87a. Therefore the cache GET lookup and its pre-provider ordering were already present in the old deployed backend; the commit lag was not the cause of this exact miss.
+- Render Staging exposes the required environment variable names RG_MEMORY_API_URL and RG_MEMORY_API_KEY. Render does not reveal secret values through this audit. The CI Worker write/read and live Staging chat test prove the configured Staging route/key pair works, without exposing the secret.
+
+### Minimal fixes — test harness only
+- Updated cloudflare/test_auto_cache.mjs to keep the natural raw chat question separate from the canonical normalized D1 key. It now seeds the key that the backend normalizer actually produces and then submits the raw question through Staging /api/chat.
+- Corrected the test script's trailing-slash URL trimming regex.
+- Made the Staging Account E2E test retry-safe for its second test account as well as the first; a retry after an earlier partial run now logs into the already-created run-scoped account instead of failing on duplicate email.
+- No backend chat logic or Worker code was changed for this fix; no unrelated RG features were touched.
+
+### Staging deployment and verification
+- Render Staging API service rg-assistant-api-staging is Live on deployment dep-dcjtm23tqb8s73f7nsj0, commit 4a23ed77c9ce77122769b6df2c2f0d2e8869deb5 (Feature Branch). This deployment includes the already-present D1 lookup implementation. The later 49a8b96 commit changes only the CI workflow retry handling; it does not change backend runtime code.
+- GitHub Actions workflow RG Backend Tests #487, run ID 50632849019, head commit 49a8b96fc03b7913034465d3245a5ae3d64697ee: SUCCESS.
+- All five workflow jobs passed: Backend Tests, Staging Account E2E, Staging Memory CRUD, Staging Identity Security, and Staging D1 Auto-Cache.
+- D1 Auto-Cache job explicitly verified a fresh Staging /api/chat request returns cached=true, cache_source=auto_cache, the exact stored reply, and token_usage.total_tokens=0. Log confirmation: PASS: D1 persists across fresh-client/restart simulation and Staging chat returns the answer with 0 tokens.
+- Backend unit tests, Dharmik KB validation, frontend syntax, account isolation, memory CRUD, and four identity security checks all passed in the same workflow.
+- backend/ai_router.py still has ALLOW_PAID_API = False.
+
+### Safety and phase gate
+- All work remains on feature/rg-smart-auto-memory; main was not changed.
+- No Production deployment or Production Worker change was made.
+- ALLOW_PAID_API=false remains unchanged.
+- Phase 03 satisfies the rule: Phase complete → all tests PASS → handoff updated.
+- Next phase has not been started. Wait for the user's direction before touching any other feature.
