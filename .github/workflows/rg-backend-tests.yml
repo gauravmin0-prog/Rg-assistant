@@ -8,11 +8,13 @@ on:
       - "frontend/**"
       - "cloudflare/worker.js"
       - ".github/workflows/rg-backend-tests.yml"
+      - "docs/PROJECT_HANDOFF_HI.md"
   pull_request:
     paths:
       - "backend/**"
       - "cloudflare/worker.js"
       - ".github/workflows/rg-backend-tests.yml"
+      - "docs/PROJECT_HANDOFF_HI.md"
   workflow_dispatch:
 
 jobs:
