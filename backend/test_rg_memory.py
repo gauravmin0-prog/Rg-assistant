@@ -35,6 +35,34 @@ class AutomaticMemoryExtractionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result[0]["action"], "update")
         self.assertEqual(result[0]["existing_id"], "mem-786")
 
+    async def test_explicit_delete_accepts_only_exact_existing_id(self):
+        ai = AsyncMock(return_value={
+            "reply": '{"memories":[{"action":"delete","existing_id":"mem-123","memory":"User plans a test event","category":"event"}]}',
+            "fallback": False,
+        })
+        result = await extract_memory_candidates(
+            'Delete the memory "User plans a test event"',
+            [{"id": "mem-123", "memory": "User plans a test event"}],
+            ai,
+            force_delete=True,
+        )
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["action"], "delete")
+        self.assertEqual(result[0]["existing_id"], "mem-123")
+
+    async def test_explicit_delete_rejects_unknown_id(self):
+        ai = AsyncMock(return_value={
+            "reply": '{"memories":[{"action":"delete","existing_id":"other-user-id","memory":"Some memory","category":"event"}]}',
+            "fallback": False,
+        })
+        result = await extract_memory_candidates(
+            "Delete the wedding memory",
+            [{"id": "owned-id", "memory": "User plans a wedding"}],
+            ai,
+            force_delete=True,
+        )
+        self.assertEqual(result, [])
+
     async def test_keeps_user_report_attributed_and_passes_recent_context(self):
         ai = AsyncMock(return_value={
             "reply": '{"memories":[{"memory":"User reported that Sumit took money; user felt betrayed","category":"relationship"}]}',
