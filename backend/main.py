@@ -4,7 +4,7 @@ from contextlib import closing
 from urllib.parse import quote
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Header
+from fastapi import FastAPI, HTTPException, Header, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -22,8 +22,8 @@ except ImportError:
 load_dotenv()
 DB = os.getenv("DATABASE_PATH", "rg_memory.db")
 app = FastAPI(title="RG Assistant API")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False,
-                   allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=[os.getenv("RG_FRONTEND_ORIGIN", "https://rg-assistant-web-staging.onrender.com")], allow_credentials=True,
+                   allow_methods=["GET", "POST", "DELETE", "OPTIONS"], allow_headers=["Content-Type", "Authorization", "X-RG-Admin-Token"])
 
 def init_db():
     with closing(sqlite3.connect(DB)) as con:
@@ -511,6 +511,117 @@ async def tavily_search(query: str) -> str:
     except Exception as exc:
         print(f"Tavily search error: {type(exc).__name__}: {str(exc)[:300]}", flush=True)
         return "LIVE WEB SEARCH UNAVAILABLE: Search request failed. Do not invent current information."
+
+
+
+# Secure account proxy: the browser receives only an HttpOnly cookie, never the Worker token.
+class AccountCredentials(BaseModel):
+    email: str
+    password: str
+
+class AccountHistoryIn(BaseModel):
+    session_id: str
+    messages: list[dict]
+
+def _account_worker_config():
+    base=os.getenv("RG_MEMORY_API_URL","").strip().rstrip("/")
+    key=os.getenv("RG_MEMORY_API_KEY","").strip()
+    if not base or not key:
+        raise HTTPException(503,"Account service is not configured")
+    return base,key
+
+def _account_origin_check(request: Request):
+    allowed=os.getenv("RG_FRONTEND_ORIGIN","https://rg-assistant-web-staging.onrender.com").rstrip("/")
+    origin=(request.headers.get("origin") or "").rstrip("/")
+    if origin and origin != allowed:
+        raise HTTPException(403,"Request origin not allowed")
+
+async def _account_worker(path: str, method: str, *, payload=None, session_token="", admin=False):
+    base,key=_account_worker_config()
+    headers={"Authorization":"Bearer "+key}
+    if session_token: headers["X-RG-Session"]=session_token
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response=await client.request(method,base+path,headers=headers,json=payload)
+        try: data=response.json()
+        except ValueError: data={}
+        if response.status_code>=400:
+            detail=data.get("error","Account request failed") if isinstance(data,dict) else "Account request failed"
+            raise HTTPException(response.status_code,detail)
+        return data
+    except HTTPException: raise
+    except httpx.RequestError:
+        raise HTTPException(503,"Account service temporarily unavailable")
+
+def _cookie_token(request: Request):
+    token=request.cookies.get("rg_session","")
+    if not re.fullmatch(r"[A-Fa-f0-9]{64}",token):
+        raise HTTPException(401,"Please sign in")
+    return token
+
+def _set_account_cookie(response: Response, token: str):
+    response.set_cookie("rg_session",token,httponly=True,secure=True,samesite="none",
+                        max_age=60*60*24*30,path="/")
+
+@app.post("/api/auth/register")
+async def account_register(body: AccountCredentials, request: Request, response: Response):
+    _account_origin_check(request)
+    data=await _account_worker("/account/register","POST",payload={"email":body.email,"password":body.password})
+    token=data.pop("session_token",None)
+    if not token: raise HTTPException(502,"Account session was not issued")
+    _set_account_cookie(response,token)
+    return {"ok":True,"user":data.get("user")}
+
+@app.post("/api/auth/login")
+async def account_login(body: AccountCredentials, request: Request, response: Response):
+    _account_origin_check(request)
+    data=await _account_worker("/account/login","POST",payload={"email":body.email,"password":body.password})
+    token=data.pop("session_token",None)
+    if not token: raise HTTPException(502,"Account session was not issued")
+    _set_account_cookie(response,token)
+    return {"ok":True,"user":data.get("user")}
+
+@app.post("/api/auth/logout")
+async def account_logout(request: Request, response: Response):
+    _account_origin_check(request)
+    token=request.cookies.get("rg_session","")
+    if token:
+        await _account_worker("/account/logout","POST",session_token=token)
+    response.delete_cookie("rg_session",path="/",secure=True,httponly=True,samesite="none")
+    return {"ok":True}
+
+@app.get("/api/auth/me")
+async def account_me(request: Request):
+    return await _account_worker("/account/me","GET",session_token=_cookie_token(request))
+
+@app.get("/api/account/history")
+async def account_history_list(request: Request):
+    return await _account_worker("/account/history","GET",session_token=_cookie_token(request))
+
+@app.post("/api/account/history")
+async def account_history_save(body: AccountHistoryIn, request: Request):
+    _account_origin_check(request)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",body.session_id):
+        raise HTTPException(400,"Invalid chat session ID")
+    return await _account_worker("/account/history","POST",
+        payload={"session_id":body.session_id,"messages":body.messages[-100:]},
+        session_token=_cookie_token(request))
+
+@app.get("/api/account/history/{session_id}")
+async def account_history_read(session_id: str, request: Request):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",session_id): raise HTTPException(400,"Invalid chat session ID")
+    return await _account_worker("/account/history/"+quote(session_id,safe=""),"GET",session_token=_cookie_token(request))
+
+@app.delete("/api/account/history/{session_id}")
+async def account_history_delete(session_id: str, request: Request):
+    _account_origin_check(request)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",session_id): raise HTTPException(400,"Invalid chat session ID")
+    return await _account_worker("/account/history/"+quote(session_id,safe=""),"DELETE",session_token=_cookie_token(request))
+
+@app.get("/api/admin/users")
+async def account_admin_users(x_rg_admin_token: str = Header(default="")):
+    _require_memory_admin(x_rg_admin_token)
+    return await _account_worker("/account/users","GET")
 
 
 @app.get("/api/health")
