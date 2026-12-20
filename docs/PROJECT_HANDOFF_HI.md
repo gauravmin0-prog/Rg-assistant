@@ -705,3 +705,44 @@ The owner has approved proceeding with the next RG product work, including secur
 - Scope confirmation: only Staging was checked/tested. No changes or deployments were made to `main` or Production. No new feature was added during this re-test.
 - Result: **Staging Account E2E Security Test PASS**. The previous PBKDF2 error is cleared for this tested registration flow.
 - Next step: continue from the existing Phase 2/Phase 3 implementation backlog; this test result does not by itself mean the full account UI, admin user directory, or all remaining phases are complete.
+
+## 28. 2026-12-20 — Combined Phase 1/2/3 implementation wave (Staging only)
+
+### Account and security system
+- Added FastAPI account proxy routes in backend/main.py: POST /api/auth/register, POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me; GET/POST /api/account/history; GET/DELETE /api/account/history/{session_id}; GET /api/admin/users.
+- Admin users endpoint validates the existing server-side RG_ADMIN_TOKEN (Bearer header), then proxies to the Worker using server-side RG_MEMORY_API_KEY. Neither secret is sent to browser JavaScript.
+- Browser never receives the Worker session token. Backend sets an HttpOnly, Secure, SameSite=None rg_session cookie; frontend fetch includes credentials. CORS is restricted to the exact Staging frontend origin by default (RG_FRONTEND_ORIGIN can override).
+- Worker account schema is additive and initialized on account route use in Staging D1: rg_users, rg_sessions, rg_chat_messages, rg_auth_attempts. Email uniqueness is case-insensitive. Normal registration always creates role user; there is no public Admin self-promotion path.
+- Password hashing uses Node crypto.scrypt with N=32768, r=8, p=1 and 32-byte output via nodejs_compat; each account has a random salt. Session tokens are random 32-byte values; only SHA-256 hashes are stored. Sessions expire after 30 days and logout revokes the server-side session.
+- Login/register throttling uses a hashed combination of Cloudflare client IP and normalized email (10 attempts / 15 minutes), avoiding shared-network/IP-only lockouts. Raw IP is not stored.
+- Account history list/read/save/delete always binds the authenticated D1 user ID. The browser cannot choose the owner. History writes replace only the authenticated user's transcript for that session and verify row count. Delete checks absence. Existing anonymous/local chat history is not silently migrated or merged.
+- frontend/app.js now exposes Login/Register in RG Menu, uses the HttpOnly cookie, shows signed-in account ID/email, supports logout, syncs account chat transcripts and loads account-owned history. History deletion calls the server-side owner-scoped delete endpoint before removing local cache.
+- frontend/admin.html adds a Registered Users table (User ID, email, role, created time) to the existing owner dashboard. Owner-token entry is retained; the browser sends the token only to the FastAPI owner endpoint.
+- frontend/user-dashboard.html now includes Account status and a Settings summary alongside AI provider status. This first Settings panel is informational/read-only; editable preferences remain a follow-up.
+- Latest Worker source commit: 00d8b4c4262a80e65ac170dfc81a5f797d82ef36. Worker commits in this implementation wave include 93ebe6f, 30c9fbf, 22fb790, cc1283c, 493e800, ac2c52c, 80c0713, ab94ec5, 4d9d4f5, bc1b9ce, 9ee6240, 3100040, 7b00b17 and 00d8b4c.
+- Latest Staging Worker deployment ID: 3eeeac210ba34ada912561f661028e10. Settings read-back confirmed MEMORIES_DB D1 binding and RG_MEMORY_API_KEY secret binding remain present; secret value was not read. nodejs_compat is enabled for scrypt.
+
+### UI and Phase 3 polish
+- frontend/index.html / frontend/app.js / frontend/style.css now include labeled compact tool shortcuts, Login/Register menu entry, account modal, account profile state, account-history sync, owner-scoped server delete, Dashboard/Settings updates, and a separate refresh pulse for the Orb plus synchronized waveform brightness.
+- Existing Orb, rotating rings and base waveform keyframe definitions were not replaced. The refresh pulse is an additive CSS class/keyframe layered on top.
+- Latest frontend commit for account history delete UI: b5b66d204b973ce3fb30aba82b354007f64e09e8; Render Staging frontend deploy dep-dcjmcec9v7es73angs7g confirmed Live.
+- Latest backend commit: 61c769850306e52b32cea2ed173a5756e215e5c3; Render Staging backend deploy dep-dcjmd0m7bikc73f8514g confirmed Live.
+- ALLOW_PAID_API=false remains unchanged. Production services, main, PR merge state and production databases were not changed.
+
+### Verification
+- GitHub Actions run #331 / 50585876273 for commit 3b9db703b0fe3f4df94554f648164de3fdd332f0 completed success:
+  - Python backend unit tests passed.
+  - node --check frontend/app.js, frontend/python-lab.js and cloudflare/worker.js passed.
+  - Staging memory CRUD job passed.
+  - Staging account E2E passed: two account registrations, HttpOnly+Secure cookie, user identity, duplicate-email rejection, account-owned chat save/read, User A cannot read or delete User B's chat, User B can delete own chat and read-back confirms absence, logout revocation and unauthenticated /me returns 401.
+- Earlier failed account E2E attempts revealed the WebCrypto PBKDF2 100,000 iteration limit and were corrected to node:crypto scrypt. The final passing run occurred after the Worker upload.
+- No user password, session token, admin token, API key or other secret was placed in source, CI output or this handoff.
+
+### Remaining release/QA items — do not mark every Phase fully closed yet
+1. Manual Android browser QA is still required for Login/Register modal layout, cookie persistence after closing/reopening Chrome, account history sync on the actual device, server-side delete interaction, share/speech/stop-generation and visible icon labels.
+2. Admin user directory endpoint is protected in backend code, but a manual owner-token test of the registered-user table has not yet been performed in the browser.
+3. User Dashboard Settings is currently an informational summary, not a full editable preference center.
+4. Tools Hub status panel is still basic feature-description/status copy; a fuller per-tool live health/connection status dashboard is a remaining enhancement.
+5. Existing anonymous/local chat history is deliberately not auto-imported into a newly created account; a consent-based legacy-history import/linking UI is not yet implemented.
+6. Password reset / email verification / account recovery are not implemented. Do not advertise email/password accounts as fully production-ready until recovery, abuse controls and manual QA are addressed.
+7. Continue only on feature/rg-smart-auto-memory; docs updates only on docs/rg-project-handoff. Do not merge PRs or touch Production without explicit separate approval.
