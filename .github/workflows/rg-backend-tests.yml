@@ -76,6 +76,41 @@ jobs:
           jq -e --arg id "$memory_id" '[.memories[] | select(.id == $id)] | length == 0' <<<"$after_delete" >/dev/null
           echo "Isolated Staging memory save/read/update/read/delete/read-back passed."
 
+  staging-identity-security:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run four live Staging identity and persistent-memory security tests
+        env:
+          RG_MEMORY_API_KEY: ${{ secrets.RG_MEMORY_API_KEY }}
+          RG_STAGING_API_URL: https://rg-assistant-api-staging.onrender.com
+          RG_MEMORY_API_URL: https://rg-assistant-memory-staging.gauravmin0.workers.dev
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${RG_MEMORY_API_KEY:-}" ]]; then
+            echo "::error::RG_MEMORY_API_KEY is required; security tests must not be silently skipped."
+            exit 1
+          fi
+          ready=0
+          for attempt in $(seq 1 24); do
+            code="$(curl --silent --show-error --output /tmp/rg-identity-health.json --write-out '%{http_code}' "$RG_STAGING_API_URL/api/health" || true)"
+            if [[ "$code" == "200" ]] && jq -e '.ok == true' /tmp/rg-identity-health.json >/dev/null 2>&1; then ready=1; break; fi
+            sleep 5
+          done
+          if [[ "$ready" != "1" ]]; then
+            echo "::error::Staging API did not become healthy before identity tests."
+            cat /tmp/rg-identity-health.json || true
+            exit 1
+          fi
+          node cloudflare/test_identity_security.mjs
+
   staging-account-e2e:
     runs-on: ubuntu-latest
     if: ${{ github.event_name != 'pull_request' }}
