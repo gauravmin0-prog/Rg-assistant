@@ -746,3 +746,23 @@ The owner has approved proceeding with the next RG product work, including secur
 5. Existing anonymous/local chat history is deliberately not auto-imported into a newly created account; a consent-based legacy-history import/linking UI is not yet implemented.
 6. Password reset / email verification / account recovery are not implemented. Do not advertise email/password accounts as fully production-ready until recovery, abuse controls and manual QA are addressed.
 7. Continue only on feature/rg-smart-auto-memory; docs updates only on docs/rg-project-handoff. Do not merge PRs or touch Production without explicit separate approval.
+
+
+## 2026-12-20 — Phase 1 UI/UX Polish (Staging branch only)
+
+- User requested Phase 1 only; no main or Production changes. ALLOW_PAID_API=false remains unchanged.
+- Development branch: feature/rg-smart-auto-memory.
+- Implemented compact three-dot (⋮) message action menu in frontend/app.js and styling in frontend/style.css.
+  - Assistant menu: Copy, Select Text, Read Aloud/Stop, Regenerate, Share (Web Share API with clipboard fallback).
+  - User menu: Copy, Select Text, Edit & Resend.
+  - Actions are now grouped in the compact menu rather than always-visible separate action buttons.
+- Existing Markdown renderer already supports headings, unordered/ordered lists, Markdown pipe tables, HTTP(S) links, inline formatting, fenced code blocks and per-block Copy code controls. Existing multiline textarea, Enter/Shift+Enter behavior, and AbortController Stop Generation control remain in place.
+- Existing message bubble typography/spacing CSS was retained. Only additive menu CSS was appended.
+- Existing RG Orb, orbit rings, and waveform keyframe declarations were not edited.
+- Commits:
+  - dd677507f73121c74b511336e19301b63277ea65 — compact three-dot message action menu.
+  - b88611777bcef4e41c717e25b5d9468bf3204d4d — menu styling.
+  - d06684f4a6db88805f1da4dff546530be36aea2f — Staging service-worker cache bump (rg-shell-v34).
+- Render Staging frontend deployment for CSS commit: dep-dcjmsdai4fis73fmrrq0, status LIVE. Staging app: https://rg-assistant-web-staging.onrender.com.
+- Test status: Render successfully built/deployed the updated frontend. Earlier workflow run #253 (commit b579956308d87a8221119f388365c2c45932b129) had backend unit tests and Staging memory CRUD PASS, but it predates these Phase 1 commits. No GitHub Actions run was returned for new commit d06684f4a6db88805f1da4dff546530be36aea2f when queried; therefore no new CI syntax/unit-test PASS is claimed. Manual browser QA of all menu actions, Markdown rendering and Android behavior remains pending.
+- Next step: run/enable Staging-branch CI against the Phase 1 head commit, then manually verify message action interactions and Markdown rendering in Staging. Do not merge or deploy Production without separate approval.
