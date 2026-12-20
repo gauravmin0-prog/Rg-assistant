@@ -58,6 +58,10 @@ export default {
           if(/^[A-Fa-f0-9]{64}$/.test(token)) await env.MEMORIES_DB.prepare("UPDATE rg_sessions SET revoked_at=? WHERE token_hash=? AND revoked_at IS NULL").bind(now,await digest(token)).run();
           return Response.json({ok:true},{headers});
         }
+        if(url.pathname === "/account/users" && request.method === "GET") {
+          const users=await env.MEMORIES_DB.prepare("SELECT id,email,role,created_at FROM rg_users ORDER BY created_at DESC LIMIT 500").all();
+          return Response.json({users:users.results||[]},{headers});
+        }
         const account=await accountSession(request);
         if(!account) return Response.json({error:"Authentication required"},{status:401,headers});
         if(url.pathname === "/account/me" && request.method === "GET") return Response.json({user:{id:account.user_id,email:account.email,role:account.role}},{headers});
@@ -68,7 +72,7 @@ export default {
         if(url.pathname === "/account/history" && request.method === "POST") {
           const body=await request.json(), sessionId=String(body.session_id||"").slice(0,128), messages=Array.isArray(body.messages)?body.messages.slice(-100):[];
           if(!sessionId || !messages.length || messages.some(m=>!["user","assistant"].includes(m.role)||typeof m.content!=="string"||m.content.length>20000)) return Response.json({error:"Invalid chat history"},{status:400,headers});
-          const statements=messages.map(m=>env.MEMORIES_DB.prepare("INSERT INTO rg_chat_messages(id,user_id,session_id,role,content,created_at) VALUES(?,?,?,?,?,?)").bind(crypto.randomUUID(),account.user_id,sessionId,m.role,m.content,Number(m.created_at)||now));
+          const statements=[env.MEMORIES_DB.prepare("DELETE FROM rg_chat_messages WHERE user_id=? AND session_id=?").bind(account.user_id,sessionId),...messages.map(m=>env.MEMORIES_DB.prepare("INSERT INTO rg_chat_messages(id,user_id,session_id,role,content,created_at) VALUES(?,?,?,?,?,?)").bind(crypto.randomUUID(),account.user_id,sessionId,m.role,m.content,Number(m.created_at)||now))];
           await env.MEMORIES_DB.batch(statements);
           const check=await env.MEMORIES_DB.prepare("SELECT COUNT(*) AS n FROM rg_chat_messages WHERE user_id=? AND session_id=?").bind(account.user_id,sessionId).first();
           if(!check || check.n<messages.length) return Response.json({error:"Chat history save could not be verified"},{status:500,headers});
