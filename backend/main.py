@@ -831,7 +831,11 @@ async def chat(body: ChatIn, request: Request):
         "तुमकौनहो": "मैं RG Assistant हूँ—आपकी मदद के लिए तैयार।",
     }
     if normalized in cached_replies:
-        cached_reply = cached_replies[normalized]
+        with closing(sqlite3.connect(DB)) as cache_con:
+            cached_row = cache_con.execute(
+                "SELECT reply FROM rg_answer_cache WHERE cache_key=?", (normalized,)
+            ).fetchone()
+        cached_reply = cached_row[0] if cached_row else cached_replies[normalized]
         with closing(sqlite3.connect(DB)) as cache_con:
             cache_con.execute("INSERT OR REPLACE INTO rg_answer_cache(cache_key,reply,created_at) VALUES(?,?,?)",
                               (normalized, cached_reply, now_ts))
