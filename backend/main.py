@@ -5,16 +5,17 @@ from urllib.parse import quote
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Header, Request, Response
-from backend.dharmik_kb import lookup_dharmik_answer
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 try:
+    from .dharmik_kb import lookup_dharmik_answer
     from .ai_router import get_ai_response, provider_status
     from .rg_skills import select_skills, public_skill_catalog
     from .rg_workflows import build_workflow
     from .rg_memory import extract_memory_candidates, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, classify_conversation_context, extract_explicit_relation
 except ImportError:
+    from dharmik_kb import lookup_dharmik_answer
     from ai_router import get_ai_response, provider_status
     from rg_skills import select_skills, public_skill_catalog
     from rg_workflows import build_workflow
