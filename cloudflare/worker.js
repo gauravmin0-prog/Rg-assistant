@@ -93,8 +93,8 @@ export default {
         }
         return Response.json({error:"Not found"},{status:404,headers});
       } catch(error) {
-        console.error("Account operation failed",error&&error.name);
-        return Response.json({error:"Account operation failed"},{status:500,headers});
+        console.error("Account operation failed",error&&error.name,String(error&&error.message||"").slice(0,180));
+        return Response.json({error:"Account operation failed",code:error&&error.name||"Error"},{status:500,headers});
       }
     }
     const owner = url.searchParams.get("owner_id") || "";
