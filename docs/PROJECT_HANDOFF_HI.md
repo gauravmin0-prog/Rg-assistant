@@ -539,3 +539,13 @@ The following is the authoritative outstanding-work list. Mark an item complete 
 - Remaining: confirm CI on the exact latest branch head, confirm Render staging is Live on `4191d688...`, check staging health/logs, then ask the user to run the supplied save + fresh-chat recall test in RG. Verify D1 owner-scoped row read-back before declaring persistence fixed.
 
 - Follow-up correction: the parser now also recognizes the Romanized Hindi connector `mein` and strips instruction fillers such as `ise`/ `isko` from the factual memory text. Latest source commit: `a6a876f276f87fe6bd3b5a0fecc36639644a093e`. Exact-head CI and Render deployment are pending; regression cases include the user's exact `...mein permanently remember karo` phrasing.
+
+
+### 2026-12-20 — D1 write/read-back hardening (code committed; deployment verification pending)
+- Updated `cloudflare/worker.js` on `feature/rg-smart-auto-memory` in commit `005b08520acc5c923b09f9677f52eaeb04ea5a15`.
+- New memory insert now requires an explicit successful D1 run result and exactly one changed row, then selects the inserted owner-scoped ID and verifies the stored memory/category before returning `ok:true`.
+- Duplicate-save response now reads the existing owner-scoped row back and verifies its exact memory text before returning success.
+- Memory update now requires a successful D1 result with exactly one changed row and verifies the updated owner-scoped record by ID/text/category before returning success.
+- Delete already had an owner-scoped post-delete SELECT check; it now also requires an explicit successful D1 run result and exactly one changed row before verification.
+- These checks are fail-closed: uncertain writes return an error, never a success claim. The FastAPI layer continues its own owner-scoped read-back check after save.
+- Pending: Worker deployment/health verification, exact-head GitHub CI, Render staging backend verification, and an end-to-end save/update/delete/recall test. No PR merge or production deployment was performed.
