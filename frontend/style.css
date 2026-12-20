@@ -423,3 +423,58 @@ input,.mic-button,.send,.new-chat{transition:border-color .2s ease,box-shadow .2
  .rg-loading-screen .rg-loading-core,.rg-loading-screen .rg-loading-wave{opacity:1;animation:none!important}
  .rg-loading-screen::before{opacity:.7;animation:none!important}
 }
+
+
+/* RG home-screen cosmic field: fill the open background with drifting particles. */
+.welcome{isolation:isolate;overflow:visible}
+.welcome::after{
+ content:"";position:absolute;z-index:-1;pointer-events:none;
+ top:48px;bottom:0;left:50%;width:min(100vw,620px);
+ transform:translateX(-50%);
+ background-image:
+  radial-gradient(2px 2px at 5% 9%,#f5d0fe 98%,transparent),
+  radial-gradient(2px 2px at 14% 31%,#fff 98%,transparent),
+  radial-gradient(2.5px 2.5px at 23% 17%,#d879ff 98%,transparent),
+  radial-gradient(1.5px 1.5px at 31% 45%,#fff 98%,transparent),
+  radial-gradient(2px 2px at 42% 8%,#f0abfc 98%,transparent),
+  radial-gradient(2.5px 2.5px at 54% 29%,#fff 98%,transparent),
+  radial-gradient(2px 2px at 66% 12%,#d8a0ff 98%,transparent),
+  radial-gradient(2px 2px at 78% 38%,#fff 98%,transparent),
+  radial-gradient(2.5px 2.5px at 91% 16%,#e879f9 98%,transparent),
+  radial-gradient(1.5px 1.5px at 8% 59%,#fff 98%,transparent),
+  radial-gradient(2px 2px at 19% 77%,#e9a8ff 98%,transparent),
+  radial-gradient(2.5px 2.5px at 34% 66%,#fff 98%,transparent),
+  radial-gradient(2px 2px at 48% 86%,#c084fc 98%,transparent),
+  radial-gradient(1.5px 1.5px at 62% 63%,#fff 98%,transparent),
+  radial-gradient(2px 2px at 74% 82%,#f0abfc 98%,transparent),
+  radial-gradient(2.5px 2.5px at 88% 69%,#fff 98%,transparent),
+  radial-gradient(1.5px 1.5px at 97% 91%,#d879ff 98%,transparent);
+ background-size:100% 100%;
+ opacity:.78;filter:drop-shadow(0 0 5px #c084fc);
+ animation:rg-home-particle-drift 17s ease-in-out infinite alternate;
+}
+@keyframes rg-home-particle-drift{
+ 0%{translate:-8px 8px}
+ 50%{translate:10px -12px}
+ 100%{translate:-4px 16px}
+}
+/* Give the existing orbit paths a richer violet-pink-blue spectrum without changing their spin. */
+.core-wrap .ring-one{
+ border-top-color:#ffb4ff;border-right-color:#ff62e6;border-bottom-color:#9b5cff;
+ box-shadow:0 0 10px #e879f9aa,0 0 24px #a855f766;
+ animation:rg-orbit-one 7s linear infinite!important,rg-ring-spectrum 6s linear infinite;
+}
+.core-wrap .ring-two{
+ border-top-color:#fff0ff;border-right-color:#d879ff;border-left-color:#5b8cff;
+ box-shadow:0 0 12px #c084fcaa,0 0 28px #7c3aed77;
+ animation:rg-orbit-two 10s linear infinite!important,rg-ring-spectrum 8s linear infinite reverse;
+}
+@keyframes rg-ring-spectrum{
+ 0%{filter:hue-rotate(0deg) drop-shadow(0 0 7px #d879ff)}
+ 50%{filter:hue-rotate(55deg) drop-shadow(0 0 10px #e879f9)}
+ 100%{filter:hue-rotate(0deg) drop-shadow(0 0 7px #d879ff)}
+}
+@media(prefers-reduced-motion:reduce){
+ .welcome::after{animation:none!important}
+ .core-wrap .ring-one,.core-wrap .ring-two{animation-duration:12s!important}
+}
