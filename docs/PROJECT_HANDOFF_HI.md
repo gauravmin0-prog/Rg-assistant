@@ -394,3 +394,42 @@
 - At handoff capture, GitHub Actions had not returned any workflow runs for head commit `749669670096cd1f4f6ef0faa3fc1fbb5e4d4759`; therefore new router tests and 5/5 CI are **NOT YET VERIFIED**. Do not report Phase 04 complete until the test suite and all five required CI checks are green on this exact head (or a later feature-branch head).
 - Next step: investigate why PR #5 head has no associated Actions runs, get CI to execute, fix any failures only on `feature/rg-smart-auto-memory`, and verify the complete check set. Then update this handoff with exact run IDs and results.
 - No Render environment variables, Staging deployment, Production service, `main`, or `ALLOW_PAID_API=false` setting was changed by this addendum.
+
+
+## Phase 04 final verification — Multi-Provider Free Fallback (2026-12-20)
+
+### API chat integration verified
+- `backend/main.py` imports `get_ai_response` and `provider_status` from `.ai_router` (package import) with the matching top-level `ai_router` fallback import.
+- `/api/chat` invokes `get_ai_response(model_messages, preferred_provider=preferred_provider)`; it is not routed through a legacy text-only provider function.
+- Review found the previous chat handler preferred Gemini for the first 30 requests, which contradicted the agreed Groq-first chain. Corrected to set `preferred_provider = "groq"`; the router handles configured-provider skipping and cooldown fallback across Groq → Gemini → Cerebras → OpenRouter (:free only) → local.
+- Updated the no-provider error to be provider-neutral.
+- Public-answer cache allowlist now includes all five successful routes (including Cerebras, OpenRouter free model, and local/offline).
+- Added a regression test in `backend/test_ai_router.py` that imports `backend.main`, asserts its imported `get_ai_response` is the exact `backend.ai_router.get_ai_response` function, and checks `chat()` calls it with Groq preferred.
+- Integration correction commit: `0c317c9dabce84fc1a52bfff44189bbdaf46dadb`.
+- Main-to-router integration regression test commit: `e6283d1a2e2e34ad138cc9c9df879d889205639b`.
+
+### GitHub Actions — exact tested commit
+- Tested code commit: `e6283d1a2e2e34ad138cc9c9df879d889205639b` on `feature/rg-smart-auto-memory`.
+- RG Backend Tests workflow run #512: `50643631282` — completed, **5/5 jobs PASS**:
+  - `backend-tests` PASS (includes full RG unit test command, Dharmik KB validation, frontend/worker JavaScript syntax checks; the new main/router import-wiring regression test is included).
+  - `staging-memory-crud` PASS.
+  - `staging-identity-security` PASS.
+  - `staging-auto-cache-d1` PASS.
+  - `staging-account-e2e` PASS.
+- RG Coding Engine Policy Tests workflow run #311: `50643631243` — completed, **1/1 job PASS** (`policy-tests`, including compileall and pytest policy suite).
+- Both workflows report conclusion `success` for the exact tested commit. No code/test/import failures remain in these runs.
+
+### Render Staging live verification
+- Staging service: `rg-assistant-api-staging` (`srv-dcikv16gekts73fd8nrg`), configured to deploy `feature/rg-smart-auto-memory` automatically.
+- Latest Staging deploy for the exact tested commit: `dep-dcjv6r0473hc73dehl00`, commit `e6283d1a2e2e34ad138cc9c9df879d889205639b`, status **live**; Render build and deploy-ended events both succeeded.
+- Render application logs show `GET /api/health` returning `200 OK` after the latest deploy. The Staging CI E2E checks also exercised health, auth/account flows, and `POST /api/chat` successfully (HTTP 200 on the immediately preceding code-identical deployment; latest commit only adds the import-wiring test).
+- No live AI provider completion was forced solely for verification, to avoid consuming user API quota. Provider order, optional-key skipping, 429/timeout cooldown and fallback are covered by mocked unit tests.
+- Staging URL: https://rg-assistant-web-staging.onrender.com
+
+### Guardrails and final state
+- All code and tests remain on `feature/rg-smart-auto-memory`; PR #5 remains open and unmerged: https://github.com/gauravmin0-prog/Rg-assistant/pull/5.
+- No merge was performed. No changes were made to `main` or Production.
+- `ALLOW_PAID_API = False` remains enforced; OpenRouter is accepted only for model IDs ending in `:free`.
+- No Render environment-variable or secret changes were made.
+- Phase 04 Multi-Provider Free Fallback implementation, API chat wiring, regression tests, 5/5 backend workflow, coding policy workflow, and Staging deployment verification are complete.
+- Next resume point: read this handoff and continue with the next user-approved RG phase. Do not merge PR #5 or deploy Production without explicit user approval.
