@@ -93,7 +93,14 @@ jobs:
           headers=(-H "Origin: $origin" -H "Content-Type: application/json")
 
           reg_a="$(curl --retry 8 --retry-all-errors --retry-delay 5 --retry-max-time 90 --silent --show-error -D /tmp/rg-a.headers -c "$jar_a" "${headers[@]}" -X POST "$base/api/auth/register" -d "$(jq -n --arg e "$email_a" --arg p "$password" '{email:$e,password:$p}')")"
-          if ! jq -e '.ok == true and .user.role == "user" and (.user.id|length>10)' <<<"$reg_a" >/dev/null; then echo "Registration response: $reg_a"; exit 1; fi
+          if ! jq -e '.ok == true and .user.role == "user" and (.user.id|length>10)' <<<"$reg_a" >/dev/null; then
+            # A transient 502 can occur after the server committed registration. Reuse
+            # that run-scoped account by logging in instead of treating 409 as a test failure.
+            if jq -e '.detail == "An account with this email already exists"' <<<"$reg_a" >/dev/null; then
+              reg_a="$(curl --fail-with-body --silent --show-error -D /tmp/rg-a.headers -c "$jar_a" "${headers[@]}" -X POST "$base/api/auth/login" -d "$(jq -n --arg e "$email_a" --arg p "$password" '{email:$e,password:$p}')")"
+            fi
+          fi
+          if ! jq -e '.ok == true and .user.role == "user" and (.user.id|length>10)' <<<"$reg_a" >/dev/null; then echo "Registration/login recovery response: $reg_a"; exit 1; fi
           grep -qi 'set-cookie: rg_session=.*HttpOnly.*Secure' /tmp/rg-a.headers
 
           reg_b="$(curl --fail-with-body --silent --show-error -c "$jar_b" "${headers[@]}" -X POST "$base/api/auth/register" -d "$(jq -n --arg e "$email_b" --arg p "$password" '{email:$e,password:$p}')")"
