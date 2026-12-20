@@ -619,8 +619,16 @@ async def chat(body: ChatIn):
             "POST", _memory_owner_id(body.user_id),
             payload={"memory": explicit_save_text, "category": "user"},
         )
-        # Worker returns {ok: true, id: ...} after the D1 INSERT succeeds.
-        memory_saved = isinstance(saved, dict) and bool(saved.get("ok") or saved.get("success") or saved.get("id") or saved.get("memory"))
+        # Confirm the Worker insert response and read the exact ID back from owner-scoped storage.
+        if isinstance(saved, dict) and saved.get("ok") is True and saved.get("id"):
+            saved_id = str(saved["id"])
+            refreshed = await load_persistent_memories(body.user_id)
+            memory_saved = any(
+                isinstance(item, dict)
+                and str(item.get("id") or "") == saved_id
+                and str(item.get("memory") or "") == explicit_save_text
+                for item in refreshed
+            )
     math_reply = _math_reply(msg)
     if math_reply:
         with closing(sqlite3.connect(DB)) as con:
