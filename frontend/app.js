@@ -132,6 +132,7 @@ async function manageSavedSession(id,action){
   }
   if(action==="delete"){
     if(!window.confirm('क्या "'+item.title+'" चैट हमेशा के लिए डिलीट करनी है?'))return;
+    if(accountUser){try{const response=await fetch(API+"/api/account/history/"+encodeURIComponent(id),{method:"DELETE"});if(!response.ok)throw new Error("Server-side delete failed");}catch(e){window.alert("सर्वर से चैट डिलीट नहीं हुई: "+e.message);return;}}
     localStorage.removeItem("rg_chat_"+id);writeChatIndex(list.filter(x=>x.id!==id));
     if(id===sessionId){newSession();}
     renderChatHistory();return;
