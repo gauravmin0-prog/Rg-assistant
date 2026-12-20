@@ -2140,6 +2140,2296 @@
         "which epic tradition is rameswaram associated with"
       ],
       "answer": "रामेश्वरम् की धार्मिक परंपरा रामायण में श्रीराम से जुड़े आख्यानों से विशेष रूप से जुड़ी है."
+    },
+    {
+      "id": "dh-221",
+      "category": "gita",
+      "question": "स्थिर बुद्धि वाला व्यक्ति क्या है?",
+      "keywords": [
+        "स्थिर बुद्धि वाला व्यक्ति kya hai",
+        "A person of steady wisdom?"
+      ],
+      "answer": "स्थितप्रज्ञ"
+    },
+    {
+      "id": "dh-222",
+      "category": "gita",
+      "question": "गीता का दूसरा अध्याय क्या है?",
+      "keywords": [
+        "गीता का दूसरा अध्याय kya hai",
+        "The second chapter of the Gita?"
+      ],
+      "answer": "सांख्ययोग"
+    },
+    {
+      "id": "dh-223",
+      "category": "gita",
+      "question": "गीता का तीसरा अध्याय क्या है?",
+      "keywords": [
+        "गीता का तीसरा अध्याय kya hai",
+        "The third chapter of the Gita?"
+      ],
+      "answer": "कर्मयोग"
+    },
+    {
+      "id": "dh-224",
+      "category": "gita",
+      "question": "गीता का चौथा अध्याय क्या है?",
+      "keywords": [
+        "गीता का चौथा अध्याय kya hai",
+        "The fourth chapter of the Gita?"
+      ],
+      "answer": "ज्ञानकर्मसंन्यासयोग"
+    },
+    {
+      "id": "dh-225",
+      "category": "gita",
+      "question": "गीता का पाँचवाँ अध्याय क्या है?",
+      "keywords": [
+        "गीता का पाँचवाँ अध्याय kya hai",
+        "The fifth chapter of the Gita?"
+      ],
+      "answer": "कर्मसंन्यासयोग"
+    },
+    {
+      "id": "dh-226",
+      "category": "gita",
+      "question": "गीता का छठा अध्याय क्या है?",
+      "keywords": [
+        "गीता का छठा अध्याय kya hai",
+        "The sixth chapter of the Gita?"
+      ],
+      "answer": "ध्यानयोग"
+    },
+    {
+      "id": "dh-227",
+      "category": "gita",
+      "question": "गीता का सातवाँ अध्याय क्या है?",
+      "keywords": [
+        "गीता का सातवाँ अध्याय kya hai",
+        "The seventh chapter of the Gita?"
+      ],
+      "answer": "ज्ञानविज्ञानयोग"
+    },
+    {
+      "id": "dh-228",
+      "category": "gita",
+      "question": "गीता का आठवाँ अध्याय क्या है?",
+      "keywords": [
+        "गीता का आठवाँ अध्याय kya hai",
+        "The eighth chapter of the Gita?"
+      ],
+      "answer": "अक्षरब्रह्मयोग"
+    },
+    {
+      "id": "dh-229",
+      "category": "gita",
+      "question": "गीता का नौवाँ अध्याय क्या है?",
+      "keywords": [
+        "गीता का नौवाँ अध्याय kya hai",
+        "The ninth chapter of the Gita?"
+      ],
+      "answer": "राजविद्याराजगुह्ययोग"
+    },
+    {
+      "id": "dh-230",
+      "category": "gita",
+      "question": "गीता का दसवाँ अध्याय क्या है?",
+      "keywords": [
+        "गीता का दसवाँ अध्याय kya hai",
+        "The tenth chapter of the Gita?"
+      ],
+      "answer": "विभूतियोग"
+    },
+    {
+      "id": "dh-231",
+      "category": "gita",
+      "question": "गीता का ग्यारहवाँ अध्याय क्या है?",
+      "keywords": [
+        "गीता का ग्यारहवाँ अध्याय kya hai",
+        "The eleventh chapter of the Gita?"
+      ],
+      "answer": "विश्वरूपदर्शनयोग"
+    },
+    {
+      "id": "dh-232",
+      "category": "gita",
+      "question": "गीता का बारहवाँ अध्याय क्या है?",
+      "keywords": [
+        "गीता का बारहवाँ अध्याय kya hai",
+        "The twelfth chapter of the Gita?"
+      ],
+      "answer": "भक्तियोग"
+    },
+    {
+      "id": "dh-233",
+      "category": "gita",
+      "question": "गीता का तेरहवाँ अध्याय क्या है?",
+      "keywords": [
+        "गीता का तेरहवाँ अध्याय kya hai",
+        "The thirteenth chapter of the Gita?"
+      ],
+      "answer": "क्षेत्रक्षेत्रज्ञविभागयोग"
+    },
+    {
+      "id": "dh-234",
+      "category": "gita",
+      "question": "गीता का चौदहवाँ अध्याय क्या है?",
+      "keywords": [
+        "गीता का चौदहवाँ अध्याय kya hai",
+        "The fourteenth chapter of the Gita?"
+      ],
+      "answer": "गुणत्रयविभागयोग"
+    },
+    {
+      "id": "dh-235",
+      "category": "gita",
+      "question": "गीता का पंद्रहवाँ अध्याय क्या है?",
+      "keywords": [
+        "गीता का पंद्रहवाँ अध्याय kya hai",
+        "The fifteenth chapter of the Gita?"
+      ],
+      "answer": "पुरुषोत्तमयोग"
+    },
+    {
+      "id": "dh-236",
+      "category": "gita",
+      "question": "गीता का सोलहवाँ अध्याय क्या है?",
+      "keywords": [
+        "गीता का सोलहवाँ अध्याय kya hai",
+        "The sixteenth chapter of the Gita?"
+      ],
+      "answer": "दैवासुरसम्पद्विभागयोग"
+    },
+    {
+      "id": "dh-237",
+      "category": "gita",
+      "question": "गीता का सत्रहवाँ अध्याय क्या है?",
+      "keywords": [
+        "गीता का सत्रहवाँ अध्याय kya hai",
+        "The seventeenth chapter of the Gita?"
+      ],
+      "answer": "श्रद्धात्रयविभागयोग"
+    },
+    {
+      "id": "dh-238",
+      "category": "gita",
+      "question": "गीता में बताए गए तीन गुण क्या है?",
+      "keywords": [
+        "गीता में बताए गए तीन गुण kya hai",
+        "The three gunas in the Gita?"
+      ],
+      "answer": "सत्त्व, रजस् और तमस्"
+    },
+    {
+      "id": "dh-239",
+      "category": "gita",
+      "question": "फल की आसक्ति के बिना कर्तव्य करना क्या है?",
+      "keywords": [
+        "फल की आसक्ति के बिना कर्तव्य करना kya hai",
+        "Performing duty without attachment to results?"
+      ],
+      "answer": "निष्काम कर्म"
+    },
+    {
+      "id": "dh-240",
+      "category": "gita",
+      "question": "सुख-दुःख में समान भाव रखना क्या है?",
+      "keywords": [
+        "सुख-दुःख में समान भाव रखना kya hai",
+        "Equanimity in pleasure and pain?"
+      ],
+      "answer": "समत्व"
+    },
+    {
+      "id": "dh-241",
+      "category": "ramayana",
+      "question": "वाल्मीकि रामायण का पहला कांड क्या है?",
+      "keywords": [
+        "वाल्मीकि रामायण का पहला कांड kya hai",
+        "The first Kanda of Valmiki Ramayana?"
+      ],
+      "answer": "बालकाण्ड"
+    },
+    {
+      "id": "dh-242",
+      "category": "ramayana",
+      "question": "वाल्मीकि रामायण का दूसरा कांड क्या है?",
+      "keywords": [
+        "वाल्मीकि रामायण का दूसरा कांड kya hai",
+        "The second Kanda of Valmiki Ramayana?"
+      ],
+      "answer": "अयोध्याकाण्ड"
+    },
+    {
+      "id": "dh-243",
+      "category": "ramayana",
+      "question": "वाल्मीकि रामायण का तीसरा कांड क्या है?",
+      "keywords": [
+        "वाल्मीकि रामायण का तीसरा कांड kya hai",
+        "The third Kanda of Valmiki Ramayana?"
+      ],
+      "answer": "अरण्यकाण्ड"
+    },
+    {
+      "id": "dh-244",
+      "category": "ramayana",
+      "question": "वाल्मीकि रामायण का चौथा कांड क्या है?",
+      "keywords": [
+        "वाल्मीकि रामायण का चौथा कांड kya hai",
+        "The fourth Kanda of Valmiki Ramayana?"
+      ],
+      "answer": "किष्किन्धाकाण्ड"
+    },
+    {
+      "id": "dh-245",
+      "category": "ramayana",
+      "question": "वाल्मीकि रामायण का पाँचवाँ कांड क्या है?",
+      "keywords": [
+        "वाल्मीकि रामायण का पाँचवाँ कांड kya hai",
+        "The fifth Kanda of Valmiki Ramayana?"
+      ],
+      "answer": "सुन्दरकाण्ड"
+    },
+    {
+      "id": "dh-246",
+      "category": "ramayana",
+      "question": "वाल्मीकि रामायण का छठा कांड क्या है?",
+      "keywords": [
+        "वाल्मीकि रामायण का छठा कांड kya hai",
+        "The sixth Kanda of Valmiki Ramayana?"
+      ],
+      "answer": "युद्धकाण्ड"
+    },
+    {
+      "id": "dh-247",
+      "category": "ramayana",
+      "question": "वाल्मीकि रामायण का सातवाँ कांड क्या है?",
+      "keywords": [
+        "वाल्मीकि रामायण का सातवाँ कांड kya hai",
+        "The seventh Kanda of Valmiki Ramayana?"
+      ],
+      "answer": "उत्तरकाण्ड"
+    },
+    {
+      "id": "dh-248",
+      "category": "ramayana",
+      "question": "हनुमान जी की माता क्या है?",
+      "keywords": [
+        "हनुमान जी की माता kya hai",
+        "Hanuman's mother?"
+      ],
+      "answer": "अंजना"
+    },
+    {
+      "id": "dh-249",
+      "category": "ramayana",
+      "question": "हनुमान जी के परंपरागत पिता क्या है?",
+      "keywords": [
+        "हनुमान जी के परंपरागत पिता kya hai",
+        "Hanuman's traditional father?"
+      ],
+      "answer": "केसरी"
+    },
+    {
+      "id": "dh-250",
+      "category": "ramayana",
+      "question": "सीता-हरण रोकने का प्रयास करने वाले गिद्धराज क्या है?",
+      "keywords": [
+        "सीता-हरण रोकने का प्रयास करने वाले गिद्धराज kya hai",
+        "The vulture king who tried to stop Sita's abduction?"
+      ],
+      "answer": "जटायु"
+    },
+    {
+      "id": "dh-251",
+      "category": "ramayana",
+      "question": "श्रीराम की भक्त क्या है?",
+      "keywords": [
+        "श्रीराम की भक्त kya hai",
+        "A devotee of Lord Rama?"
+      ],
+      "answer": "शबरी"
+    },
+    {
+      "id": "dh-252",
+      "category": "ramayana",
+      "question": "रावण का भाई क्या है?",
+      "keywords": [
+        "रावण का भाई kya hai",
+        "Ravana's brother?"
+      ],
+      "answer": "विभीषण"
+    },
+    {
+      "id": "dh-253",
+      "category": "ramayana",
+      "question": "रावण के पिता क्या है?",
+      "keywords": [
+        "रावण के पिता kya hai",
+        "Ravana's father?"
+      ],
+      "answer": "विश्रवा"
+    },
+    {
+      "id": "dh-254",
+      "category": "ramayana",
+      "question": "रावण की माता क्या है?",
+      "keywords": [
+        "रावण की माता kya hai",
+        "Ravana's mother?"
+      ],
+      "answer": "कैकसी"
+    },
+    {
+      "id": "dh-255",
+      "category": "ramayana",
+      "question": "मेघनाद का दूसरा नाम क्या है?",
+      "keywords": [
+        "मेघनाद का दूसरा नाम kya hai",
+        "Another name of Meghanada?"
+      ],
+      "answer": "इंद्रजीत"
+    },
+    {
+      "id": "dh-256",
+      "category": "ramayana",
+      "question": "बालि के पुत्र क्या है?",
+      "keywords": [
+        "बालि के पुत्र kya hai",
+        "The son of Bali?"
+      ],
+      "answer": "अंगद"
+    },
+    {
+      "id": "dh-257",
+      "category": "ramayana",
+      "question": "रामसेतु निर्माण में कुशल वानर क्या है?",
+      "keywords": [
+        "रामसेतु निर्माण में कुशल वानर kya hai",
+        "Vanaras skilled in building Rama's bridge?"
+      ],
+      "answer": "नल और नील"
+    },
+    {
+      "id": "dh-258",
+      "category": "mahabharata",
+      "question": "कर्ण की माता क्या है?",
+      "keywords": [
+        "कर्ण की माता kya hai",
+        "Karna's mother?"
+      ],
+      "answer": "कुंती"
+    },
+    {
+      "id": "dh-259",
+      "category": "mahabharata",
+      "question": "कर्ण के पालक माता-पिता क्या है?",
+      "keywords": [
+        "कर्ण के पालक माता-पिता kya hai",
+        "Karna's foster parents?"
+      ],
+      "answer": "अधिरथ और राधा"
+    },
+    {
+      "id": "dh-260",
+      "category": "mahabharata",
+      "question": "दुर्योधन के पिता क्या है?",
+      "keywords": [
+        "दुर्योधन के पिता kya hai",
+        "Duryodhana's father?"
+      ],
+      "answer": "धृतराष्ट्र"
+    },
+    {
+      "id": "dh-261",
+      "category": "mahabharata",
+      "question": "दुर्योधन की माता क्या है?",
+      "keywords": [
+        "दुर्योधन की माता kya hai",
+        "Duryodhana's mother?"
+      ],
+      "answer": "गांधारी"
+    },
+    {
+      "id": "dh-262",
+      "category": "mahabharata",
+      "question": "एकलव्य द्वारा गुरु माने गए आचार्य क्या है?",
+      "keywords": [
+        "एकलव्य द्वारा गुरु माने गए आचार्य kya hai",
+        "The teacher Ekalavya revered?"
+      ],
+      "answer": "द्रोणाचार्य"
+    },
+    {
+      "id": "dh-263",
+      "category": "mahabharata",
+      "question": "द्रोणाचार्य के पुत्र क्या है?",
+      "keywords": [
+        "द्रोणाचार्य के पुत्र kya hai",
+        "Dronacharya's son?"
+      ],
+      "answer": "अश्वत्थामा"
+    },
+    {
+      "id": "dh-264",
+      "category": "mahabharata",
+      "question": "भीम और हिडिंबा के पुत्र क्या है?",
+      "keywords": [
+        "भीम और हिडिंबा के पुत्र kya hai",
+        "Son of Bhima and Hidimba?"
+      ],
+      "answer": "घटोत्कच"
+    },
+    {
+      "id": "dh-265",
+      "category": "mahabharata",
+      "question": "अभिमन्यु और उत्तरा के पुत्र क्या है?",
+      "keywords": [
+        "अभिमन्यु और उत्तरा के पुत्र kya hai",
+        "Son of Abhimanyu and Uttara?"
+      ],
+      "answer": "परीक्षित"
+    },
+    {
+      "id": "dh-266",
+      "category": "mahabharata",
+      "question": "नकुल और सहदेव की माता क्या है?",
+      "keywords": [
+        "नकुल और सहदेव की माता kya hai",
+        "Mother of Nakula and Sahadeva?"
+      ],
+      "answer": "माद्री"
+    },
+    {
+      "id": "dh-267",
+      "category": "mahabharata",
+      "question": "द्रौपदी का एक नाम क्या है?",
+      "keywords": [
+        "द्रौपदी का एक नाम kya hai",
+        "Another name of Draupadi?"
+      ],
+      "answer": "पांचाली"
+    },
+    {
+      "id": "dh-268",
+      "category": "mahabharata",
+      "question": "भीष्म के पिता क्या है?",
+      "keywords": [
+        "भीष्म के पिता kya hai",
+        "Bhishma's father?"
+      ],
+      "answer": "शांतनु"
+    },
+    {
+      "id": "dh-269",
+      "category": "mahabharata",
+      "question": "संजय को दिव्य दृष्टि देने वाले ऋषि क्या है?",
+      "keywords": [
+        "संजय को दिव्य दृष्टि देने वाले ऋषि kya hai",
+        "The sage who granted Sanjaya divine vision?"
+      ],
+      "answer": "वेदव्यास"
+    },
+    {
+      "id": "dh-270",
+      "category": "ved",
+      "question": "वेदांगों की संख्या क्या है?",
+      "keywords": [
+        "वेदांगों की संख्या kya hai",
+        "The number of Vedangas?"
+      ],
+      "answer": "छह"
+    },
+    {
+      "id": "dh-271",
+      "category": "ved",
+      "question": "छह वेदांगों के नाम क्या है?",
+      "keywords": [
+        "छह वेदांगों के नाम kya hai",
+        "The six Vedangas?"
+      ],
+      "answer": "शिक्षा, कल्प, व्याकरण, निरुक्त, छन्द और ज्योतिष"
+    },
+    {
+      "id": "dh-272",
+      "category": "ved",
+      "question": "उपनिषदों का पारंपरिक नाम/स्थान क्या है?",
+      "keywords": [
+        "उपनिषदों का पारंपरिक नाम/स्थान kya hai",
+        "Traditional designation of the Upanishads?"
+      ],
+      "answer": "ज्ञानकाण्ड या वेदान्त"
+    },
+    {
+      "id": "dh-273",
+      "category": "upanishad",
+      "question": "ईशावास्य उपनिषद का संबंध क्या है?",
+      "keywords": [
+        "ईशावास्य उपनिषद का संबंध kya hai",
+        "Veda associated with Isha Upanishad?"
+      ],
+      "answer": "शुक्ल यजुर्वेद"
+    },
+    {
+      "id": "dh-274",
+      "category": "upanishad",
+      "question": "केन उपनिषद का संबंध क्या है?",
+      "keywords": [
+        "केन उपनिषद का संबंध kya hai",
+        "Veda associated with Kena Upanishad?"
+      ],
+      "answer": "सामवेद"
+    },
+    {
+      "id": "dh-275",
+      "category": "upanishad",
+      "question": "कठ उपनिषद का संबंध क्या है?",
+      "keywords": [
+        "कठ उपनिषद का संबंध kya hai",
+        "Veda associated with Katha Upanishad?"
+      ],
+      "answer": "कृष्ण यजुर्वेद"
+    },
+    {
+      "id": "dh-276",
+      "category": "upanishad",
+      "question": "प्रश्न उपनिषद का संबंध क्या है?",
+      "keywords": [
+        "प्रश्न उपनिषद का संबंध kya hai",
+        "Veda associated with Prashna Upanishad?"
+      ],
+      "answer": "अथर्ववेद"
+    },
+    {
+      "id": "dh-277",
+      "category": "upanishad",
+      "question": "मुण्डक उपनिषद का संबंध क्या है?",
+      "keywords": [
+        "मुण्डक उपनिषद का संबंध kya hai",
+        "Veda associated with Mundaka Upanishad?"
+      ],
+      "answer": "अथर्ववेद"
+    },
+    {
+      "id": "dh-278",
+      "category": "upanishad",
+      "question": "माण्डूक्य उपनिषद का संबंध क्या है?",
+      "keywords": [
+        "माण्डूक्य उपनिषद का संबंध kya hai",
+        "Veda associated with Mandukya Upanishad?"
+      ],
+      "answer": "अथर्ववेद"
+    },
+    {
+      "id": "dh-279",
+      "category": "upanishad",
+      "question": "छांदोग्य उपनिषद का संबंध क्या है?",
+      "keywords": [
+        "छांदोग्य उपनिषद का संबंध kya hai",
+        "Veda associated with Chandogya Upanishad?"
+      ],
+      "answer": "सामवेद"
+    },
+    {
+      "id": "dh-280",
+      "category": "upanishad",
+      "question": "बृहदारण्यक उपनिषद का संबंध क्या है?",
+      "keywords": [
+        "बृहदारण्यक उपनिषद का संबंध kya hai",
+        "Veda associated with Brihadaranyaka Upanishad?"
+      ],
+      "answer": "शुक्ल यजुर्वेद"
+    },
+    {
+      "id": "dh-281",
+      "category": "upanishad",
+      "question": "तैत्तिरीय उपनिषद का संबंध क्या है?",
+      "keywords": [
+        "तैत्तिरीय उपनिषद का संबंध kya hai",
+        "Veda associated with Taittiriya Upanishad?"
+      ],
+      "answer": "कृष्ण यजुर्वेद"
+    },
+    {
+      "id": "dh-282",
+      "category": "purana",
+      "question": "मार्कण्डेय पुराण का प्रसिद्ध अंश क्या है?",
+      "keywords": [
+        "मार्कण्डेय पुराण का प्रसिद्ध अंश kya hai",
+        "Famous section of Markandeya Purana?"
+      ],
+      "answer": "देवी माहात्म्य या दुर्गा सप्तशती"
+    },
+    {
+      "id": "dh-283",
+      "category": "purana",
+      "question": "गरुड़ पुराण का प्रमुख संवाद क्या है?",
+      "keywords": [
+        "गरुड़ पुराण का प्रमुख संवाद kya hai",
+        "Central dialogue in Garuda Purana?"
+      ],
+      "answer": "विष्णु और गरुड़ का संवाद"
+    },
+    {
+      "id": "dh-284",
+      "category": "purana",
+      "question": "नारद पुराण का नाम जिनसे जुड़ा है क्या है?",
+      "keywords": [
+        "नारद पुराण का नाम जिनसे जुड़ा है kya hai",
+        "Sage after whom Narada Purana is named?"
+      ],
+      "answer": "देवर्षि नारद"
+    },
+    {
+      "id": "dh-285",
+      "category": "purana",
+      "question": "अग्नि पुराण का नाम जिनसे जुड़ा है क्या है?",
+      "keywords": [
+        "अग्नि पुराण का नाम जिनसे जुड़ा है kya hai",
+        "Deity after whom Agni Purana is named?"
+      ],
+      "answer": "अग्निदेव"
+    },
+    {
+      "id": "dh-286",
+      "category": "purana",
+      "question": "मत्स्य पुराण से जुड़ा अवतार क्या है?",
+      "keywords": [
+        "मत्स्य पुराण से जुड़ा अवतार kya hai",
+        "Avatar associated with Matsya Purana?"
+      ],
+      "answer": "मत्स्य अवतार"
+    },
+    {
+      "id": "dh-287",
+      "category": "purana",
+      "question": "वामन पुराण से जुड़ा अवतार क्या है?",
+      "keywords": [
+        "वामन पुराण से जुड़ा अवतार kya hai",
+        "Avatar associated with Vamana Purana?"
+      ],
+      "answer": "वामन अवतार"
+    },
+    {
+      "id": "dh-288",
+      "category": "purana",
+      "question": "कूर्म पुराण से जुड़ा अवतार क्या है?",
+      "keywords": [
+        "कूर्म पुराण से जुड़ा अवतार kya hai",
+        "Avatar associated with Kurma Purana?"
+      ],
+      "answer": "कूर्म अवतार"
+    },
+    {
+      "id": "dh-289",
+      "category": "purana",
+      "question": "लिंग पुराण का प्रमुख विषय क्या है?",
+      "keywords": [
+        "लिंग पुराण का प्रमुख विषय kya hai",
+        "Main subject of Linga Purana?"
+      ],
+      "answer": "शिवलिंग और भगवान शिव"
+    },
+    {
+      "id": "dh-290",
+      "category": "purana",
+      "question": "ब्रह्मवैवर्त पुराण की प्रमुख कथाएँ क्या है?",
+      "keywords": [
+        "ब्रह्मवैवर्त पुराण की प्रमुख कथाएँ kya hai",
+        "Prominent figures in Brahmavaivarta Purana?"
+      ],
+      "answer": "कृष्ण और राधा"
+    },
+    {
+      "id": "dh-291",
+      "category": "purana",
+      "question": "स्कन्द पुराण का नाम जिनसे जुड़ा है क्या है?",
+      "keywords": [
+        "स्कन्द पुराण का नाम जिनसे जुड़ा है kya hai",
+        "Deity after whom Skanda Purana is named?"
+      ],
+      "answer": "स्कन्द या कार्तिकेय"
+    },
+    {
+      "id": "dh-292",
+      "category": "deity",
+      "question": "गणेश जी का वाहन क्या है?",
+      "keywords": [
+        "गणेश जी का वाहन kya hai",
+        "Vehicle of Ganesha?"
+      ],
+      "answer": "मूषक"
+    },
+    {
+      "id": "dh-293",
+      "category": "deity",
+      "question": "कार्तिकेय जी का वाहन क्या है?",
+      "keywords": [
+        "कार्तिकेय जी का वाहन kya hai",
+        "Vehicle of Kartikeya?"
+      ],
+      "answer": "मयूर"
+    },
+    {
+      "id": "dh-294",
+      "category": "deity",
+      "question": "दुर्गा जी का सामान्य वाहन क्या है?",
+      "keywords": [
+        "दुर्गा जी का सामान्य वाहन kya hai",
+        "Commonly depicted vehicle of Durga?"
+      ],
+      "answer": "सिंह"
+    },
+    {
+      "id": "dh-295",
+      "category": "deity",
+      "question": "सरस्वती जी का वाहन क्या है?",
+      "keywords": [
+        "सरस्वती जी का वाहन kya hai",
+        "Vehicle of Saraswati?"
+      ],
+      "answer": "हंस"
+    },
+    {
+      "id": "dh-296",
+      "category": "deity",
+      "question": "लक्ष्मी जी के साथ दर्शाया जाने वाला वाहन क्या है?",
+      "keywords": [
+        "लक्ष्मी जी के साथ दर्शाया जाने वाला वाहन kya hai",
+        "Vehicle associated with Lakshmi?"
+      ],
+      "answer": "उल्लू"
+    },
+    {
+      "id": "dh-297",
+      "category": "deity",
+      "question": "विष्णु जी का वाहन क्या है?",
+      "keywords": [
+        "विष्णु जी का वाहन kya hai",
+        "Vehicle of Vishnu?"
+      ],
+      "answer": "गरुड़"
+    },
+    {
+      "id": "dh-298",
+      "category": "deity",
+      "question": "शिव जी का वाहन क्या है?",
+      "keywords": [
+        "शिव जी का वाहन kya hai",
+        "Vehicle of Shiva?"
+      ],
+      "answer": "नंदी बैल"
+    },
+    {
+      "id": "dh-299",
+      "category": "deity",
+      "question": "सूर्यदेव के रथ के घोड़े क्या है?",
+      "keywords": [
+        "सूर्यदेव के रथ के घोड़े kya hai",
+        "Horses of Surya's chariot?"
+      ],
+      "answer": "सात घोड़े"
+    },
+    {
+      "id": "dh-300",
+      "category": "deity",
+      "question": "इंद्रदेव का वाहन क्या है?",
+      "keywords": [
+        "इंद्रदेव का वाहन kya hai",
+        "Vehicle of Indra?"
+      ],
+      "answer": "ऐरावत हाथी"
+    },
+    {
+      "id": "dh-301",
+      "category": "deity",
+      "question": "यमराज का सामान्य वाहन क्या है?",
+      "keywords": [
+        "यमराज का सामान्य वाहन kya hai",
+        "Common vehicle of Yama?"
+      ],
+      "answer": "भैंसा"
+    },
+    {
+      "id": "dh-302",
+      "category": "deity",
+      "question": "पार्वती जी के पिता क्या है?",
+      "keywords": [
+        "पार्वती जी के पिता kya hai",
+        "Father of Parvati?"
+      ],
+      "answer": "हिमवान या हिमालयराज"
+    },
+    {
+      "id": "dh-303",
+      "category": "deity",
+      "question": "पार्वती जी की माता क्या है?",
+      "keywords": [
+        "पार्वती जी की माता kya hai",
+        "Mother of Parvati?"
+      ],
+      "answer": "मैना या मेनावती"
+    },
+    {
+      "id": "dh-304",
+      "category": "deity",
+      "question": "गणेश जी के भाई क्या है?",
+      "keywords": [
+        "गणेश जी के भाई kya hai",
+        "Brother of Ganesha?"
+      ],
+      "answer": "कार्तिकेय या स्कन्द"
+    },
+    {
+      "id": "dh-305",
+      "category": "deity",
+      "question": "हनुमान जी का एक प्रचलित स्वरूप क्या है?",
+      "keywords": [
+        "हनुमान जी का एक प्रचलित स्वरूप kya hai",
+        "A traditional form associated with Hanuman?"
+      ],
+      "answer": "शिव के अंश या रुद्रावतार"
+    },
+    {
+      "id": "dh-306",
+      "category": "deity",
+      "question": "नारद मुनि का प्रसिद्ध वाद्य क्या है?",
+      "keywords": [
+        "नारद मुनि का प्रसिद्ध वाद्य kya hai",
+        "Instrument associated with Narada?"
+      ],
+      "answer": "वीणा"
+    },
+    {
+      "id": "dh-307",
+      "category": "deity",
+      "question": "ब्रह्मा जी का वाहन क्या है?",
+      "keywords": [
+        "ब्रह्मा जी का वाहन kya hai",
+        "Vehicle of Brahma?"
+      ],
+      "answer": "हंस"
+    },
+    {
+      "id": "dh-308",
+      "category": "deity",
+      "question": "श्रीराम का वंश क्या है?",
+      "keywords": [
+        "श्रीराम का वंश kya hai",
+        "Dynasty of Lord Rama?"
+      ],
+      "answer": "सूर्यवंश या इक्ष्वाकु वंश"
+    },
+    {
+      "id": "dh-309",
+      "category": "deity",
+      "question": "श्रीकृष्ण का वंश क्या है?",
+      "keywords": [
+        "श्रीकृष्ण का वंश kya hai",
+        "Clan of Lord Krishna?"
+      ],
+      "answer": "यदुवंश"
+    },
+    {
+      "id": "dh-310",
+      "category": "deity",
+      "question": "श्रीकृष्ण के पालक पिता क्या है?",
+      "keywords": [
+        "श्रीकृष्ण के पालक पिता kya hai",
+        "Krishna's foster father?"
+      ],
+      "answer": "नंद बाबा"
+    },
+    {
+      "id": "dh-311",
+      "category": "deity",
+      "question": "श्रीकृष्ण की पालक माता क्या है?",
+      "keywords": [
+        "श्रीकृष्ण की पालक माता kya hai",
+        "Krishna's foster mother?"
+      ],
+      "answer": "यशोदा"
+    },
+    {
+      "id": "dh-312",
+      "category": "jyotirlinga",
+      "question": "सोमनाथ ज्योतिर्लिंग का स्थान क्या है?",
+      "keywords": [
+        "सोमनाथ ज्योतिर्लिंग का स्थान kya hai",
+        "Location of Somnath Jyotirlinga?"
+      ],
+      "answer": "गुजरात के प्रभास पाटन"
+    },
+    {
+      "id": "dh-313",
+      "category": "jyotirlinga",
+      "question": "मल्लिकार्जुन ज्योतिर्लिंग का स्थान क्या है?",
+      "keywords": [
+        "मल्लिकार्जुन ज्योतिर्लिंग का स्थान kya hai",
+        "Location of Mallikarjuna Jyotirlinga?"
+      ],
+      "answer": "आंध्र प्रदेश का श्रीशैलम"
+    },
+    {
+      "id": "dh-314",
+      "category": "jyotirlinga",
+      "question": "महाकालेश्वर ज्योतिर्लिंग का स्थान क्या है?",
+      "keywords": [
+        "महाकालेश्वर ज्योतिर्लिंग का स्थान kya hai",
+        "Location of Mahakaleshwar Jyotirlinga?"
+      ],
+      "answer": "मध्य प्रदेश का उज्जैन"
+    },
+    {
+      "id": "dh-315",
+      "category": "jyotirlinga",
+      "question": "ओंकारेश्वर ज्योतिर्लिंग का स्थान क्या है?",
+      "keywords": [
+        "ओंकारेश्वर ज्योतिर्लिंग का स्थान kya hai",
+        "Location of Omkareshwar Jyotirlinga?"
+      ],
+      "answer": "मध्य प्रदेश का मंधाता द्वीप"
+    },
+    {
+      "id": "dh-316",
+      "category": "jyotirlinga",
+      "question": "वैद्यनाथ ज्योतिर्लिंग की एक प्रमुख पहचान क्या है?",
+      "keywords": [
+        "वैद्यनाथ ज्योतिर्लिंग की एक प्रमुख पहचान kya hai",
+        "A major traditional identification of Baidyanath Jyotirlinga?"
+      ],
+      "answer": "झारखंड का देवघर"
+    },
+    {
+      "id": "dh-317",
+      "category": "jyotirlinga",
+      "question": "भीमाशंकर ज्योतिर्लिंग का राज्य क्या है?",
+      "keywords": [
+        "भीमाशंकर ज्योतिर्लिंग का राज्य kya hai",
+        "State of Bhimashankar Jyotirlinga?"
+      ],
+      "answer": "महाराष्ट्र"
+    },
+    {
+      "id": "dh-318",
+      "category": "jyotirlinga",
+      "question": "रामेश्वरम ज्योतिर्लिंग का स्थान क्या है?",
+      "keywords": [
+        "रामेश्वरम ज्योतिर्लिंग का स्थान kya hai",
+        "Location of Rameswaram Jyotirlinga?"
+      ],
+      "answer": "तमिलनाडु का रामेश्वरम"
+    },
+    {
+      "id": "dh-319",
+      "category": "jyotirlinga",
+      "question": "नागेश्वर ज्योतिर्लिंग की एक प्रसिद्ध पहचान क्या है?",
+      "keywords": [
+        "नागेश्वर ज्योतिर्लिंग की एक प्रसिद्ध पहचान kya hai",
+        "A well-known identification of Nageshwar Jyotirlinga?"
+      ],
+      "answer": "गुजरात के द्वारका के निकट"
+    },
+    {
+      "id": "dh-320",
+      "category": "jyotirlinga",
+      "question": "काशी विश्वनाथ ज्योतिर्लिंग का स्थान क्या है?",
+      "keywords": [
+        "काशी विश्वनाथ ज्योतिर्लिंग का स्थान kya hai",
+        "Location of Kashi Vishwanath Jyotirlinga?"
+      ],
+      "answer": "उत्तर प्रदेश का वाराणसी"
+    },
+    {
+      "id": "dh-321",
+      "category": "jyotirlinga",
+      "question": "त्र्यंबकेश्वर ज्योतिर्लिंग का स्थान क्या है?",
+      "keywords": [
+        "त्र्यंबकेश्वर ज्योतिर्लिंग का स्थान kya hai",
+        "Location of Trimbakeshwar Jyotirlinga?"
+      ],
+      "answer": "महाराष्ट्र का त्र्यंबक, नासिक जिला"
+    },
+    {
+      "id": "dh-322",
+      "category": "jyotirlinga",
+      "question": "घृष्णेश्वर ज्योतिर्लिंग का स्थान क्या है?",
+      "keywords": [
+        "घृष्णेश्वर ज्योतिर्लिंग का स्थान kya hai",
+        "Location of Grishneshwar Jyotirlinga?"
+      ],
+      "answer": "महाराष्ट्र में एलोरा के निकट"
+    },
+    {
+      "id": "dh-323",
+      "category": "jyotirlinga",
+      "question": "केदारनाथ ज्योतिर्लिंग का राज्य क्या है?",
+      "keywords": [
+        "केदारनाथ ज्योतिर्लिंग का राज्य kya hai",
+        "State of Kedarnath Jyotirlinga?"
+      ],
+      "answer": "उत्तराखंड"
+    },
+    {
+      "id": "dh-324",
+      "category": "pilgrimage",
+      "question": "बद्रीनाथ मंदिर का स्थान क्या है?",
+      "keywords": [
+        "बद्रीनाथ मंदिर का स्थान kya hai",
+        "Location of Badrinath Temple?"
+      ],
+      "answer": "उत्तराखंड का चमोली जिला"
+    },
+    {
+      "id": "dh-325",
+      "category": "pilgrimage",
+      "question": "जगन्नाथ मंदिर का शहर क्या है?",
+      "keywords": [
+        "जगन्नाथ मंदिर का शहर kya hai",
+        "City of Jagannath Temple?"
+      ],
+      "answer": "ओडिशा का पुरी"
+    },
+    {
+      "id": "dh-326",
+      "category": "pilgrimage",
+      "question": "द्वारकाधीश मंदिर का स्थान क्या है?",
+      "keywords": [
+        "द्वारकाधीश मंदिर का स्थान kya hai",
+        "Location of Dwarkadhish Temple?"
+      ],
+      "answer": "गुजरात का द्वारका"
+    },
+    {
+      "id": "dh-327",
+      "category": "pilgrimage",
+      "question": "रामनाथस्वामी मंदिर का स्थान क्या है?",
+      "keywords": [
+        "रामनाथस्वामी मंदिर का स्थान kya hai",
+        "Location of Ramanathaswamy Temple?"
+      ],
+      "answer": "तमिलनाडु का रामेश्वरम"
+    },
+    {
+      "id": "dh-328",
+      "category": "pilgrimage",
+      "question": "अमरनाथ गुफा का केंद्रशासित प्रदेश क्या है?",
+      "keywords": [
+        "अमरनाथ गुफा का केंद्रशासित प्रदेश kya hai",
+        "Union Territory of Amarnath Cave?"
+      ],
+      "answer": "जम्मू-कश्मीर"
+    },
+    {
+      "id": "dh-329",
+      "category": "pilgrimage",
+      "question": "वैष्णो देवी धाम का स्थान क्या है?",
+      "keywords": [
+        "वैष्णो देवी धाम का स्थान kya hai",
+        "Location of Vaishno Devi shrine?"
+      ],
+      "answer": "जम्मू-कश्मीर का त्रिकुटा पर्वत"
+    },
+    {
+      "id": "dh-330",
+      "category": "pilgrimage",
+      "question": "तिरुमला वेंकटेश्वर मंदिर का स्थान क्या है?",
+      "keywords": [
+        "तिरुमला वेंकटेश्वर मंदिर का स्थान kya hai",
+        "Location of Tirumala Venkateswara Temple?"
+      ],
+      "answer": "आंध्र प्रदेश की तिरुमला पहाड़ियाँ"
+    },
+    {
+      "id": "dh-331",
+      "category": "pilgrimage",
+      "question": "सबरीमाला मंदिर का राज्य क्या है?",
+      "keywords": [
+        "सबरीमाला मंदिर का राज्य kya hai",
+        "State of Sabarimala Temple?"
+      ],
+      "answer": "केरल"
+    },
+    {
+      "id": "dh-332",
+      "category": "pilgrimage",
+      "question": "कामाख्या मंदिर का शहर क्या है?",
+      "keywords": [
+        "कामाख्या मंदिर का शहर kya hai",
+        "City of Kamakhya Temple?"
+      ],
+      "answer": "असम का गुवाहाटी"
+    },
+    {
+      "id": "dh-333",
+      "category": "pilgrimage",
+      "question": "मीनाक्षी अम्मन मंदिर का शहर क्या है?",
+      "keywords": [
+        "मीनाक्षी अम्मन मंदिर का शहर kya hai",
+        "City of Meenakshi Amman Temple?"
+      ],
+      "answer": "तमिलनाडु का मदुरै"
+    },
+    {
+      "id": "dh-334",
+      "category": "pilgrimage",
+      "question": "कोणार्क सूर्य मंदिर का राज्य क्या है?",
+      "keywords": [
+        "कोणार्क सूर्य मंदिर का राज्य kya hai",
+        "State of Konark Sun Temple?"
+      ],
+      "answer": "ओडिशा"
+    },
+    {
+      "id": "dh-335",
+      "category": "festival",
+      "question": "मकर संक्रांति का खगोलीय आधार क्या है?",
+      "keywords": [
+        "मकर संक्रांति का खगोलीय आधार kya hai",
+        "Astronomical basis of Makar Sankranti?"
+      ],
+      "answer": "सूर्य का मकर राशि में प्रवेश"
+    },
+    {
+      "id": "dh-336",
+      "category": "festival",
+      "question": "वसंत पंचमी की प्रमुख आराध्या देवी क्या है?",
+      "keywords": [
+        "वसंत पंचमी की प्रमुख आराध्या देवी kya hai",
+        "Goddess worshipped on Vasant Panchami?"
+      ],
+      "answer": "देवी सरस्वती"
+    },
+    {
+      "id": "dh-337",
+      "category": "festival",
+      "question": "रक्षाबंधन का भाव क्या है?",
+      "keywords": [
+        "रक्षाबंधन का भाव kya hai",
+        "Meaning of Raksha Bandhan?"
+      ],
+      "answer": "भाई-बहन का स्नेह और रक्षा-संकल्प"
+    },
+    {
+      "id": "dh-338",
+      "category": "festival",
+      "question": "गुरु पूर्णिमा का उद्देश्य क्या है?",
+      "keywords": [
+        "गुरु पूर्णिमा का उद्देश्य kya hai",
+        "Purpose of Guru Purnima?"
+      ],
+      "answer": "गुरुजनों और आध्यात्मिक आचार्यों का सम्मान"
+    },
+    {
+      "id": "dh-339",
+      "category": "festival",
+      "question": "नवरात्रि का अर्थ क्या है?",
+      "keywords": [
+        "नवरात्रि का अर्थ kya hai",
+        "Meaning of Navaratri?"
+      ],
+      "answer": "नौ रातें"
+    },
+    {
+      "id": "dh-340",
+      "category": "festival",
+      "question": "दशहरा की एक प्रमुख परंपरा क्या है?",
+      "keywords": [
+        "दशहरा की एक प्रमुख परंपरा kya hai",
+        "A major tradition behind Dussehra?"
+      ],
+      "answer": "श्रीराम की रावण पर विजय"
+    },
+    {
+      "id": "dh-341",
+      "category": "festival",
+      "question": "दीपावली पर व्यापक रूप से पूजे जाने वाले देवता क्या है?",
+      "keywords": [
+        "दीपावली पर व्यापक रूप से पूजे जाने वाले देवता kya hai",
+        "Deities widely worshipped on Diwali?"
+      ],
+      "answer": "देवी लक्ष्मी और भगवान गणेश"
+    },
+    {
+      "id": "dh-342",
+      "category": "festival",
+      "question": "गोवर्धन पूजा का आधार क्या है?",
+      "keywords": [
+        "गोवर्धन पूजा का आधार kya hai",
+        "Story behind Govardhan Puja?"
+      ],
+      "answer": "श्रीकृष्ण द्वारा गोवर्धन पर्वत धारण करने की कथा"
+    },
+    {
+      "id": "dh-343",
+      "category": "festival",
+      "question": "भाई दूज की तिथि क्या है?",
+      "keywords": [
+        "भाई दूज की तिथि kya hai",
+        "Date of Bhai Dooj?"
+      ],
+      "answer": "दीपावली के बाद कार्तिक शुक्ल द्वितीया"
+    },
+    {
+      "id": "dh-344",
+      "category": "festival",
+      "question": "छठ पूजा की उपासना क्या है?",
+      "keywords": [
+        "छठ पूजा की उपासना kya hai",
+        "Worship during Chhath Puja?"
+      ],
+      "answer": "सूर्यदेव और छठी मैया"
+    },
+    {
+      "id": "dh-345",
+      "category": "festival",
+      "question": "ओणम का प्रमुख राज्य क्या है?",
+      "keywords": [
+        "ओणम का प्रमुख राज्य kya hai",
+        "State associated with Onam?"
+      ],
+      "answer": "केरल"
+    },
+    {
+      "id": "dh-346",
+      "category": "festival",
+      "question": "पोंगल का प्रमुख राज्य क्या है?",
+      "keywords": [
+        "पोंगल का प्रमुख राज्य kya hai",
+        "State associated with Pongal?"
+      ],
+      "answer": "तमिलनाडु"
+    },
+    {
+      "id": "dh-347",
+      "category": "festival",
+      "question": "बैसाखी का प्रमुख राज्य क्या है?",
+      "keywords": [
+        "बैसाखी का प्रमुख राज्य kya hai",
+        "State especially associated with Baisakhi?"
+      ],
+      "answer": "पंजाब"
+    },
+    {
+      "id": "dh-348",
+      "category": "festival",
+      "question": "लोहड़ी का लोकप्रिय क्षेत्र क्या है?",
+      "keywords": [
+        "लोहड़ी का लोकप्रिय क्षेत्र kya hai",
+        "Region where Lohri is popular?"
+      ],
+      "answer": "पंजाब और उत्तर भारत"
+    },
+    {
+      "id": "dh-349",
+      "category": "vrat",
+      "question": "एक चंद्र मास में एकादशी की संख्या क्या है?",
+      "keywords": [
+        "एक चंद्र मास में एकादशी की संख्या kya hai",
+        "Ekadashi occurrences in a lunar month?"
+      ],
+      "answer": "शुक्ल और कृष्ण पक्ष में एक-एक"
+    },
+    {
+      "id": "dh-350",
+      "category": "vrat",
+      "question": "प्रदोष व्रत की प्रमुख उपासना क्या है?",
+      "keywords": [
+        "प्रदोष व्रत की प्रमुख उपासना kya hai",
+        "Deity worshipped on Pradosh Vrat?"
+      ],
+      "answer": "भगवान शिव"
+    },
+    {
+      "id": "dh-351",
+      "category": "vrat",
+      "question": "सोमवार व्रत की प्रमुख उपासना क्या है?",
+      "keywords": [
+        "सोमवार व्रत की प्रमुख उपासना kya hai",
+        "Deity worshipped on Monday fast?"
+      ],
+      "answer": "भगवान शिव"
+    },
+    {
+      "id": "dh-352",
+      "category": "vrat",
+      "question": "मंगलवार व्रत की परंपराएँ क्या है?",
+      "keywords": [
+        "मंगलवार व्रत की परंपराएँ kya hai",
+        "Deities associated with Tuesday fast?"
+      ],
+      "answer": "हनुमान जी या मंगलदेव"
+    },
+    {
+      "id": "dh-353",
+      "category": "vrat",
+      "question": "गुरुवार व्रत की परंपराएँ क्या है?",
+      "keywords": [
+        "गुरुवार व्रत की परंपराएँ kya hai",
+        "Deities associated with Thursday fast?"
+      ],
+      "answer": "बृहस्पति देव या भगवान विष्णु"
+    },
+    {
+      "id": "dh-354",
+      "category": "vrat",
+      "question": "करवा चौथ का पारंपरिक उद्देश्य क्या है?",
+      "keywords": [
+        "करवा चौथ का पारंपरिक उद्देश्य kya hai",
+        "Traditional purpose of Karwa Chauth?"
+      ],
+      "answer": "पति के स्वास्थ्य और दीर्घायु की कामना"
+    },
+    {
+      "id": "dh-355",
+      "category": "vrat",
+      "question": "हरतालिका तीज की कथा क्या है?",
+      "keywords": [
+        "हरतालिका तीज की कथा kya hai",
+        "Hartalika Teej tradition?"
+      ],
+      "answer": "देवी पार्वती और भगवान शिव"
+    },
+    {
+      "id": "dh-356",
+      "category": "vrat",
+      "question": "निर्जला एकादशी की तिथि क्या है?",
+      "keywords": [
+        "निर्जला एकादशी की तिथि kya hai",
+        "Date of Nirjala Ekadashi?"
+      ],
+      "answer": "ज्येष्ठ शुक्ल एकादशी"
+    },
+    {
+      "id": "dh-357",
+      "category": "vrat",
+      "question": "महाशिवरात्रि की आराधना क्या है?",
+      "keywords": [
+        "महाशिवरात्रि की आराधना kya hai",
+        "Deity worshipped on Maha Shivaratri?"
+      ],
+      "answer": "भगवान शिव"
+    },
+    {
+      "id": "dh-358",
+      "category": "vrat",
+      "question": "जन्माष्टमी का जन्मोत्सव क्या है?",
+      "keywords": [
+        "जन्माष्टमी का जन्मोत्सव kya hai",
+        "Birth celebrated on Janmashtami?"
+      ],
+      "answer": "भगवान श्रीकृष्ण"
+    },
+    {
+      "id": "dh-359",
+      "category": "vrat",
+      "question": "राम नवमी का जन्मोत्सव क्या है?",
+      "keywords": [
+        "राम नवमी का जन्मोत्सव kya hai",
+        "Birth celebrated on Rama Navami?"
+      ],
+      "answer": "भगवान श्रीराम"
+    },
+    {
+      "id": "dh-360",
+      "category": "concept",
+      "question": "त्रिमूर्ति के देवता क्या है?",
+      "keywords": [
+        "त्रिमूर्ति के देवता kya hai",
+        "Deities of the Trimurti?"
+      ],
+      "answer": "ब्रह्मा, विष्णु और महेश"
+    },
+    {
+      "id": "dh-361",
+      "category": "concept",
+      "question": "पंचमहाभूत के नाम क्या है?",
+      "keywords": [
+        "पंचमहाभूत के नाम kya hai",
+        "Names of the five elements?"
+      ],
+      "answer": "पृथ्वी, जल, अग्नि, वायु और आकाश"
+    },
+    {
+      "id": "dh-362",
+      "category": "concept",
+      "question": "चार पुरुषार्थों के नाम क्या है?",
+      "keywords": [
+        "चार पुरुषार्थों के नाम kya hai",
+        "Names of the four Purusharthas?"
+      ],
+      "answer": "धर्म, अर्थ, काम और मोक्ष"
+    },
+    {
+      "id": "dh-363",
+      "category": "concept",
+      "question": "चार आश्रमों के नाम क्या है?",
+      "keywords": [
+        "चार आश्रमों के नाम kya hai",
+        "Names of the four Ashramas?"
+      ],
+      "answer": "ब्रह्मचर्य, गृहस्थ, वानप्रस्थ और संन्यास"
+    },
+    {
+      "id": "dh-364",
+      "category": "concept",
+      "question": "यज्ञोपवीत का सामान्य नाम क्या है?",
+      "keywords": [
+        "यज्ञोपवीत का सामान्य नाम kya hai",
+        "Common name of Yajnopavita?"
+      ],
+      "answer": "जनेऊ या पवित्र उपवीत"
+    },
+    {
+      "id": "dh-365",
+      "category": "concept",
+      "question": "प्रणव मंत्र का अक्षर क्या है?",
+      "keywords": [
+        "प्रणव मंत्र का अक्षर kya hai",
+        "Syllable of Pranava?"
+      ],
+      "answer": "ॐ"
+    },
+    {
+      "id": "dh-366",
+      "category": "concept",
+      "question": "गायत्री मंत्र का वैदिक संदर्भ क्या है?",
+      "keywords": [
+        "गायत्री मंत्र का वैदिक संदर्भ kya hai",
+        "Vedic reference of Gayatri Mantra?"
+      ],
+      "answer": "ऋग्वेद 3.62.10"
+    },
+    {
+      "id": "dh-367",
+      "category": "concept",
+      "question": "गायत्री मंत्र के ऋषि क्या है?",
+      "keywords": [
+        "गायत्री मंत्र के ऋषि kya hai",
+        "Seer of Gayatri Mantra?"
+      ],
+      "answer": "विश्वामित्र"
+    },
+    {
+      "id": "dh-368",
+      "category": "concept",
+      "question": "महामृत्युंजय मंत्र के देवता क्या है?",
+      "keywords": [
+        "महामृत्युंजय मंत्र के देवता kya hai",
+        "Deity of Mahamrityunjaya Mantra?"
+      ],
+      "answer": "रुद्र या भगवान शिव"
+    },
+    {
+      "id": "dh-369",
+      "category": "concept",
+      "question": "शिव पंचाक्षर मंत्र क्या है?",
+      "keywords": [
+        "शिव पंचाक्षर मंत्र kya hai",
+        "Shiva Panchakshara Mantra?"
+      ],
+      "answer": "नमः शिवाय"
+    },
+    {
+      "id": "dh-370",
+      "category": "concept",
+      "question": "अष्टांग योग का व्यवस्थित वर्णन क्या है?",
+      "keywords": [
+        "अष्टांग योग का व्यवस्थित वर्णन kya hai",
+        "Text outlining Ashtanga Yoga?"
+      ],
+      "answer": "पतंजलि योगसूत्र"
+    },
+    {
+      "id": "dh-371",
+      "category": "concept",
+      "question": "पतंजलि के अनुसार योग का सूत्रार्थ क्या है?",
+      "keywords": [
+        "पतंजलि के अनुसार योग का सूत्रार्थ kya hai",
+        "Meaning of Yoga in Patanjali's sutra?"
+      ],
+      "answer": "चित्तवृत्तियों का निरोध"
+    },
+    {
+      "id": "dh-372",
+      "category": "concept",
+      "question": "अष्टांग योग के आठ अंग क्या है?",
+      "keywords": [
+        "अष्टांग योग के आठ अंग kya hai",
+        "Eight limbs of Ashtanga Yoga?"
+      ],
+      "answer": "यम, नियम, आसन, प्राणायाम, प्रत्याहार, धारणा, ध्यान और समाधि"
+    },
+    {
+      "id": "dh-373",
+      "category": "concept",
+      "question": "नवधा भक्ति के नौ रूप क्या है?",
+      "keywords": [
+        "नवधा भक्ति के नौ रूप kya hai",
+        "Nine forms of Navadha Bhakti?"
+      ],
+      "answer": "श्रवण, कीर्तन, स्मरण, पादसेवन, अर्चन, वंदन, दास्य, सख्य और आत्मनिवेदन"
+    },
+    {
+      "id": "dh-374",
+      "category": "concept",
+      "question": "पंचामृत के सामान्य पाँच पदार्थ क्या है?",
+      "keywords": [
+        "पंचामृत के सामान्य पाँच पदार्थ kya hai",
+        "Five common ingredients of Panchamrit?"
+      ],
+      "answer": "दूध, दही, घी, शहद और शक्कर"
+    },
+    {
+      "id": "dh-375",
+      "category": "concept",
+      "question": "कुंभ मेले के चार प्रमुख स्थल क्या है?",
+      "keywords": [
+        "कुंभ मेले के चार प्रमुख स्थल kya hai",
+        "Four principal Kumbh Mela locations?"
+      ],
+      "answer": "प्रयागराज, हरिद्वार, उज्जैन और नासिक"
+    },
+    {
+      "id": "dh-376",
+      "category": "concept",
+      "question": "अखिल भारतीय चार धाम क्या है?",
+      "keywords": [
+        "अखिल भारतीय चार धाम kya hai",
+        "All-India Char Dham sites?"
+      ],
+      "answer": "बद्रीनाथ, द्वारका, पुरी और रामेश्वरम"
+    },
+    {
+      "id": "dh-377",
+      "category": "concept",
+      "question": "उत्तराखंड के छोटे चार धाम क्या है?",
+      "keywords": [
+        "उत्तराखंड के छोटे चार धाम kya hai",
+        "Uttarakhand Chota Char Dham?"
+      ],
+      "answer": "यमुनोत्री, गंगोत्री, केदारनाथ और बद्रीनाथ"
+    },
+    {
+      "id": "dh-378",
+      "category": "concept",
+      "question": "भागीरथी नदी का उद्गम क्या है?",
+      "keywords": [
+        "भागीरथी नदी का उद्गम kya hai",
+        "Source of the Bhagirathi River?"
+      ],
+      "answer": "गौमुख का गंगोत्री हिमनद"
+    },
+    {
+      "id": "dh-379",
+      "category": "concept",
+      "question": "यमुना नदी का उद्गम क्या है?",
+      "keywords": [
+        "यमुना नदी का उद्गम kya hai",
+        "Source of Yamuna River?"
+      ],
+      "answer": "यमुनोत्री हिमनद के निकट"
+    },
+    {
+      "id": "dh-380",
+      "category": "concept",
+      "question": "प्रयागराज त्रिवेणी संगम क्या है?",
+      "keywords": [
+        "प्रयागराज त्रिवेणी संगम kya hai",
+        "Rivers of Prayagraj Triveni Sangam?"
+      ],
+      "answer": "गंगा, यमुना और अदृश्य सरस्वती की मान्यता"
+    },
+    {
+      "id": "dh-381",
+      "category": "concept",
+      "question": "अयोध्या किस नदी के तट पर है क्या है?",
+      "keywords": [
+        "अयोध्या किस नदी के तट पर है kya hai",
+        "River on whose bank Ayodhya stands?"
+      ],
+      "answer": "सरयू नदी"
+    },
+    {
+      "id": "dh-382",
+      "category": "concept",
+      "question": "मथुरा किस नदी के तट पर है क्या है?",
+      "keywords": [
+        "मथुरा किस नदी के तट पर है kya hai",
+        "River on whose bank Mathura stands?"
+      ],
+      "answer": "यमुना नदी"
+    },
+    {
+      "id": "dh-383",
+      "category": "concept",
+      "question": "हरिद्वार का प्रसिद्ध गंगा आरती घाट क्या है?",
+      "keywords": [
+        "हरिद्वार का प्रसिद्ध गंगा आरती घाट kya hai",
+        "Famous Ganga Aarti ghat in Haridwar?"
+      ],
+      "answer": "हर की पौड़ी"
+    },
+    {
+      "id": "dh-384",
+      "category": "concept",
+      "question": "वाराणसी किस नदी के किनारे है क्या है?",
+      "keywords": [
+        "वाराणसी किस नदी के किनारे है kya hai",
+        "River beside Varanasi?"
+      ],
+      "answer": "गंगा नदी"
+    },
+    {
+      "id": "dh-385",
+      "category": "concept",
+      "question": "कांचीपुरम किस राज्य में है क्या है?",
+      "keywords": [
+        "कांचीपुरम किस राज्य में है kya hai",
+        "State where Kanchipuram is located?"
+      ],
+      "answer": "तमिलनाडु"
+    },
+    {
+      "id": "dh-386",
+      "category": "concept",
+      "question": "उज्जैन किस नदी के किनारे है क्या है?",
+      "keywords": [
+        "उज्जैन किस नदी के किनारे है kya hai",
+        "River beside Ujjain?"
+      ],
+      "answer": "क्षिप्रा नदी"
+    },
+    {
+      "id": "dh-387",
+      "category": "concept",
+      "question": "नासिक किस नदी के किनारे है क्या है?",
+      "keywords": [
+        "नासिक किस नदी के किनारे है kya hai",
+        "River beside Nashik?"
+      ],
+      "answer": "गोदावरी नदी"
+    },
+    {
+      "id": "dh-388",
+      "category": "concept",
+      "question": "पुरी किस समुद्र के तट पर है क्या है?",
+      "keywords": [
+        "पुरी किस समुद्र के तट पर है kya hai",
+        "Bay beside Puri?"
+      ],
+      "answer": "बंगाल की खाड़ी"
+    },
+    {
+      "id": "dh-389",
+      "category": "concept",
+      "question": "द्वारका किस समुद्र के तट पर है क्या है?",
+      "keywords": [
+        "द्वारका किस समुद्र के तट पर है kya hai",
+        "Sea beside Dwarka?"
+      ],
+      "answer": "अरब सागर"
+    },
+    {
+      "id": "dh-390",
+      "category": "concept",
+      "question": "अक्षय तृतीया की तिथि क्या है?",
+      "keywords": [
+        "अक्षय तृतीया की तिथि kya hai",
+        "Date of Akshaya Tritiya?"
+      ],
+      "answer": "वैशाख शुक्ल तृतीया"
+    },
+    {
+      "id": "dh-391",
+      "category": "concept",
+      "question": "विजयादशमी की तिथि क्या है?",
+      "keywords": [
+        "विजयादशमी की तिथि kya hai",
+        "Date of Vijayadashami?"
+      ],
+      "answer": "आश्विन शुक्ल दशमी"
+    },
+    {
+      "id": "dh-392",
+      "category": "concept",
+      "question": "होली से पहले की रात क्या है?",
+      "keywords": [
+        "होली से पहले की रात kya hai",
+        "Night before Holi?"
+      ],
+      "answer": "होलिका दहन या छोटी होली"
+    },
+    {
+      "id": "dh-393",
+      "category": "concept",
+      "question": "रंग पंचमी की तिथि क्या है?",
+      "keywords": [
+        "रंग पंचमी की तिथि kya hai",
+        "Date of Rang Panchami?"
+      ],
+      "answer": "चैत्र कृष्ण पंचमी"
+    },
+    {
+      "id": "dh-394",
+      "category": "concept",
+      "question": "नाग पंचमी पर किसकी पूजा होती है क्या है?",
+      "keywords": [
+        "नाग पंचमी पर किसकी पूजा होती है kya hai",
+        "Worship on Nag Panchami?"
+      ],
+      "answer": "नाग या सर्प"
+    },
+    {
+      "id": "dh-395",
+      "category": "concept",
+      "question": "गणेश चतुर्थी की तिथि क्या है?",
+      "keywords": [
+        "गणेश चतुर्थी की तिथि kya hai",
+        "Date of Ganesh Chaturthi?"
+      ],
+      "answer": "भाद्रपद शुक्ल चतुर्थी"
+    },
+    {
+      "id": "dh-396",
+      "category": "concept",
+      "question": "अनंत चतुर्दशी की तिथि क्या है?",
+      "keywords": [
+        "अनंत चतुर्दशी की तिथि kya hai",
+        "Date of Anant Chaturdashi?"
+      ],
+      "answer": "भाद्रपद शुक्ल चतुर्दशी"
+    },
+    {
+      "id": "dh-397",
+      "category": "concept",
+      "question": "वैकुंठ एकादशी की उपासना क्या है?",
+      "keywords": [
+        "वैकुंठ एकादशी की उपासना kya hai",
+        "Deity worshipped on Vaikuntha Ekadashi?"
+      ],
+      "answer": "भगवान विष्णु"
+    },
+    {
+      "id": "dh-398",
+      "category": "concept",
+      "question": "आमलकी एकादशी का संबंध क्या है?",
+      "keywords": [
+        "आमलकी एकादशी का संबंध kya hai",
+        "Associations of Amalaki Ekadashi?"
+      ],
+      "answer": "आँवले का वृक्ष और भगवान विष्णु"
+    },
+    {
+      "id": "dh-399",
+      "category": "concept",
+      "question": "पापमोचनी एकादशी की तिथि क्या है?",
+      "keywords": [
+        "पापमोचनी एकादशी की तिथि kya hai",
+        "Timing of Papamochani Ekadashi?"
+      ],
+      "answer": "चैत्र कृष्ण पक्ष"
+    },
+    {
+      "id": "dh-400",
+      "category": "concept",
+      "question": "देवउठनी एकादशी की तिथि क्या है?",
+      "keywords": [
+        "देवउठनी एकादशी की तिथि kya hai",
+        "Date of Devutthana Ekadashi?"
+      ],
+      "answer": "कार्तिक शुक्ल एकादशी"
+    },
+    {
+      "id": "dh-401",
+      "category": "concept",
+      "question": "शरद पूर्णिमा की तिथि क्या है?",
+      "keywords": [
+        "शरद पूर्णिमा की तिथि kya hai",
+        "Date of Sharad Purnima?"
+      ],
+      "answer": "आश्विन पूर्णिमा"
+    },
+    {
+      "id": "dh-402",
+      "category": "concept",
+      "question": "हनुमान जयंती किसका जन्मोत्सव है क्या है?",
+      "keywords": [
+        "हनुमान जयंती किसका जन्मोत्सव है kya hai",
+        "Birth celebrated on Hanuman Jayanti?"
+      ],
+      "answer": "हनुमान जी"
+    },
+    {
+      "id": "dh-403",
+      "category": "concept",
+      "question": "तुलसी विवाह का समय क्या है?",
+      "keywords": [
+        "तुलसी विवाह का समय kya hai",
+        "Timing of Tulsi Vivah?"
+      ],
+      "answer": "कार्तिक शुक्ल पक्ष"
+    },
+    {
+      "id": "dh-404",
+      "category": "concept",
+      "question": "देवशयनी एकादशी का संबंध क्या है?",
+      "keywords": [
+        "देवशयनी एकादशी का संबंध kya hai",
+        "Meaning of Devshayani Ekadashi?"
+      ],
+      "answer": "भगवान विष्णु की योगनिद्रा"
+    },
+    {
+      "id": "dh-405",
+      "category": "concept",
+      "question": "पितृ पक्ष की पारंपरिक अवधि क्या है?",
+      "keywords": [
+        "पितृ पक्ष की पारंपरिक अवधि kya hai",
+        "Traditional duration of Pitru Paksha?"
+      ],
+      "answer": "सामान्यतः 16 चंद्र तिथियाँ"
+    },
+    {
+      "id": "dh-406",
+      "category": "concept",
+      "question": "श्राद्ध कर्म का उद्देश्य क्या है?",
+      "keywords": [
+        "श्राद्ध कर्म का उद्देश्य kya hai",
+        "Purpose of Shraddha?"
+      ],
+      "answer": "दिवंगत पितरों का स्मरण और सम्मान"
+    },
+    {
+      "id": "dh-407",
+      "category": "concept",
+      "question": "गया किस धार्मिक कर्म के लिए प्रसिद्ध है क्या है?",
+      "keywords": [
+        "गया किस धार्मिक कर्म के लिए प्रसिद्ध है kya hai",
+        "Rituals for which Gaya is famous?"
+      ],
+      "answer": "पितृश्राद्ध और पिंडदान"
+    },
+    {
+      "id": "dh-408",
+      "category": "concept",
+      "question": "सावन मास की विशेष उपासना क्या है?",
+      "keywords": [
+        "सावन मास की विशेष उपासना kya hai",
+        "Deity especially worshipped in Sawan?"
+      ],
+      "answer": "भगवान शिव"
+    },
+    {
+      "id": "dh-409",
+      "category": "concept",
+      "question": "कार्तिक मास की भक्ति परंपरा क्या है?",
+      "keywords": [
+        "कार्तिक मास की भक्ति परंपरा kya hai",
+        "Devotional tradition of Kartik month?"
+      ],
+      "answer": "भगवान विष्णु और दामोदर रूप"
+    },
+    {
+      "id": "dh-410",
+      "category": "concept",
+      "question": "चैत्र नवरात्रि कब शुरू होती है क्या है?",
+      "keywords": [
+        "चैत्र नवरात्रि कब शुरू होती है kya hai",
+        "Start of Chaitra Navaratri?"
+      ],
+      "answer": "चैत्र शुक्ल प्रतिपदा"
+    },
+    {
+      "id": "dh-411",
+      "category": "concept",
+      "question": "शारदीय नवरात्रि कब आती है क्या है?",
+      "keywords": [
+        "शारदीय नवरात्रि कब आती है kya hai",
+        "Timing of Sharadiya Navaratri?"
+      ],
+      "answer": "आश्विन शुक्ल पक्ष"
+    },
+    {
+      "id": "dh-412",
+      "category": "concept",
+      "question": "दुर्गा पूजा किस राज्य में प्रसिद्ध है क्या है?",
+      "keywords": [
+        "दुर्गा पूजा किस राज्य में प्रसिद्ध है kya hai",
+        "State famous for Durga Puja?"
+      ],
+      "answer": "पश्चिम बंगाल"
+    },
+    {
+      "id": "dh-413",
+      "category": "concept",
+      "question": "पुरी रथयात्रा किनसे जुड़ी है क्या है?",
+      "keywords": [
+        "पुरी रथयात्रा किनसे जुड़ी है kya hai",
+        "Deities of Puri Rath Yatra?"
+      ],
+      "answer": "भगवान जगन्नाथ, बलभद्र और सुभद्रा"
+    },
+    {
+      "id": "dh-414",
+      "category": "concept",
+      "question": "जगन्नाथ जी के भाई क्या है?",
+      "keywords": [
+        "जगन्नाथ जी के भाई kya hai",
+        "Brother of Jagannath?"
+      ],
+      "answer": "बलभद्र"
+    },
+    {
+      "id": "dh-415",
+      "category": "concept",
+      "question": "जगन्नाथ जी की बहन क्या है?",
+      "keywords": [
+        "जगन्नाथ जी की बहन kya hai",
+        "Sister of Jagannath?"
+      ],
+      "answer": "सुभद्रा"
+    },
+    {
+      "id": "dh-416",
+      "category": "concept",
+      "question": "पुरी में जगन्नाथ जी के साथ कौन विराजते हैं क्या है?",
+      "keywords": [
+        "पुरी में जगन्नाथ जी के साथ कौन विराजते हैं kya hai",
+        "Who is worshipped with Jagannath in Puri?"
+      ],
+      "answer": "बलभद्र और सुभद्रा"
+    },
+    {
+      "id": "dh-417",
+      "category": "concept",
+      "question": "मुरुगन किस देवता के रूप हैं क्या है?",
+      "keywords": [
+        "मुरुगन किस देवता के रूप हैं kya hai",
+        "Deity represented by Murugan?"
+      ],
+      "answer": "स्कन्द या कार्तिकेय"
+    },
+    {
+      "id": "dh-418",
+      "category": "concept",
+      "question": "अय्यप्पा स्वामी का प्रसिद्ध तीर्थ किस राज्य में है क्या है?",
+      "keywords": [
+        "अय्यप्पा स्वामी का प्रसिद्ध तीर्थ किस राज्य में है kya hai",
+        "State associated with Ayyappa's famous shrine?"
+      ],
+      "answer": "केरल"
+    },
+    {
+      "id": "dh-419",
+      "category": "concept",
+      "question": "दत्तात्रेय किन देवताओं का संयुक्त स्वरूप हैं क्या है?",
+      "keywords": [
+        "दत्तात्रेय किन देवताओं का संयुक्त स्वरूप हैं kya hai",
+        "Deities represented by Dattatreya?"
+      ],
+      "answer": "ब्रह्मा, विष्णु और शिव"
+    },
+    {
+      "id": "dh-420",
+      "category": "concept",
+      "question": "नृसिंह विष्णु के कौन से अवतार हैं क्या है?",
+      "keywords": [
+        "नृसिंह विष्णु के कौन से अवतार हैं kya hai",
+        "Narasimha's position among Vishnu avatars?"
+      ],
+      "answer": "चौथा अवतार"
+    },
+    {
+      "id": "dh-421",
+      "category": "concept",
+      "question": "वामन विष्णु के कौन से अवतार हैं क्या है?",
+      "keywords": [
+        "वामन विष्णु के कौन से अवतार हैं kya hai",
+        "Vamana's position among Vishnu avatars?"
+      ],
+      "answer": "पाँचवाँ अवतार"
+    },
+    {
+      "id": "dh-422",
+      "category": "concept",
+      "question": "परशुराम विष्णु के कौन से अवतार हैं क्या है?",
+      "keywords": [
+        "परशुराम विष्णु के कौन से अवतार हैं kya hai",
+        "Parashurama's position among Vishnu avatars?"
+      ],
+      "answer": "छठा अवतार"
+    },
+    {
+      "id": "dh-423",
+      "category": "concept",
+      "question": "राम विष्णु के कौन से अवतार हैं क्या है?",
+      "keywords": [
+        "राम विष्णु के कौन से अवतार हैं kya hai",
+        "Rama's position among Vishnu avatars?"
+      ],
+      "answer": "सातवाँ अवतार"
+    },
+    {
+      "id": "dh-424",
+      "category": "concept",
+      "question": "कृष्ण विष्णु के कौन से अवतार हैं क्या है?",
+      "keywords": [
+        "कृष्ण विष्णु के कौन से अवतार हैं kya hai",
+        "Krishna's position among Vishnu avatars?"
+      ],
+      "answer": "आठवाँ अवतार"
+    },
+    {
+      "id": "dh-425",
+      "category": "concept",
+      "question": "दशावतार में बुद्ध का स्थान क्या है?",
+      "keywords": [
+        "दशावतार में बुद्ध का स्थान kya hai",
+        "Buddha's place in some Dashavatara lists?"
+      ],
+      "answer": "नौवाँ अवतार कुछ वैष्णव सूचियों में"
+    },
+    {
+      "id": "dh-426",
+      "category": "concept",
+      "question": "कल्कि अवतार कब प्रकट होंगे क्या है?",
+      "keywords": [
+        "कल्कि अवतार कब प्रकट होंगे kya hai",
+        "When is Kalki expected?"
+      ],
+      "answer": "कलियुग के अंत में"
+    },
+    {
+      "id": "dh-427",
+      "category": "concept",
+      "question": "प्रह्लाद किस देवता के भक्त थे क्या है?",
+      "keywords": [
+        "प्रह्लाद किस देवता के भक्त थे kya hai",
+        "Deity worshipped by Prahlada?"
+      ],
+      "answer": "भगवान विष्णु"
+    },
+    {
+      "id": "dh-428",
+      "category": "concept",
+      "question": "ध्रुव किस देवता के भक्त थे क्या है?",
+      "keywords": [
+        "ध्रुव किस देवता के भक्त थे kya hai",
+        "Deity worshipped by Dhruva?"
+      ],
+      "answer": "भगवान विष्णु"
+    },
+    {
+      "id": "dh-429",
+      "category": "concept",
+      "question": "गजेन्द्र मोक्ष की कथा कहाँ आती है क्या है?",
+      "keywords": [
+        "गजेन्द्र मोक्ष की कथा कहाँ आती है kya hai",
+        "Where the Gajendra Moksha story appears?"
+      ],
+      "answer": "श्रीमद्भागवत पुराण का आठवाँ स्कंध"
+    },
+    {
+      "id": "dh-430",
+      "category": "concept",
+      "question": "समुद्र मंथन में मंदराचल पर्वत का उपयोग क्या है?",
+      "keywords": [
+        "समुद्र मंथन में मंदराचल पर्वत का उपयोग kya hai",
+        "Role of Mount Mandara in Samudra Manthan?"
+      ],
+      "answer": "मथानी"
+    },
+    {
+      "id": "dh-431",
+      "category": "concept",
+      "question": "समुद्र मंथन में रस्सी कौन बना क्या है?",
+      "keywords": [
+        "समुद्र मंथन में रस्सी कौन बना kya hai",
+        "Rope used in Samudra Manthan?"
+      ],
+      "answer": "वासुकी नाग"
+    },
+    {
+      "id": "dh-432",
+      "category": "concept",
+      "question": "कूर्म अवतार ने समुद्र मंथन में क्या किया क्या है?",
+      "keywords": [
+        "कूर्म अवतार ने समुद्र मंथन में क्या किया kya hai",
+        "Kurma's role in Samudra Manthan?"
+      ],
+      "answer": "मंदराचल पर्वत को पीठ पर आधार दिया"
+    },
+    {
+      "id": "dh-433",
+      "category": "concept",
+      "question": "समुद्र मंथन से निकले विष का नाम क्या है?",
+      "keywords": [
+        "समुद्र मंथन से निकले विष का नाम kya hai",
+        "Name of poison from Samudra Manthan?"
+      ],
+      "answer": "हलाहल या कालकूट"
+    },
+    {
+      "id": "dh-434",
+      "category": "concept",
+      "question": "शिव को नीलकंठ क्यों कहते हैं क्या है?",
+      "keywords": [
+        "शिव को नीलकंठ क्यों कहते हैं kya hai",
+        "Why Shiva is called Neelkantha?"
+      ],
+      "answer": "हलाहल विष धारण करने की कथा"
+    },
+    {
+      "id": "dh-435",
+      "category": "concept",
+      "question": "समुद्र मंथन से अमृत किसमें मिला क्या है?",
+      "keywords": [
+        "समुद्र मंथन से अमृत किसमें मिला kya hai",
+        "Vessel containing nectar in Samudra Manthan?"
+      ],
+      "answer": "अमृत कलश"
+    },
+    {
+      "id": "dh-436",
+      "category": "concept",
+      "question": "महिषासुरमर्दिनी ने किसका वध किया क्या है?",
+      "keywords": [
+        "महिषासुरमर्दिनी ने किसका वध किया kya hai",
+        "Demon defeated by Mahishasuramardini?"
+      ],
+      "answer": "महिषासुर"
+    },
+    {
+      "id": "dh-437",
+      "category": "concept",
+      "question": "नवरात्रि में कात्यायनी किस दिन पूजी जाती हैं क्या है?",
+      "keywords": [
+        "नवरात्रि में कात्यायनी किस दिन पूजी जाती हैं kya hai",
+        "Day for worshipping Katyayani?"
+      ],
+      "answer": "छठा दिन"
+    },
+    {
+      "id": "dh-438",
+      "category": "concept",
+      "question": "नवरात्रि में कालरात्रि किस दिन पूजी जाती हैं क्या है?",
+      "keywords": [
+        "नवरात्रि में कालरात्रि किस दिन पूजी जाती हैं kya hai",
+        "Day for worshipping Kalaratri?"
+      ],
+      "answer": "सातवाँ दिन"
+    },
+    {
+      "id": "dh-439",
+      "category": "concept",
+      "question": "नवरात्रि में महागौरी किस दिन पूजी जाती हैं क्या है?",
+      "keywords": [
+        "नवरात्रि में महागौरी किस दिन पूजी जाती हैं kya hai",
+        "Day for worshipping Mahagauri?"
+      ],
+      "answer": "आठवाँ दिन"
+    },
+    {
+      "id": "dh-440",
+      "category": "concept",
+      "question": "नवरात्रि में सिद्धिदात्री किस दिन पूजी जाती हैं क्या है?",
+      "keywords": [
+        "नवरात्रि में सिद्धिदात्री किस दिन पूजी जाती हैं kya hai",
+        "Day for worshipping Siddhidatri?"
+      ],
+      "answer": "नौवाँ दिन"
+    },
+    {
+      "id": "dh-441",
+      "category": "concept",
+      "question": "नवदुर्गा की पहली देवी क्या है?",
+      "keywords": [
+        "नवदुर्गा की पहली देवी kya hai",
+        "First Navadurga?"
+      ],
+      "answer": "शैलपुत्री"
+    },
+    {
+      "id": "dh-442",
+      "category": "concept",
+      "question": "नवदुर्गा की दूसरी देवी क्या है?",
+      "keywords": [
+        "नवदुर्गा की दूसरी देवी kya hai",
+        "Second Navadurga?"
+      ],
+      "answer": "ब्रह्मचारिणी"
+    },
+    {
+      "id": "dh-443",
+      "category": "concept",
+      "question": "नवदुर्गा की तीसरी देवी क्या है?",
+      "keywords": [
+        "नवदुर्गा की तीसरी देवी kya hai",
+        "Third Navadurga?"
+      ],
+      "answer": "चंद्रघंटा"
+    },
+    {
+      "id": "dh-444",
+      "category": "concept",
+      "question": "नवदुर्गा की चौथी देवी क्या है?",
+      "keywords": [
+        "नवदुर्गा की चौथी देवी kya hai",
+        "Fourth Navadurga?"
+      ],
+      "answer": "कूष्मांडा"
+    },
+    {
+      "id": "dh-445",
+      "category": "concept",
+      "question": "नवदुर्गा की पाँचवीं देवी क्या है?",
+      "keywords": [
+        "नवदुर्गा की पाँचवीं देवी kya hai",
+        "Fifth Navadurga?"
+      ],
+      "answer": "स्कन्दमाता"
+    },
+    {
+      "id": "dh-446",
+      "category": "concept",
+      "question": "नवदुर्गा की छठी देवी क्या है?",
+      "keywords": [
+        "नवदुर्गा की छठी देवी kya hai",
+        "Sixth Navadurga?"
+      ],
+      "answer": "कात्यायनी"
+    },
+    {
+      "id": "dh-447",
+      "category": "concept",
+      "question": "नवदुर्गा की सातवीं देवी क्या है?",
+      "keywords": [
+        "नवदुर्गा की सातवीं देवी kya hai",
+        "Seventh Navadurga?"
+      ],
+      "answer": "कालरात्रि"
+    },
+    {
+      "id": "dh-448",
+      "category": "concept",
+      "question": "नवदुर्गा की आठवीं देवी क्या है?",
+      "keywords": [
+        "नवदुर्गा की आठवीं देवी kya hai",
+        "Eighth Navadurga?"
+      ],
+      "answer": "महागौरी"
+    },
+    {
+      "id": "dh-449",
+      "category": "concept",
+      "question": "नवदुर्गा की नौवीं देवी क्या है?",
+      "keywords": [
+        "नवदुर्गा की नौवीं देवी kya hai",
+        "Ninth Navadurga?"
+      ],
+      "answer": "सिद्धिदात्री"
     }
   ]
 }
