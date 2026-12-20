@@ -56,3 +56,5 @@ def lookup_dharmik_answer(message: str) -> dict | None:
     if item is None:
         return None
     return {"id": item["id"], "category": item["category"], "question": item["question"], "answer": item["answer"]}
+
+# KB dataset is maintained at repository-root data/dharmik_kb.json; resolve relative to this module.
