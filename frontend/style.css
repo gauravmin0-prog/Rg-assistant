@@ -567,12 +567,3 @@ input,.mic-button,.send,.new-chat{transition:border-color .2s ease,box-shadow .2
 
 @keyframes rg-wave-pulse{0%,100%{filter:brightness(1);transform:scaleY(1)}35%{filter:brightness(1.8) drop-shadow(0 0 5px #e9b5ff);transform:scaleY(1.5)}70%{filter:brightness(1.35);transform:scaleY(1.18)}}
 .core-wrap.rg-refresh-pulse~.voice-hint .sound-bars i{animation:rg-wave-pulse .9s ease-out}
-
-/* Compact three-dot message action menu */
-.message-actions{position:relative;display:flex;justify-content:flex-end;align-items:center;margin-top:5px;min-height:25px}
-.message-action-trigger{width:30px;height:26px;border:0;border-radius:8px;background:transparent;color:var(--muted,#a99ab8);font-size:21px;line-height:1;cursor:pointer;opacity:.72}
-.message-action-trigger:hover,.message-action-trigger[aria-expanded="true"]{background:#a855f71c;color:#e8c5ff;opacity:1}
-.message-action-menu{position:absolute;right:0;bottom:calc(100% + 5px);z-index:30;display:flex;flex-direction:column;min-width:176px;padding:5px;border:1px solid #a855f755;border-radius:11px;background:#160d20;box-shadow:0 12px 34px #0009}
-.message-action-menu[hidden]{display:none}
-.message-action-menu-item{display:flex;align-items:center;gap:7px;width:100%;padding:8px 10px;border:0;border-radius:7px;background:transparent;color:#eadcf4;text-align:left;font-size:12px;cursor:pointer}
-.message-action-menu-item:hover{background:#a855f72b}
