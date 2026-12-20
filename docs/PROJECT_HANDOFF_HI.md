@@ -233,3 +233,27 @@
   - Duplicate Backend Tests run #439 also completed PASS.
 - No merge, no Production deploy, and no changes to `main` were performed.
 - Exact next step: close superseded Draft PR #3 if still open, append this handoff update (done by this commit), wait for latest PR #4 CI to pass at the new head, then manually verify distinct Staging/Production `RG_MEMORY_API_KEY` values in Render Dashboard. Only after these checks should a separate explicit Merge Permission be requested. Keep `ALLOW_PAID_API = False` unchanged.
+
+## 2026-12-20 — PR #4 merged; Production API deployed; frontend environment routing
+
+- User explicitly approved merging the complete `feature/rg-smart-auto-memory` branch into `main` after CI #442 passed.
+- Latest PR #4 Backend CI run #442: SUCCESS at head `849edfa0b60c001422bee0854a73901402720d6c`; unit tests, Dharmik KB validation, and frontend syntax all passed. Coding Engine Policy CI #287 also passed.
+- PR #4 merged with a GitHub merge commit:
+  - PR: https://github.com/gauravmin0-prog/Rg-assistant/pull/4
+  - Merge commit: `6189e8440d781567f45ec71ef1dc8650ce2e0d86`
+- Production API Render service `rg-assistant-api` (`srv-dch8022vcj2c73a81h1g`) deployed merge commit successfully:
+  - Deploy `dep-dcjrehcs728c73c4ee80`, status `live`.
+  - Render application startup completed; Uvicorn running.
+  - Render health-check requests to `/api/health` returned HTTP 200 repeatedly.
+  - `/api/ai-status` returned HTTP 200 in request logs.
+  - `ALLOW_PAID_API = False` verified on `main`.
+- Production frontend configuration issue found during post-merge verification: previous `frontend/config.js` hardcoded the Staging API URL. Fixed by routing based on exact frontend hostname:
+  - `rg-assistant-web.onrender.com` -> `https://rg-assistant-api.onrender.com`
+  - `rg-assistant-web-staging.onrender.com` -> `https://rg-assistant-api-staging.onrender.com`
+  - Unknown hosts safely default to Staging API.
+- Identical host-aware config committed to both `main` (`516c896ee8c9712cafe9951e80ef12ae3954b283`) and `feature/rg-smart-auto-memory` (`9aa17f7a1faaf6875c18d222b03f105933b916ef`) to prevent a future feature-branch merge from reverting Production API routing.
+- Production static frontend deployment `dep-dcjrf80n74is739baefg` and Staging static frontend deployment `dep-dcjrf8s9v7es73as6ea0` were triggered for host-aware routing. At handoff write time, both were still `build_in_progress`; poll Render before claiming them LIVE.
+- Production Memory Worker URL is configured separately from Staging; user manually confirmed the `RG_MEMORY_API_KEY` values differ. Secret values were not read or exposed.
+- Production end-to-end login, authenticated chat, Auto-Cache first/second request, and Memory CRUD were NOT synthetically exercised in this deployment session because no dedicated Production test account/session was supplied. Do not claim these production workflows passed. Staging had previously passed user-reported Auto-Cache/privacy and E2E/Memory CRUD checks.
+- No Production rollback was performed. No paid API enabled.
+- Next step: verify both frontend deployments are LIVE; inspect live frontend config behavior and perform a user-controlled Production smoke test for login, chat, Auto-Cache, and memory using a dedicated test account. Keep `ALLOW_PAID_API = False`.
