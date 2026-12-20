@@ -4,15 +4,17 @@ import re
 import unicodedata
 from pathlib import Path
 
+try:
+    from .universal_qa import normalize_universal_question
+except ImportError:
+    from universal_qa import normalize_universal_question
+
 _DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "dharmik_kb.json"
 
 
 def normalize_kb_text(value: str) -> str:
-    value = str(value or "").casefold()
-    return "".join(
-        ch for ch in value
-        if ch.isalnum() or unicodedata.category(ch).startswith("M")
-    )
+    """Canonical topic aliases plus wrapper cleanup, then compact exact-match key."""
+    return "".join(normalize_universal_question(value).split())
 
 
 def load_entries(path: Path = _DATA_PATH) -> list[dict]:
