@@ -10,8 +10,9 @@ assert.ok(normalized.length > 20, "CI-scoped cache key must be unique per run");
 const write = await fetch(base + "/auto-cache", { method: "POST", headers, body: JSON.stringify({
   normalized_key: normalized, original_question: "Japan ki rajdhani kya hai", reply: answer
 }) });
-assert.equal(write.status, 201, `D1 write failed: ${await write.text()}`);
-const stored = await write.json();
+const writeBody = await write.text();
+assert.equal(write.status, 201, `D1 write failed: ${writeBody}`);
+const stored = JSON.parse(writeBody);
 assert.equal(stored.verified, true);
 assert.equal(stored.reply, answer);
 
@@ -32,8 +33,9 @@ const chat = await fetch(apiBase + "/api/chat", {
     user_id: "ci-fresh-client"
   })
 });
-assert.equal(chat.status, 200, `Staging chat D1 lookup failed: ${await chat.text()}`);
-const chatResult = await chat.json();
+const chatBody = await chat.text();
+assert.equal(chat.status, 200, `Staging chat D1 lookup failed: ${chatBody}`);
+const chatResult = JSON.parse(chatBody);
 assert.equal(chatResult.cached, true, "Staging chat should return a D1 cache hit");
 assert.equal(chatResult.cache_source, "auto_cache");
 assert.equal(chatResult.reply, answer);
