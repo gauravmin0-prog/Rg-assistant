@@ -1,5 +1,6 @@
 const API=(window.RG_CONFIG?.API_BASE_URL||"").replace(/\/$/,"");
 const box=document.querySelector("#messages"),form=document.querySelector("#composer"),input=document.querySelector("#prompt");
+const nativeFetch=window.fetch.bind(window);window.fetch=(url,options={})=>nativeFetch(url,{credentials:"include",...options});
 const SESSION_KEY="rg_current_session_v1";
 const USER_KEY="rg_persistent_user_v1";
 let userId=localStorage.getItem(USER_KEY);
@@ -11,6 +12,26 @@ let sessionId=localStorage.getItem(SESSION_KEY)||"default";
 let chatMessages=[];
 let currentAudio=null;
 let imageMode=false;
+let accountUser=null;
+let accountSyncTimer=null;
+
+
+function openAccountPanel(){
+ let layer=document.querySelector("#rg-account-layer");
+ if(!layer){layer=document.createElement("div");layer.id="rg-account-layer";layer.className="rg-account-layer";
+ layer.innerHTML='<section class="rg-account-card" role="dialog" aria-modal="true" aria-label="RG Account"><button type="button" class="rg-account-close" aria-label="Close">×</button><h2>RG Account</h2><p class="rg-account-note">अपनी चैट को अपने अकाउंट से सुरक्षित रखें।</p><div class="rg-account-fields"><label>Email<input id="rg-account-email" type="email" autocomplete="email" placeholder="name@example.com"></label><label>Password<input id="rg-account-password" type="password" minlength="10" autocomplete="current-password" placeholder="कम से कम 10 अक्षर"></label></div><div class="rg-account-buttons"><button id="rg-account-login" type="button">Login</button><button id="rg-account-register" type="button">Register</button></div><p id="rg-account-status" aria-live="polite"></p><div id="rg-account-profile" hidden></div><button id="rg-account-logout" type="button" hidden>Logout</button></section>';
+ document.body.appendChild(layer);layer.querySelector(".rg-account-close").onclick=()=>layer.remove();
+ const status=layer.querySelector("#rg-account-status"),email=layer.querySelector("#rg-account-email"),password=layer.querySelector("#rg-account-password");
+ const auth=async mode=>{status.textContent="कृपया प्रतीक्षा करें…";try{const r=await fetch(API+"/api/auth/"+mode,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:email.value.trim(),password:password.value})});const j=await r.json();if(!r.ok)throw Error(j.detail||"Request failed");accountUser=j.user;status.textContent="✓ Account "+(mode==="login"?"Login":"बन गया")+" सफल";updateAccountEntry();showAccountProfile(layer);if(mode==="register")await refreshAccountHistory();}catch(e){status.textContent=e.message;}}
+ layer.querySelector("#rg-account-login").onclick=()=>auth("login");layer.querySelector("#rg-account-register").onclick=()=>auth("register");
+ layer.querySelector("#rg-account-logout").onclick=async()=>{await fetch(API+"/api/auth/logout",{method:"POST"});accountUser=null;updateAccountEntry();status.textContent="Logout हो गया";layer.querySelector("#rg-account-profile").hidden=true;layer.querySelector("#rg-account-logout").hidden=true;};
+ }
+ layer.classList.add("is-open");if(accountUser)showAccountProfile(layer);else checkAccountSession(layer);
+}
+async function checkAccountSession(layer){try{const r=await fetch(API+"/api/auth/me");if(r.ok){const j=await r.json();accountUser=j.user;updateAccountEntry();showAccountProfile(layer);}}catch(_){}}
+function showAccountProfile(layer){if(!accountUser)return;const p=layer.querySelector("#rg-account-profile");p.hidden=false;p.textContent="Signed in: "+accountUser.email+" · User ID: "+accountUser.id;layer.querySelector("#rg-account-logout").hidden=false;layer.querySelector("#rg-account-status").textContent="आपका अकाउंट सक्रिय है।"}
+function updateAccountEntry(){const el=document.querySelector("#rg-account-entry");if(el)el.querySelector("span").textContent=accountUser?accountUser.email:"Login / Register";}
+async function refreshAccountHistory(){try{const r=await fetch(API+"/api/account/history");if(!r.ok)return;const j=await r.json();for(const c of j.chats||[]){if(readChatIndex().some(x=>x.id===c.session_id))continue;const h=await fetch(API+"/api/account/history/"+encodeURIComponent(c.session_id));if(!h.ok)continue;const data=await h.json();const messages=(data.messages||[]).map(m=>({role:m.role,text:m.content,created_at:m.created_at*1000}));localStorage.setItem("rg_chat_"+c.session_id,JSON.stringify(messages));const idx=readChatIndex();idx.push({id:c.session_id,title:sessionTitle(messages),pinned:false,archived:false,createdAt:Date.now(),updatedAt:c.updated_at*1000,preview:String(messages.at(-1)?.text||"").slice(0,90)});writeChatIndex(idx);}renderRecentChats();}catch(e){console.warn("Account history load failed",e);}}
 
 function setCoreState(state="idle"){
   const core=document.querySelector(".core-wrap");
@@ -27,7 +48,8 @@ function finishLoadingScreen(){
 }
 window.setTimeout(finishLoadingScreen,2600);
 function storageKey(){return "rg_chat_"+sessionId;}
-function saveChat(){try{localStorage.setItem(storageKey(),JSON.stringify(chatMessages));upsertChatMeta();}catch(e){console.warn("Chat history could not be saved",e);}}
+function saveChat(){try{localStorage.setItem(storageKey(),JSON.stringify(chatMessages));upsertChatMeta();}catch(e){console.warn("Chat history could not be saved",e);}if(accountUser&&chatMessages.length){clearTimeout(accountSyncTimer);accountSyncTimer=setTimeout(syncAccountChat,700);}}
+async function syncAccountChat(){if(!accountUser||!chatMessages.length)return;try{const r=await fetch(API+"/api/account/history",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:sessionId,messages:chatMessages.map(m=>({role:m.role,content:String(m.text||""),created_at:Math.floor((m.created_at||Date.now())/1000)}))})});if(!r.ok)throw Error("Account history sync failed");}catch(e){console.warn("Account history sync unavailable",e);}}
 const CHAT_INDEX_KEY="rg_chat_index_v1";
 function readChatIndex(){
   try{const value=JSON.parse(localStorage.getItem(CHAT_INDEX_KEY)||"[]");return Array.isArray(value)?value:[];}catch(_){return [];}
@@ -437,7 +459,8 @@ menuBackdrop.onclick=closeRgMenu;
 menu.addEventListener("click",e=>{
   const action=e.target.closest("[data-menu-action]")?.dataset.menuAction;
   if(!action)return;
-  if(action==="more-tools"){const panel=document.querySelector("#rg-more-tools");if(panel)panel.hidden=!panel.hidden;return;}
+  if(action==="account"){openAccountPanel();return;}
+   if(action==="more-tools"){const panel=document.querySelector("#rg-more-tools");if(panel)panel.hidden=!panel.hidden;return;}
   closeRgMenu();
   if(action==="chat-history"||action==="more-chats"){openChatHistory();return;}
   if(action==="admin"){window.location.href="admin.html";return;}
@@ -449,6 +472,6 @@ menu.addEventListener("click",e=>{
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeRgMenu();});
 let deferred;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;const b=document.querySelector("#install");b.hidden=false;b.onclick=()=>deferred.prompt();});
-loadChat().then(()=>{if(chatMessages.length)upsertChatMeta();});
+loadChat().then(()=>{if(chatMessages.length)upsertChatMeta();fetch(API+"/api/auth/me").then(r=>r.ok?r.json():null).then(j=>{if(j?.user){accountUser=j.user;updateAccountEntry();refreshAccountHistory();}}).catch(()=>{});});
 loadAiNetworkStatus();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
