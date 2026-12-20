@@ -23,10 +23,10 @@ async function linkMemoryIdentityToAccount(){
   const accountMemoryUserId="rg-account-"+String(accountUser.id);
   if(userId===accountMemoryUserId)return;
   try{
-    const codeResponse=await fetch(API+"/api/identity/link-code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:accountMemoryUserId})});
+    const codeResponse=await fetch(API+"/api/identity/link-code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:userId})});
     const codeData=await codeResponse.json();
     if(!codeResponse.ok||!codeData?.code)throw new Error(codeData.detail||"Memory link code unavailable");
-    const claimResponse=await fetch(API+"/api/identity/claim",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:userId,code:codeData.code})});
+    const claimResponse=await fetch(API+"/api/identity/claim",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:codeData.code})});
     const claimData=await claimResponse.json();
     if(!claimResponse.ok||claimData?.ok!==true||claimData?.linked!==true)throw new Error(claimData.detail||"Memory identity link not confirmed");
     userId=accountMemoryUserId;
