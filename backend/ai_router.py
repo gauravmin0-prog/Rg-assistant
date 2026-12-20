@@ -151,9 +151,11 @@ async def _ask_provider(
 async def get_ai_response(
     messages: list[dict[str, Any]],
     client: httpx.AsyncClient | None = None,
+    preferred_provider: str = "groq",
 ) -> dict[str, Any]:
-    """Try Groq then Gemini, skipping active cooldowns; client is injectable for tests."""
+    """Try preferred free provider first, then the other available free provider."""
     providers = _provider_configs()
+    providers.sort(key=lambda item: 0 if item["name"] == preferred_provider else 1)
     own_client = client is None
     if own_client:
         client = httpx.AsyncClient(timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS))
