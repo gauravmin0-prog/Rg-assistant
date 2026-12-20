@@ -15,7 +15,7 @@ r"\bkya hota hai\b",r"\bkya hai\b",r"\bke baare mein\b",r"\bke bare mein\b",
 r"\bke baare me\b",r"\bke bare me\b",r"\bbatao\b",r"\bsamjhao\b",
 r"\bकौन है\b",r"\bक्या होता है\b",r"\bक्या है\b",r"\bके बारे में\b",r"\bबताओ\b",r"\bसमझाओ\b")
 _PERSONAL = re.compile(
-r"(?:^|\s)(?:i|me|my|mine|myself|we|our|us|meri|mera|mere|mujhe|mujhko|main|mai|ham|hum|hamara|hamari|"
+r"(?:^|\s)(?:i|me|my|mine|myself|we|our|us|you|your|yours|yourself|meri|mera|mere|mujhe|mujhko|main|mai|ham|hum|hamara|hamari|"
 r"हम|मैं|मुझे|मेरा|मेरी|मेरे|हमारा|हमारी|पापा|पिता|माता|माँ|मम्मी|भाई|बहन|पत्नी|पति|बेटा|बेटी|परिवार|"
 r"father|mother|mom|dad|brother|sister|wife|husband|son|daughter|family|password|पासवर्ड|otp|pin|"
 r"account|अकाउंट|खाता|bank|बैंक|email|ईमेल|phone|मोबाइल|फोन|address|पता|private|personal|login|लॉगिन|"
