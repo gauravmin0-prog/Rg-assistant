@@ -766,3 +766,12 @@ The owner has approved proceeding with the next RG product work, including secur
 - Render Staging frontend deployment for CSS commit: dep-dcjmsdai4fis73fmrrq0, status LIVE. Staging app: https://rg-assistant-web-staging.onrender.com.
 - Test status: Render successfully built/deployed the updated frontend. Earlier workflow run #253 (commit b579956308d87a8221119f388365c2c45932b129) had backend unit tests and Staging memory CRUD PASS, but it predates these Phase 1 commits. No GitHub Actions run was returned for new commit d06684f4a6db88805f1da4dff546530be36aea2f when queried; therefore no new CI syntax/unit-test PASS is claimed. Manual browser QA of all menu actions, Markdown rendering and Android behavior remains pending.
 - Next step: run/enable Staging-branch CI against the Phase 1 head commit, then manually verify message action interactions and Markdown rendering in Staging. Do not merge or deploy Production without separate approval.
+
+
+## 2026-12-20 — User-requested rollback of accidental message-menu change
+
+- User clarified that the recent Phase 1 compact three-dot message-menu request was sent accidentally and explicitly asked to restore the prior RG message-action UI.
+- Reverted only the accidental UI changes on `feature/rg-smart-auto-memory`: restored the prior always-visible message action buttons in `frontend/app.js`, removed the compact-menu CSS from `frontend/style.css`, and restored the previous service-worker cache key (`rg-shell-v33`) in `frontend/sw.js`.
+- Rollback commits: `e45944727bba2a166fed2d3345cc5fd64236304e` (app.js), `eafd0332c72c8ae78d3455d0c0a60ef7725243af` (style.css), and the cache-key restoration commit recorded below after update.
+- The existing Markdown renderer, Copy Code control, multiline composer, Stop Generation, RG Orb/rings/waveform, and unrelated account/security features were not intentionally changed by this rollback.
+- No changes to `main` or Production. Staging deployment status must be checked after the rollback commits; do not claim the live app is reverted until Render confirms deployment.
