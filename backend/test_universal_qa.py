@@ -47,6 +47,7 @@ class UniversalQuestionTests(unittest.TestCase):
             "Mujhe mera account balance batao",
             "Main kaun hoon?",
             "Tell me my family details",
+            "What is your name?",
         ]
         for question in blocked:
             with self.subTest(question=question):
