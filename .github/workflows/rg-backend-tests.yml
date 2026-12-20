@@ -27,7 +27,7 @@ jobs:
       - name: Install backend requirements
         run: python -m pip install -r backend/requirements.txt
       - name: Run RG unit tests
-        run: python -m unittest backend.test_ai_router backend.test_rg_skills backend.test_rg_workflows backend.test_rg_memory backend.test_memory_save_intent
+        run: python -m unittest backend.test_ai_router backend.test_rg_skills backend.test_rg_workflows backend.test_rg_memory backend.test_memory_save_intent backend.test_dharmik_kb
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
