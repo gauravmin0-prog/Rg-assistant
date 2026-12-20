@@ -583,14 +583,14 @@ async def chat(body: ChatIn):
     )
     memory_saved = False
     explicit_memory_update = bool(re.search(
-        r"(?:\\bupdate\\b|अपडेट)\\s*(?:(?:my|मेरी)\\s*)?(?:memory|मेमोरी)|"
-        r"(?:memory|मेमोरी)\\s*(?:को|में)?\\s*(?:update|अपडेट)",
+        r"(?:\\bupdate\\b|अपडेट).{0,40}(?:memory|मेमोरी)|"
+        r"(?:memory|मेमोरी).{0,40}(?:update|अपडेट)",
         msg, re.I
     ))
     memory_intent = explicit_memory_update or bool(re.search(
-        r"(?:याद\\s*(?:रख|कर)|remember\\s+(?:this|that)|"
-        r"(?:memory|मेमोरी)\\s*(?:में|को)?\\s*(?:save|सेव|add|जोड़)|"
-        r"(?:save|सेव)\\s*(?:this|it|करो|करना))",
+        r"(?:याद\s*(?:रख|कर)|remember\s+(?:this|that)|"
+        r"(?:memory|मेमोरी)\s*(?:में|को)?\\s*(?:save|सेव|add|जोड़)|"
+        r"(?:save|सेव)\s*(?:this|it|करो|करना))",
         msg, re.I
     ))
     if remember_match:
