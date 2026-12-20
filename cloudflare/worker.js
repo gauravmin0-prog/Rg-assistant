@@ -114,6 +114,41 @@ export default {
         return Response.json({error:"Account operation failed"},{status:500,headers});
       }
     }
+    if (url.pathname.startsWith("/usage/")) {
+      const usageOwner = url.searchParams.get("owner_id") || "";
+      if (!/^[a-fA-F0-9]{64}$/.test(usageOwner)) return Response.json({error:"Invalid owner_id"},{status:400,headers});
+      try {
+        await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS rg_usage_meter (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, created_at INTEGER NOT NULL, day_utc TEXT NOT NULL, status TEXT NOT NULL, provider TEXT, prompt_tokens INTEGER NOT NULL DEFAULT 0, completion_tokens INTEGER NOT NULL DEFAULT 0, total_tokens INTEGER NOT NULL DEFAULT 0)").run();
+        await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_rg_usage_owner_time ON rg_usage_meter(owner_id,created_at,status)").run();
+        const now=Math.floor(Date.now()/1000), day=new Date(now*1000).toISOString().slice(0,10);
+        if(url.pathname==="/usage/reserve" && request.method==="POST") {
+          const perMinute=Math.max(1,Math.min(1000,Number.parseInt(env.RG_REQUESTS_PER_MINUTE||"10",10)||10));
+          const perDay=Math.max(1,Math.min(100000,Number.parseInt(env.RG_REQUESTS_PER_DAY||"500",10)||500));
+          const id=crypto.randomUUID();
+          const result=await env.MEMORIES_DB.prepare("INSERT INTO rg_usage_meter(id,owner_id,created_at,day_utc,status) SELECT ?,?,?,?,'reserved' WHERE (SELECT COUNT(*) FROM rg_usage_meter WHERE owner_id=? AND created_at>? AND status IN ('reserved','completed')) < ? AND (SELECT COUNT(*) FROM rg_usage_meter WHERE owner_id=? AND day_utc=? AND status IN ('reserved','completed')) < ?")
+            .bind(id,usageOwner,now,day,usageOwner,now-60,perMinute,usageOwner,day,perDay).run();
+          if(!result?.success || result.meta?.changes!==1) return Response.json({allowed:false,error:"Quota exceeded"},{status:429,headers});
+          return Response.json({allowed:true,reservation_id:id,limits:{per_minute:perMinute,per_day:perDay}},{headers});
+        }
+        if((url.pathname==="/usage/complete" || url.pathname==="/usage/cancel") && request.method==="POST") {
+          const body=await request.json(), id=String(body.reservation_id||"");
+          if(!id) return Response.json({error:"reservation_id required"},{status:400,headers});
+          let result;
+          if(url.pathname==="/usage/cancel") result=await env.MEMORIES_DB.prepare("UPDATE rg_usage_meter SET status='cancelled' WHERE id=? AND owner_id=? AND status='reserved'").bind(id,usageOwner).run();
+          else {
+            const provider=String(body.provider||"unknown").toLowerCase();
+            if(!["groq","gemini"].includes(provider)) return Response.json({error:"Unsupported provider"},{status:400,headers});
+            const prompt=Math.max(0,Number(body.prompt_tokens)||0), completion=Math.max(0,Number(body.completion_tokens)||0);
+            const total=Math.max(0,Number(body.total_tokens)||prompt+completion);
+            result=await env.MEMORIES_DB.prepare("UPDATE rg_usage_meter SET status='completed',provider=?,prompt_tokens=?,completion_tokens=?,total_tokens=? WHERE id=? AND owner_id=? AND status='reserved'").bind(provider,prompt,completion,total,id,usageOwner).run();
+          }
+          if(!result?.success || result.meta?.changes!==1) return Response.json({ok:false,error:"Reservation not found or already finalized"},{status:409,headers});
+          return Response.json({ok:true,finalized:true},{headers});
+        }
+        return Response.json({error:"Method not allowed"},{status:405,headers});
+      } catch(error) { console.error("Usage meter operation failed",error?.name); return Response.json({error:"Usage meter failed"},{status:500,headers}); }
+    }
+
     const owner = url.searchParams.get("owner_id") || "";
     if (url.pathname !== "/auto-cache" && !/^[a-fA-F0-9]{64}$/.test(owner)) {
       return Response.json({ error: "Invalid owner_id" }, { status: 400, headers });
