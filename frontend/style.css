@@ -537,3 +537,13 @@ input,.mic-button,.send,.new-chat{transition:border-color .2s ease,box-shadow .2
 .rg-recent-chat{border-radius:5px!important;border-bottom:1px solid #ffffff0d!important;background:transparent!important;padding:9px 8px!important}
 .rg-recent-chat:active,.rg-recent-chat.is-current{background:#a855f722!important}
 .rg-menu .rg-more-chats{width:auto!important;display:inline-flex!important;align-items:center;justify-content:center;min-height:34px!important;margin:8px 0 0!important;padding:6px 10px!important;border:0!important;border-radius:8px!important;background:transparent!important;color:#e9b5ff!important;text-align:left!important;font-size:12px!important;font-weight:700}
+
+/* Tool names are visible below each icon for discoverability on touch screens. */
+.rg-menu-shortcuts{display:flex;align-items:flex-start;gap:12px;margin:8px 0 12px}
+.rg-menu>.rg-menu-shortcuts .rg-menu-icon{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;width:76px!important;height:62px!important;min-height:62px!important;margin:0!important;padding:5px!important}
+.rg-menu-shortcuts .rg-menu-icon b{font-size:21px;font-weight:500;line-height:1}
+.rg-menu-shortcuts small,.rg-tool-shortcut small{display:block;color:#cbb4dc;font-size:10px!important;font-weight:500;line-height:1.15;white-space:nowrap}
+.rg-menu .rg-more-tools{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important;margin:5px 0 12px!important;padding:8px 2px!important}
+.rg-menu .rg-more-tools .rg-tool-shortcut{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:5px!important;width:100%!important;height:62px!important;min-height:62px!important;margin:0!important;padding:5px 2px!important;border:1px solid #ffffff12!important;border-radius:9px!important;background:#ffffff05!important;color:#e9c9ff!important;box-shadow:none!important}
+.rg-tool-shortcut b{font-size:21px!important;font-weight:500;line-height:1}
+.rg-tool-shortcut:active{background:#a855f722!important}
