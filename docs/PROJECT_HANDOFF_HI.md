@@ -1,0 +1,235 @@
+# RG Assistant — Project Handoff (Hindi)
+
+तारीख: 19 दिसंबर 2026  
+सक्रिय ब्रांच: `feature/rg-smart-auto-memory`  
+पर्यावरण: केवल Staging
+
+## सुरक्षा और सीमा
+
+- `main` और Production में कोई बदलाव नहीं किया गया।
+- Paid API guardrail `ALLOW_PAID_API=false` यथावत रखा गया।
+- Cloudflare Staging Worker: `rg-assistant-memory-staging`
+- Cloudflare Staging D1: `rg-assistant-memory-staging`
+- Render Staging backend: `rg-assistant-api-staging`
+- Worker के `MEMORIES_DB` D1 binding और `RG_MEMORY_API_KEY` secret binding deployment के बाद verify किए गए।
+
+## इस चरण में किए गए बदलाव
+
+### 1. Internal workflow trace
+- Workflow stage labels को model prompt से हटाकर केवल internal boundaries रखी गईं।
+- User-facing reply में exact internal trace labels के लिए cleanup जोड़ा गया।
+- Workflow response metadata अब internal workflow ID तक सीमित है।
+
+### 2. RG capabilities
+- System prompt में capabilities का स्पष्ट block जोड़ा गया।
+- ElevenLabs को connected capability नहीं बताया गया; जब तक वास्तविक active connection verify न हो, उसे claim नहीं करना है।
+- Browser speech synthesis और speech input को browser support के अनुसार describe किया गया।
+- Python Coding Lab को browser-side Pyodide बताया गया।
+- Search, image generation और free AI routing की availability provider/configuration पर निर्भर बताई गई।
+
+### 3. Hybrid Knowledge Graph
+- मौजूदा `memories` table को बदले बिना D1 में ये tables जोड़ी गईं:
+  - `memory_entities`
+  - `memory_relations`
+- Owner-scoped indexes जोड़े गए।
+- Worker routes:
+  - `GET /graph`
+  - `POST /graph/entity`
+  - `POST /graph/relation`
+- Entity और relation operations में resolved owner scope लागू है।
+- Relation creation में दोनों entities का उसी owner से होना आवश्यक है।
+- Backend में explicit relationship extraction सीमित रखा गया है; उदाहरण: “Rahul mera dost hai”.
+- सामान्य chat text से मनमाने entities/relations نہیں بنाना है; extraction conservative और deterministic रहना चाहिए।
+
+### 4. Context intelligence
+- Rule-based response-style classifier जोड़ा गया: urgency, frustration, sadness, technical और general.
+- यह diagnosis नहीं करता और emotional labels को persistent memory में save नहीं करता।
+- उद्देश्य tone और response structure को संदर्भ के अनुसार बदलना है।
+
+## सरल भाषा और Emotional & Contextual Intelligence अपडेट
+
+- `backend/main.py` के RG system prompt में बोलचाल की सरल भाषा का नियम जोड़ा गया।
+- आम बातचीत में भारी हिंदी और बेवजह तकनीकी अंग्रेज़ी शब्दों से बचने का निर्देश जोड़ा गया।
+- जवाब छोटे, सीधे और आसानी से समझ आने वाले रखने का निर्देश जोड़ा गया।
+- तकनीकी शब्द केवल तकनीकी विषयों पर, जरूरत के अनुसार इस्तेमाल करने का निर्देश जोड़ा गया।
+- Mood-Based Voice Tone के तीन अंदाज़ prompt में शामिल किए गए: Calm & Soft, Energetic & Cheerful और Focus Mode।
+- Empathy Engine / Companion Mode में पहले ध्यान से सुनना, भावना को समझना, बिना जज किए मदद करना और झूठी तसल्ली से बचना शामिल है।
+- ये tone behaviors Emotional & Contextual Intelligence योजना का हिस्सा हैं। Prompt guidance जुड़ना अपने-आप में अलग voice-engine implementation या end-to-end voice test का प्रमाण नहीं है।
+
+## Test और deployment स्थिति
+
+- GitHub Actions — RG Backend Tests: **success** (run #136).
+- GitHub Actions — RG Coding Engine Policy Tests: **success** (run #76).
+- Cloudflare Worker Staging — version 7 deployed at 100% traffic.
+- Worker settings में D1 binding और secret binding दोनों verify किए गए।
+- D1 schema query में दोनों graph tables और दोनों indexes मौजूद पाए गए।
+- Render Staging backend का latest deployment अभी queue में था; इसे Live मानकर न चलें। अगली session में Render deploy status और `/api/health` verify करें।
+- Authenticated Worker graph API और full backend-to-Worker end-to-end graph test अभी pending हैं; automated CI pass को E2E pass न समझें।
+
+## अगला काम
+
+1. Render Staging backend deployment को Live होने तक monitor करें।
+2. `/api/health` और `/api/graph?user_id=...` verify करें।
+3. Staging user के लिए entity + relation create/retrieve test करें।
+4. दो अलग owner IDs के बीच graph isolation test करें।
+5. Identity Linking के दौरान graph rows की migration/merge policy जोड़ें और test करें; अभी identity linking memory records को migrate करता है, graph migration अलग से verify नहीं हुई है।
+6. Fix A को actual chat response से verify करें कि “Understand → Answer → Verify” user को नहीं दिखता।
+7. ElevenLabs को तब तक unconnected ही report करें जब तक active voice integration का runtime test पास न हो।
+
+## ध्यान रखें
+
+- कोई Production deployment या `main` branch update बिना अलग explicit approval के नहीं करना है।
+- Existing memory data को drop या rewrite नहीं करना है।
+- Staging के temporary cross-owner exact-duplicate memory guard को Production में promote नहीं करना है।
+- किसी feature को E2E verified तभी कहें जब उसका वास्तविक request/response test सफल हो।
+
+
+## Mood Engine और बोलने के अंदाज़ का Staging अपडेट
+
+- Rule-based mood classifier को sad, urgent, frustrated, technical, playful, affectionate, happy और general तक बढ़ाया।
+- दुख/urgency/frustration को playful mood से प्राथमिकता मिलती है; technical messages Focus Mode लेते हैं।
+- Backend `/api/chat` response में `mood` label लौटाता है; system instructions में mood-specific व्यवहार जोड़ा गया।
+- Frontend उसी mood के अनुसार browser Speech Synthesis की rate/pitch बदलता है और replay पर भी mood रखता है।
+- Voice modulation डिवाइस/browser की उपलब्ध Speech Synthesis voice के rate/pitch तक सीमित है; यह ElevenLabs जैसी वास्तविक भावनात्मक voice model नहीं है।
+- CI और deploy के बाद वास्तविक playful/sad/technical chat तथा device voice का manual test आवश्यक है।
+
+## RG Chat Connection Recovery (2026-12-19)
+- Frontend chat now retries once after a browser-level network failure, but only after `/api/health` responds successfully.
+- HTTP 4xx/5xx responses are not retried; their backend detail/status is surfaced in the chat bubble.
+- If health check or retry fails, the UI gives a more specific diagnostic and preserves the message in local chat history for manual resend.
+- Best-effort recovery only; it cannot guarantee recovery from Render outages, provider limits, CORS/configuration faults, or network loss. POST retry can theoretically duplicate a request if the first request reached the backend but its response was lost; backend idempotency is not implemented yet.
+- Staging branch only. Production was not changed. Validate with a real chat request, not health check alone.
+
+## Backend reliability hardening (2026-12-19)
+- Fixed the missing `classify_conversation_context` import in both package and Render top-level fallback import paths; this was the confirmed cause of the prior `/api/chat` NameError while `/api/health` stayed healthy.
+- Chat history now writes the user+assistant pair only after a successful response (local calculator still writes immediately), avoiding orphaned user-only turns when AI providers fail.
+- Knowledge-graph enrichment errors are isolated and logged by exception type so an optional graph write cannot fail an otherwise usable chat request.
+- Staging deployment and automated policy checks are pending verification for this commit. A successful health check alone is not proof that `/api/chat` works. Production remains untouched.
+
+## Memory isolation and identity-link hardening (2026-12-19)
+- Worker memory duplicate detection is now scoped to the resolved owner; one user's identical text no longer blocks another user's save.
+- Identity linking now ensures graph schema exists and migrates the target owner's memories, graph entities, graph relations, identity alias, and one-time-code consumption in one D1 batch before returning success.
+- Backend no longer defaults an unset `RG_MEMORY_API_URL` to the Production Worker URL. Memory/graph/identity integrations require an explicitly configured URL and key, preventing accidental Staging-to-Production fallback.
+- These are Staging-branch code changes. Worker deployment, Backend deployment, CI, and authenticated two-owner E2E verification remain to be checked before claiming completion.
+
+
+## Memory intent/status correction (2026-12-19)
+- Backend now recognizes explicit memory save/update wording such as “Memory update करो”, “मेमोरी में सेव करो”, and “याद रखना”.
+- The assistant receives a success instruction only when the explicit save call or automatic memory extraction/update returned a successful Worker response in the current request.
+- If no successful write/update is confirmed, the assistant is instructed not to claim success.
+- This is a Staging-branch code change. CI, Render deployment, and live chat/API verification are pending; do not call the fix E2E verified.
+- Existing memory records and Production remain untouched.
+
+
+## Explicit Persistent Memory Update Reliability (2026-12-20)
+- Fixed explicit update intent detection, including Hindi/Hinglish phrasing where “update” and “memory” may be separated by intervening words; corrected regex escaping.
+- Added an explicit-update mode to the memory candidate extractor. It must select an existing owner-scoped memory ID and return an update action; candidates that propose a new insert or an unknown ID are rejected.
+- Backend sends PUT only for the selected existing ID. Explicit update requests never silently fall back to POST/INSERT.
+- Backend now accepts an update as successful only when the Worker response confirms `ok=true`, `updated=true`, and the same memory ID`.
+- Staging branch only. CI, Render Staging deployment, and a live authenticated update/read-back test are pending. `main` and Production remain untouched.
+
+
+## Explicit Persistent Memory Delete Reliability (2026-12-20)
+- Added an explicit-delete mode to the memory selector. It may select only an exact existing memory ID returned by the current user's owner-scoped memory list; unknown IDs and ambiguous/no-match results are rejected.
+- Chat requests that explicitly ask to delete/forget a memory bypass ordinary automatic memory extraction, preventing the deletion request itself from being saved as a new memory.
+- Backend calls the owner-scoped Worker DELETE endpoint and requires an explicit `ok=true`, `deleted=true`, and matching ID response.
+- Backend then reloads the user's persistent memories and confirms that exact ID is absent before allowing RG to say deletion succeeded.
+- Cloudflare Worker DELETE now checks that exactly one row was deleted and performs a read-back query. It returns success only when the row is absent; missing/non-owner IDs return a failure.
+- Added unit tests for accepted exact-ID deletion and rejection of an unknown ID.
+- Code is committed to `feature/rg-smart-auto-memory` only. Automated tests, Worker Staging deployment, Render Staging deployment, and a real RG chat deletion test must pass before calling this end-to-end verified. `main` and Production remain untouched.
+
+
+## Explicit Persistent Memory Save Intent Fix (2026-12-20)
+- Investigation found the chat route only performed a direct persistent save when a narrow “याद रखना” / trailing “save this” phrase appeared at the end of the message.
+- A natural Hinglish request such as “इसे मेरी Persistent Memory में सेव करो। सेव होने के बाद पुष्टि करो...” was not recognized by that direct-save branch; the generic extractor was not a guaranteed write path.
+- Added a shared parser that extracts the fact before explicit “Persistent Memory में सेव करो” wording, performs the owner-scoped Worker POST, and lets the assistant confirm only when the storage response reports success.
+- Added tests for the exact Hinglish pattern, the existing “याद रखना” phrasing, and a no-intent negative case.
+- Changes are Staging-branch only. CI and Render Staging deployment/live D1 verification are pending. No D1 rows were manually inserted; main and Production remain untouched.
+
+- Tightened save confirmation: backend now requires Worker `ok=true` plus the returned ID, then performs a fresh owner-scoped GET and confirms the exact ID and exact memory text are present before telling RG it was saved.
+
+## Dharmik KB Batch 2 और Account E2E Retest (2026-12-20)
+
+### Account E2E — transient 502 retest
+- Staging-only workflow run #407: **PASS retest on the Batch 2 dataset commit** `b4fc54ca61ecc8633da4ae30836dcaa0abf92782` (the earlier #403 retest also passed on `19a953ec53fb03dd6e6410d0505e329c7d62b925`).
+- Test ने registration, Secure + HttpOnly session cookie, identity lookup, duplicate-email rejection (409), per-account history isolation, server-side history deletion और logout के बाद session revocation (401) verify किया।
+- Registration request में bounded transient-network/server-error retry रखा गया: `curl --retry 8 --retry-all-errors --retry-delay 5 --retry-max-time 90`; successful retest के बाद Account E2E PASS।
+- PR workflow run #408 (same Batch 2 commit) में backend tests और KB validator PASS रहे; PR event पर staging E2E jobs skipped थे। Push workflow run #407 में Account E2E और memory CRUD दोनों PASS हुए।
+
+### Dharmik Knowledge Base — Batch 2
+- File: `data/dharmik_kb.json`.
+- Dataset 220 से बढ़ाकर **400 entries** किया गया; नए IDs `dh-221` से `dh-400` तक (+180)।
+- Entries में Hindi question text और Hindi/Hinglish/English search aliases शामिल हैं; existing exact-match lookup schema बरकरार रखा गया।
+- Validator ने **400 unique IDs** और **1,135 unique exact-match keys** confirm किए; duplicate IDs/keys नहीं मिले।
+- Lookup benchmark: median **0.003423 ms**, maximum **0.013069 ms**; lookup in-memory dictionary exact-match है, fuzzy scan नहीं।
+- Backend CI run #407 और PR follow-up run #408 दोनों में `python -m unittest backend.test_ai_router backend.test_rg_skills backend.test_rg_workflows backend.test_rg_memory backend.test_memory_save_intent backend.test_dharmik_kb` PASS (**39 tests**), `python backend/validate_dharmik_kb.py` PASS, frontend/Worker JavaScript syntax checks PASS।
+- Coding Engine Policy Tests run #257 PASS।
+- Dataset/backend deployment trigger commit: `b4fc54ca61ecc8633da4ae30836dcaa0abf92782`.
+
+### सीमा और अगला कदम
+- Changes केवल `feature/rg-smart-auto-memory` पर हैं। `main` और Production में कोई बदलाव/deploy नहीं किया गया।
+- `ALLOW_PAID_API=false` को बदला नहीं गया।
+- अगली session में यदि कोई नया backend/auth बदलाव हो तो Staging Account E2E को push-triggered run में दोबारा चलाकर PASS verify करें; KB में अगला batch जोड़ने से पहले नए IDs/normalized aliases को existing 1,135 keys के विरुद्ध deduplicate करें।
+
+## Universal Synonym Matching और Self-Learning Auto-Cache (2026-12-20)
+
+### Implemented — Staging branch only
+- Added `backend/universal_qa.py` with universal Hindi/Hinglish/English wrapper cleanup, punctuation/case normalization, and canonical aliases:
+  - Bholenath / Mahakal / Mahadev / Shankar / Shiva / Shivji → canonical Shiv topic.
+  - Kanha / Kanhaiya / Madhav / Govinda / Gopal / Shyam → canonical Krishna topic.
+  - Kashi / Banaras → canonical Varanasi topic.
+- Normalizer removes question framing such as “who is”, “what is”, “kaun hai”, “kya hota hai”, “ke baare mein”, “batao”, and “please”, while retaining meaningful intent words (e.g. history vs teachings).
+- Dharmik KB lookup now tries its original exact-match index first, then an unambiguous universal alias index. The original validator key and existing 400-entry dataset are preserved; ambiguous normalized collisions are excluded from the universal index rather than guessed.
+- Added a separate SQLite `auto_cache` table with normalized question key, original question, answer, and timestamp. It is local to the configured backend SQLite database, capped at 5,000 rows, and uses a primary-key exact lookup.
+- Chat checks Fixed Reply Cache and Dharmik KB first, then Auto-Cache. A hit returns `provider=cache`, `model=RG Auto-Cache • 0 tokens`, `cached=true`, and zero prompt/completion/total token usage.
+- After a successful Groq/Gemini response, stable public questions can be saved for later exact normalized retrieval. Cache learning is skipped for live-search answers, active skills, personal-context questions, conversation-context-dependent answers, explicit memory save/update/delete requests, and questions rejected by the privacy gate.
+- Privacy gate blocks first-/second-person pronouns and personal/private terms including `mere`, `mujhe`, `main`, family references, password, OTP, account, email, phone, address, and login. Personal queries are neither stored nor served from shared Auto-Cache.
+- Existing `rg_answer_cache` (RG Fixed Reply Cache), existing Dharmik KB JSON, RG Menu, account/auth implementation, Password Eye, and Orb animations were not modified. The account E2E workflow gained a retry-safe recovery: if a registration retry returns duplicate-email after a transient 502, it logs into the same run-scoped test account.
+
+### Tests and verification
+- Added `backend/test_universal_qa.py`: wrapper and deity/place alias convergence, intent preservation, first-generation/second-hit cache lifecycle, personal/private exclusion, and live/transactional exclusion.
+- GitHub Actions push run #430 on commit `6183e6fd50ae954c0e62ca674a5050ea4fed5ce2`: **PASS**.
+- Unit tests: **44 passed**.
+- Dharmik KB validator: **PASS**, 400 unique IDs and 1,135 unique exact-match keys; lookup median 0.003916 ms, max 0.013620 ms.
+- Staging Account E2E in run #430: **PASS** (registration, Secure + HttpOnly cookie, identity, duplicate email, per-account history isolation, delete, logout revocation).
+- Staging memory CRUD in run #430: **PASS**.
+- Coding Engine Policy Tests push run #277: **PASS**.
+- A PR-event backend run #431 was still running at handoff update time; push run #430 is the completed verification baseline.
+
+### Scope and next step
+- All code changes are on `feature/rg-smart-auto-memory` only. No `main` update and no Production deployment.
+- `ALLOW_PAID_API=false` remains unchanged; only the existing free Groq/Gemini path can populate Auto-Cache.
+- Staging backend code is committed and CI/E2E passed. Verify the Render Staging deployment has picked up commit `6183e6fd50ae954c0e62ca674a5050ea4fed5ce2`, then manually test one public question twice and one private question; expected second public response is `RG Auto-Cache • 0 tokens`, and private question must not create a row.
+
+### Final Staging deployment read-back (2026-12-20)
+- Render Staging service `rg-assistant-api-staging` deployment for commit `6183e6fd50ae954c0e62ca674a5050ea4fed5ce2` reached **live** (deploy `dep-dcjr496o40vs7380nlpg`).
+- Push workflow #430 for the same commit: Backend Tests **success**, Account E2E **success**, and Staging memory CRUD **success**. Unit test count **44/44**.
+- Coding Engine Policy Tests push run #277 and PR run #278: **success**. PR backend run #431: **success**.
+- Final next check is a manual RG chat smoke test: one new public question twice (second response should show `RG Auto-Cache • 0 tokens`) and one private/personal question (must not be stored). No Production deployment was performed.
+
+## 2026-12-20 — Main pre-merge preparation (PR #4; NOT MERGED)
+
+- User approved preparing the full `feature/rg-smart-auto-memory` history for `main`, but explicitly did NOT authorize merging or Production deployment.
+- CORS implementation on the feature branch:
+  - `backend/main.py` now parses comma-separated `RG_FRONTEND_ORIGIN` values, trims whitespace/trailing slashes, deduplicates entries, and uses the same allowlist for CORS middleware and account-origin checks.
+  - Backward-compatible default remains the Staging web origin if the variable is absent.
+  - Added `backend/test_cors_config.py` for normalized multi-origin, reject-unlisted-origin, and default behavior.
+  - Added that test module to `.github/workflows/rg-backend-tests.yml`.
+  - `render.yaml` production API service now declares `RG_FRONTEND_ORIGIN=https://rg-assistant-web.onrender.com`.
+- Render environment preparation (no deploy triggered):
+  - Staging API service `srv-dcikv16gekts73fd8nrg`: `RG_FRONTEND_ORIGIN=https://rg-assistant-web-staging.onrender.com`; `RG_MEMORY_API_URL=https://rg-assistant-memory-staging.gauravmin0.workers.dev`.
+  - Production API service `srv-dch8022vcj2c73a81h1g`: `RG_FRONTEND_ORIGIN=https://rg-assistant-web.onrender.com`; `RG_MEMORY_API_URL=https://rg-assistant-memory.gauravmin0.workers.dev`.
+  - Both updates used `deploy=false`; values will apply only on a later deployment. Environment variable names can be inspected, but secret values are intentionally not exposed by Render; therefore distinct `RG_MEMORY_API_KEY` values have NOT been verified. Confirm in Render Dashboard before production deploy.
+- Paid API guard verified in `backend/ai_router.py`: `ALLOW_PAID_API = False`.
+- Static secret-pattern scan of all 27 files in the PR comparison found no common GitHub, Google, OpenAI, Slack, or AWS token/private-key patterns. This is not a substitute for GitHub-native secret scanning or a manual review of every historical commit.
+- Branch comparison before this handoff update: feature branch was 258 commits ahead of `main`, 0 behind, 27 changed files.
+- Created clean non-draft PR #4 targeting `main`: https://github.com/gauravmin0-prog/Rg-assistant/pull/4
+  - Head: `feature/rg-smart-auto-memory`
+  - Base: `main`
+  - Draft PR #3 is superseded and should remain closed (not merged).
+- Main-targeted PR CI at head `5ae8e8b84078ede17877e6bf9416dbff9f8ef476`:
+  - RG Backend Tests run #438: PASS; backend tests, KB validator, and frontend syntax all passed. PR-mode Staging live CRUD and account E2E jobs are skipped by workflow design.
+  - RG Coding Engine Policy Tests run #285: PASS.
+  - Duplicate Backend Tests run #439 also completed PASS.
+- No merge, no Production deploy, and no changes to `main` were performed.
+- Exact next step: close superseded Draft PR #3 if still open, append this handoff update (done by this commit), wait for latest PR #4 CI to pass at the new head, then manually verify distinct Staging/Production `RG_MEMORY_API_KEY` values in Render Dashboard. Only after these checks should a separate explicit Merge Permission be requested. Keep `ALLOW_PAID_API = False` unchanged.

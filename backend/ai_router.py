@@ -15,7 +15,7 @@ import httpx
 
 ALLOW_PAID_API = False
 FALLBACK_MESSAGE = "Abhi AI services busy hain. Kripya kuch der baad dobara try karein."
-REQUEST_TIMEOUT_SECONDS = 18.0
+REQUEST_TIMEOUT_SECONDS = 60.0
 DEFAULT_429_COOLDOWN_SECONDS = 60.0
 MAX_RETRY_AFTER_SECONDS = 3600.0
 TRANSIENT_COOLDOWN_SECONDS = 20.0
@@ -93,7 +93,7 @@ async def _ask_provider(
                 "model": provider["model"],
                 "messages": messages,
                 "temperature": 0.7,
-                "max_tokens": 500,
+                "max_tokens": 2048,
             },
         )
     except httpx.TimeoutException as exc:
@@ -151,9 +151,11 @@ async def _ask_provider(
 async def get_ai_response(
     messages: list[dict[str, Any]],
     client: httpx.AsyncClient | None = None,
+    preferred_provider: str = "groq",
 ) -> dict[str, Any]:
-    """Try Groq then Gemini, skipping active cooldowns; client is injectable for tests."""
+    """Try preferred free provider first, then the other available free provider."""
     providers = _provider_configs()
+    providers.sort(key=lambda item: 0 if item["name"] == preferred_provider else 1)
     own_client = client is None
     if own_client:
         client = httpx.AsyncClient(timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS))

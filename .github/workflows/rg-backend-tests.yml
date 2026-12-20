@@ -4,12 +4,17 @@ on:
   push:
     paths:
       - "backend/**"
+      - "data/**"
       - "frontend/**"
+      - "cloudflare/worker.js"
       - ".github/workflows/rg-backend-tests.yml"
+      - "docs/PROJECT_HANDOFF_HI.md"
   pull_request:
     paths:
       - "backend/**"
+      - "cloudflare/worker.js"
       - ".github/workflows/rg-backend-tests.yml"
+      - "docs/PROJECT_HANDOFF_HI.md"
   workflow_dispatch:
 
 jobs:
@@ -25,10 +30,106 @@ jobs:
       - name: Install backend requirements
         run: python -m pip install -r backend/requirements.txt
       - name: Run RG unit tests
-        run: python -m unittest backend.test_ai_router backend.test_rg_skills backend.test_rg_workflows
+        run: python -m unittest backend.test_ai_router backend.test_rg_skills backend.test_rg_workflows backend.test_rg_memory backend.test_memory_save_intent backend.test_dharmik_kb backend.test_universal_qa backend.test_cors_config
+      - name: Validate Dharmik KB uniqueness and lookup speed
+        run: python backend/validate_dharmik_kb.py
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "20"
       - name: Check frontend JavaScript syntax
-        run: node --check frontend/app.js && node --check frontend/python-lab.js
+        run: node --check frontend/app.js && node --check frontend/python-lab.js && node --check cloudflare/worker.js
+
+  staging-memory-crud:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - name: Run isolated Cloudflare Staging memory CRUD test
+        env:
+          RG_MEMORY_API_KEY: ${{ secrets.RG_MEMORY_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${RG_MEMORY_API_KEY:-}" ]]; then
+            echo "::notice::Skipped live Staging CRUD test: repository secret RG_MEMORY_API_KEY is not configured."
+            exit 0
+          fi
+
+          base="https://rg-assistant-memory-staging.gauravmin0.workers.dev"
+          owner_id="$(printf '%s' "${GITHUB_REPOSITORY}:${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}" | sha256sum | cut -d' ' -f1)"
+          marker="RG_CI_CRUD_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
+          headers=(-H "Authorization: Bearer ${RG_MEMORY_API_KEY}" -H "Content-Type: application/json")
+
+          saved="$(curl --fail-with-body --silent --show-error "${headers[@]}" -X POST "${base}/memory?owner_id=${owner_id}" -d "{\"memory\":\" ${marker} initial\",\"category\":\"ci_test\"}")"
+          memory_id="$(jq -er 'select(.ok == true and .verified == true) | .id' <<<"$saved")"
+
+          updated="$(curl --fail-with-body --silent --show-error "${headers[@]}" -X PUT "${base}/memory?owner_id=${owner_id}&id=${memory_id}" -d "{\"memory\":\" ${marker} updated\",\"category\":\"ci_test\"}")"
+          jq -e --arg id "$memory_id" '.ok == true and .updated == true and .verified == true and .id == $id' <<<"$updated" >/dev/null
+
+          listed="$(curl --fail-with-body --silent --show-error "${headers[@]}" "${base}/memory?owner_id=${owner_id}")"
+          jq -e --arg id "$memory_id" --arg expected "${marker} updated" '[.memories[] | select(.id == $id and .memory == $expected and .category == "ci_test")] | length == 1' <<<"$listed" >/dev/null
+
+          deleted="$(curl --fail-with-body --silent --show-error "${headers[@]}" -X DELETE "${base}/memory?owner_id=${owner_id}&id=${memory_id}")"
+          jq -e --arg id "$memory_id" '.ok == true and .deleted == true and .id == $id' <<<"$deleted" >/dev/null
+
+          after_delete="$(curl --fail-with-body --silent --show-error "${headers[@]}" "${base}/memory?owner_id=${owner_id}")"
+          jq -e --arg id "$memory_id" '[.memories[] | select(.id == $id)] | length == 0' <<<"$after_delete" >/dev/null
+          echo "Isolated Staging memory save/read/update/read/delete/read-back passed."
+
+  staging-account-e2e:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - name: Verify Staging account, HttpOnly cookie, history and cross-account isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://rg-assistant-api-staging.onrender.com"
+          origin="https://rg-assistant-web-staging.onrender.com"
+          email_a="rg-ci-${GITHUB_RUN_ID}-a@example.test"
+          email_b="rg-ci-${GITHUB_RUN_ID}-b@example.test"
+          password="RG-CI-Only-${GITHUB_RUN_ID}-Secure!"
+          sid="rg-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          jar_a="$(mktemp)"; jar_b="$(mktemp)"
+          trap 'rm -f "$jar_a" "$jar_b"' EXIT
+          headers=(-H "Origin: $origin" -H "Content-Type: application/json")
+
+          reg_a="$(curl --retry 8 --retry-all-errors --retry-delay 5 --retry-max-time 90 --silent --show-error -D /tmp/rg-a.headers -c "$jar_a" "${headers[@]}" -X POST "$base/api/auth/register" -d "$(jq -n --arg e "$email_a" --arg p "$password" '{email:$e,password:$p}')")"
+          if ! jq -e '.ok == true and .user.role == "user" and (.user.id|length>10)' <<<"$reg_a" >/dev/null; then
+            # A transient 502 can occur after the server committed registration. Reuse
+            # that run-scoped account by logging in instead of treating 409 as a test failure.
+            if jq -e '.detail == "An account with this email already exists"' <<<"$reg_a" >/dev/null; then
+              reg_a="$(curl --fail-with-body --silent --show-error -D /tmp/rg-a.headers -c "$jar_a" "${headers[@]}" -X POST "$base/api/auth/login" -d "$(jq -n --arg e "$email_a" --arg p "$password" '{email:$e,password:$p}')")"
+            fi
+          fi
+          if ! jq -e '.ok == true and .user.role == "user" and (.user.id|length>10)' <<<"$reg_a" >/dev/null; then echo "Registration/login recovery response: $reg_a"; exit 1; fi
+          grep -qi 'set-cookie: rg_session=.*HttpOnly.*Secure' /tmp/rg-a.headers
+
+          reg_b="$(curl --fail-with-body --silent --show-error -c "$jar_b" "${headers[@]}" -X POST "$base/api/auth/register" -d "$(jq -n --arg e "$email_b" --arg p "$password" '{email:$e,password:$p}')")"
+          jq -e '.ok == true and .user.role == "user"' <<<"$reg_b" >/dev/null
+
+          me_a="$(curl --fail-with-body --silent --show-error -b "$jar_a" "$base/api/auth/me")"
+          jq -e --arg e "$email_a" '.user.email == $e' <<<"$me_a" >/dev/null
+
+          body_b="$(jq -n --arg sid "$sid" '{session_id:$sid,messages:[{role:"user",content:"private user B marker",created_at:1766200000},{role:"assistant",content:"private reply",created_at:1766200001}]}')"
+          curl --fail-with-body --silent --show-error "${headers[@]}" -b "$jar_b" -X POST "$base/api/account/history" -d "$body_b" | jq -e '.ok == true and .verified == true' >/dev/null
+
+          isolated="$(curl --fail-with-body --silent --show-error -b "$jar_a" "$base/api/account/history/$sid")"
+          jq -e '.messages|length==0' <<<"$isolated" >/dev/null
+          curl --fail-with-body --silent --show-error -b "$jar_a" -X DELETE "$base/api/account/history/$sid" | jq -e '.ok == true and .deleted == true' >/dev/null
+          preserved="$(curl --fail-with-body --silent --show-error -b "$jar_b" "$base/api/account/history/$sid")"
+          jq -e '[.messages[].content] | index("private user B marker") != null' <<<"$preserved" >/dev/null
+          curl --fail-with-body --silent --show-error -b "$jar_b" -X DELETE "$base/api/account/history/$sid" | jq -e '.ok == true and .deleted == true' >/dev/null
+          owner_deleted="$(curl --fail-with-body --silent --show-error -b "$jar_b" "$base/api/account/history/$sid")"
+          jq -e '.messages|length==0' <<<"$owner_deleted" >/dev/null
+
+          duplicate_code="$(curl --silent --show-error -o /tmp/rg-duplicate.json -w '%{http_code}' "${headers[@]}" -X POST "$base/api/auth/register" -d "$(jq -n --arg e "$email_a" --arg p "$password" '{email:$e,password:$p}')")"
+          test "$duplicate_code" = "409"
+          curl --fail-with-body --silent --show-error "${headers[@]}" -b "$jar_a" -X POST "$base/api/auth/logout" | jq -e '.ok == true' >/dev/null
+          unauth_code="$(curl --silent --show-error -o /tmp/rg-unauth.json -w '%{http_code}' "$base/api/auth/me")"
+          test "$unauth_code" = "401"
+          echo "Staging account E2E passed: registration, HttpOnly cookie, identity, duplicate email, per-account history isolation, server-side delete, logout revocation."
+
+
+
+

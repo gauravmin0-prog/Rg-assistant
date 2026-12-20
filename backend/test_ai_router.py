@@ -28,6 +28,21 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["reply"], "Namaste")
         self.assertFalse(result["fallback"])
 
+    async def test_provider_request_allows_2048_output_tokens(self):
+        captured = {}
+        def handler(request):
+            captured.update(request.read() and __import__("json").loads(request.content))
+            return httpx.Response(200, json={
+                "model": "test-groq-model",
+                "choices": [{"message": {"content": "Long answer"}}],
+                "usage": {"prompt_tokens": 20, "completion_tokens": 8, "total_tokens": 28},
+            })
+        with patch.dict(os.environ, {"LLM_API_KEY": "test-groq", "GEMINI_API_KEY": ""}):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                result = await ai_router.get_ai_response([{"role": "user", "content": "write a detailed article"}], client)
+        self.assertEqual(captured["max_tokens"], 2048)
+        self.assertEqual(result["provider"], "groq")
+
     async def test_rate_limited_groq_falls_back_to_gemini(self):
         calls = []
         def handler(request):
@@ -45,6 +60,17 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("api.groq.com", calls)
         self.assertGreater(ai_router.cooldown_until["groq"], time.monotonic())
         self.assertEqual(ai_router.last_error["groq"], "rate_limited")
+
+    async def test_preferred_gemini_is_tried_before_groq(self):
+        calls = []
+        def handler(request):
+            calls.append(request.url.host)
+            return httpx.Response(200, json={"model": "preferred", "choices": [{"message": {"content": "ok"}}]})
+        with patch.dict(os.environ, {"LLM_API_KEY": "test-groq", "GEMINI_API_KEY": "test-gemini"}):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                result = await ai_router.get_ai_response([], client, preferred_provider="gemini")
+        self.assertEqual(result["provider"], "gemini")
+        self.assertEqual(calls, ["generativelanguage.googleapis.com"])
 
     async def test_no_configured_providers_returns_safe_fallback(self):
         with patch.dict(os.environ, {"LLM_API_KEY": "", "GEMINI_API_KEY": ""}):
