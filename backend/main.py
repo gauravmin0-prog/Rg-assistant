@@ -1138,6 +1138,7 @@ async def chat(body: ChatIn, request: Request):
         and not web_context
         and not active_skills
         and not is_personal_context
+        and not context
         and not memory_intent
         and not explicit_memory_delete
         and not explicit_save_text
