@@ -741,3 +741,18 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - Wikipedia is the only new quick-lookup source in this slice; it does not replace broad live web search and may not contain current prices, weather, scores or breaking news.
 - No destructive tool is exposed through autonomous chat dispatch. Deletion requires an explicit confirmation field at the API boundary.
 - Do not change `ALLOW_PAID_API=false`, `main`, or Production. Do not call Phase 06 complete until all relevant CI jobs, Worker/Render deployments, account-isolation E2E tests and live phone tests pass.
+
+
+### Phase 06 follow-up — Staging deployment and verification notes (2026-12-21)
+- Added a fail-closed guard to `tavily_search`: it returns without making a network call while `ALLOW_PAID_API=false`. New free lookup uses Wikipedia only.
+- Tool registry intent tests now cover natural Hindi and Hinglish forms including “आज क्या date है” and “aaj kya date hai”.
+- Cloudflare Staging Worker `rg-assistant-memory-staging` was uploaded and auto-deployed from the branch's `cloudflare/worker.js` after confirming and preserving:
+  - D1 binding `MEMORIES_DB` → `rg-assistant-memory-staging` database.
+  - Existing `RG_MEMORY_API_KEY` secret binding (retained; secret value was not read or changed).
+  - `RG_REQUESTS_PER_MINUTE=10`, `RG_REQUESTS_PER_DAY=500`.
+  - Worker version `2782c282-72f4-4d16-ad43-36215ffd025a`, deployment `695ce35b-1ff3-41a7-a255-da3bafeb6139`, 100% traffic.
+- Render Staging backend deployed the Phase 06 backend code; latest observed live deployment at the time of this note was `dep-dck954vgffes739pge4g` on commit `bbc9842d...`.
+- Backend unit tests passed in GitHub run #578 for the then-current code; Coding Engine Policy tests passed in run #352. Staging memory CRUD and Auto-Cache D1 jobs also passed in run #578.
+- The first account-tools E2E attempt failed because the Worker had not yet been updated with the new D1 routes; the first job also lacked checkout and was corrected. The next account-tools script now additionally tests public tool catalog, IST tool, scientific calculator, notes/reminders and cross-account isolation. Rerun after the Worker deployment.
+- Staging Account E2E had a transient HTTP 502 during the Render rolling deployment; rerun after Render is stable.
+- Latest source commit before this handoff append: `6c54c65141e4290b9b697ce32935a1e0e6027a4a`. Do not treat Phase 06 as complete until the latest CI run and live account-tools test pass.
