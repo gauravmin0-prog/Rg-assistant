@@ -15,7 +15,8 @@ class GoogleOAuthTests(unittest.IsolatedAsyncioTestCase):
         self.env.stop(); os.unlink(self.tmp.name)
     def test_state_is_signed_and_owner_scoped(self):
         state=self.service.make_state("owner-a",now=1000)
-        self.assertEqual(self.service.read_state(state,now=1100),"owner-a")
+        owner, verifier = self.service.read_state(state,now=1100)
+        self.assertEqual(owner,"owner-a"); self.assertTrue(verifier)
         with self.assertRaises(OAuthStateError): self.service.read_state(state+"x",now=1100)
     def test_state_expires(self):
         state=self.service.make_state("owner-a",now=1000)
@@ -44,7 +45,9 @@ class GoogleOAuthTests(unittest.IsolatedAsyncioTestCase):
             async def __aexit__(self,*args): return False
             async def post(self,*args,**kwargs): return Response()
         with patch("backend.integrations.google_oauth.httpx.AsyncClient",return_value=Client()):
-            result=await self.service.exchange_code("mock-code","owner-a")
+            state=self.service.make_state("owner-a")
+        owner, verifier=self.service.read_state(state)
+        result=await self.service.exchange_code("mock-code",owner,verifier)
         self.assertEqual(result,{"connected":True,"provider":"google"})
         self.assertEqual(self.service.load_tokens("owner-a")["access_token"],"mock-access")
         self.assertNotIn("access_token",result)
