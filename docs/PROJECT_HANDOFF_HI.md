@@ -993,3 +993,15 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - Backend workflow run `50762583290`: all six jobs were still queued at the last status check; no Backend CI PASS claim yet.
 - Render deployment `dep-dckect9j1cos73fk8r5g` for commit `0a3ef82d` was in `update_in_progress`; not yet LIVE at checkpoint.
 - Google Cloud Console setup and Staging OAuth environment variables are not configured by code changes and require the account owner to configure them securely. Real Google consent/API E2E remains pending even after deployment.
+
+
+## Cloudflare Staging Worker — Password-reset route deployment and auth-boundary regression test (2026-12-21)
+
+- User explicitly approved fixing the mismatch using only `feature/rg-smart-auto-memory` source and deploying only Cloudflare Staging Worker `rg-assistant-memory-staging`. `main` and Production were explicitly out of scope.
+- Confirmed GitHub `cloudflare/worker.js` contains the public `POST /account/password-reset/request` handler before the account-session guard. The global Worker service-key guard remains first; protected account routes still require `X-RG-Session`.
+- Source blob SHA deployed: `3b12415e85f6d1033fb9e46c8fd850605ee56529` (GitHub branch `feature/rg-smart-auto-memory`).
+- Uploaded script content to only `rg-assistant-memory-staging` using Cloudflare's script-content replacement endpoint. Deployment ID: `aa0e67c3a2644f4cbef28f328ad44ba2`; Cloudflare API returned success. Existing Worker settings/bindings were preserved; D1 `MEMORIES_DB` and secret bindings `RESEND_API_KEY`, `RG_AUTH_FROM_EMAIL`, `RG_MEMORY_API_KEY` were not changed.
+- Added regression assertions to `cloudflare/test_identity_security.mjs` in commit `4bfc618bb52faa6ddd7646a851e80fb62ec9a5df`: malformed email on password-reset request with service key must reach route and return 400 without account session; missing service key must return 401 Unauthorized; protected notes route without session must return 401 Authentication required.
+- Backend CI run `50855762409` was queued at the last check. Do not mark the regression tests PASS until this run completes and its staging identity-security job is green.
+- Follow-up live request verification is still required using the private Staging service key; never expose or commit the key. A successful route response is expected to be 400 for deliberately malformed email, 429 if rate-limited, 503 if Resend config is absent, or 200 for a valid request; the key guard must reject missing/incorrect keys and protected routes must continue to require a session.
+- Guardrails: no `main` or Production changes; no secret values changed; no change to `ALLOW_PAID_API=false`.
