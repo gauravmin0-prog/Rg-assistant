@@ -81,10 +81,10 @@ export default {
           const body=await request.json(), email=String(body.email||"").trim().toLowerCase();
           if(email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Response.json({error:"Valid email required"},{status:400,headers});
           if(!(await authRateAllowed(request,email))) return Response.json({error:"Too many attempts. Please wait 15 minutes."},{status:429,headers});
+          if(!env.RESEND_API_KEY || !env.RG_AUTH_FROM_EMAIL) return Response.json({error:"Password reset email service is not configured"},{status:503,headers});
           const user=await env.MEMORIES_DB.prepare("SELECT id,email FROM rg_users WHERE email=? COLLATE NOCASE").bind(email).first();
           // Always return the same response to avoid revealing whether an account exists.
           if(user){
-            if(!env.RESEND_API_KEY || !env.RG_AUTH_FROM_EMAIL) return Response.json({error:"Password reset email service is not configured"},{status:503,headers});
             const token=hex(crypto.getRandomValues(new Uint8Array(32))), tokenHash=await digest(token), expires=now+1800;
             await env.MEMORIES_DB.prepare("DELETE FROM rg_password_resets WHERE user_id=?").bind(user.id).run();
             const saved=await env.MEMORIES_DB.prepare("INSERT INTO rg_password_resets(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)").bind(tokenHash,user.id,expires,now).run();
