@@ -837,3 +837,51 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - After deployment `dep-dck9gcc9v7es73bcqg90` went LIVE on backend commit `3ab6c85009688ebaab0d40aad0d280ee92c3fc92`, the user repeated the phone test: `Wikipedia पर चंद्रयान 3 की जानकारी खोजो`.
 - User shared the returned response, which correctly surfaced the Hindi Wikipedia `चंद्रयान-3` article and its source URL (`https://hi.wikipedia.org/wiki/चंद्रयान-3`). This confirms the end-to-end Hindi query parsing + Wikipedia retrieval + relevance filtering path works in the user's live Staging phone test.
 - Mark this specific Chandrayaan-3 Wikipedia search regression as user-verified PASS. Preserve branch-only guardrails; no Production/main changes and paid APIs remain disabled.
+
+
+## Phase 06 — Autonomous Agent, Free Tools & Smart Actions (2026-12-21)
+
+### Architecture and tool registry
+- Kept the free-first tool registry modular in `backend/tools/registry.py`, exported through `backend/tools/__init__.py`.
+- Registry entries expose stable tool IDs, mode, enabled state, UI label, and confirmation metadata for future Phase 08/09 dashboard controls.
+- Per-tool feature flags: `RG_TOOL_DATETIME_ENABLED`, `RG_TOOL_CALCULATOR_ENABLED`, `RG_TOOL_WIKIPEDIA_ENABLED`, `RG_TOOL_NOTES_ENABLED`, and `RG_TOOL_REMINDERS_ENABLED` (default enabled).
+- `GET /api/tools` returns the registry catalog and `paid_api_allowed: false`. Chat replies and explicit tool execution return consistent `Tool: ...` labels.
+- No paid API or new secret was added; `ALLOW_PAID_API=false` remains unchanged.
+
+### Implemented tools
+1. **Date & Time (IST)** — live Asia/Kolkata date/time/day and relative date calculations for today/tomorrow/day-after-tomorrow; no global answer cache for dynamic results.
+2. **Safe Calculator** — basic arithmetic and scientific functions/constants via AST allow-list; no `eval()`; bounds on expression length, AST size, exponent/result magnitude, and graceful validation for malformed/domain/division errors.
+3. **Free Wikipedia lookup** — existing free Wikimedia API integration retained with source attribution and Chandrayaan-3 query regression fix.
+4. **Notes** — authenticated account-scoped create/list/delete via existing Cloudflare Worker `/account/notes` routes and D1 `rg_notes`.
+5. **Reminders / To-do** — account-scoped create/list/complete/delete via Worker `/account/reminders` routes and D1 `rg_reminders`; Hindi today/tomorrow/day-after-tomorrow due-date parsing supported.
+
+### Safety and account isolation
+- Notes/reminders use the existing HttpOnly `rg_session` cookie and Worker-side account session resolution; no client-supplied owner ID is trusted for these operations.
+- Note/reminder deletion returns HTTP 409 unless `confirmed: true`; chat intent requires a separate explicit confirmation phrase and item ID.
+- Tool execution enforces per-tool enabled flags. Local date/math operations remain free; no paid provider routing was added.
+
+### Tests and live Staging verification
+- Added registry/unit tests in `backend/test_tools.py` for tool labels, intent parsing, IST/date calculations, scientific math, malformed/unsafe expressions, reminder due dates, and confirmation parsing.
+- Added `backend/tests/test_account_tools.py` for authenticated D1 account actions and destructive-delete confirmation.
+- Expanded `cloudflare/test_account_tools.mjs` to exercise tool catalog, registry note/reminder create/list/complete/delete, cross-account isolation, and explicit delete confirmation.
+- Backend workflow run **50720261046** completed **SUCCESS**: all 6 jobs PASS — backend-tests, staging-account-tools, staging-account-e2e, staging-identity-security, staging-memory-crud, staging-auto-cache-d1.
+- Policy workflow run **50720135192** completed **SUCCESS** on implementation commit `67036e4515eff344f0ff24b9bbb502bc408b64cd`.
+- Render Staging backend deployment **dep-dck9kjuo40vs7389fd1g** is **LIVE** on `67036e4515eff344f0ff24b9bbb502bc408b64cd`. Latest branch HEAD `4e3ffa651f2422563fc8e0cd20740accf138355f` only adds diagnostics to the Staging E2E test; no backend runtime change after the live deployment.
+- Staging account-tools E2E log confirmed: “Staging account tools PASS: note/reminder save, cross-account isolation, explicit delete confirmation, reminder completion.”
+
+### Key Phase 06 commits
+- `3c30b1f` — add notes/reminders to modular tool registry and Hindi intents.
+- `1727bf4` — separate account-tool replies from Wikipedia formatting.
+- `551297b` — add tomorrow-date intent and explicit delete-confirmation parsing.
+- `759aa23` — registry metadata and smart-action unit tests.
+- `73954f5` — account-scoped D1 tool action unit tests.
+- `282eec5` — enforce tool toggles and expose UI labels.
+- `5ec32a1` / `74a4384` — reminder due-date parsing and tests.
+- `ba36022` / `502c844` — reminder completion/delete routing and regex correction.
+- `aba96db` / `67036e4` — calculator error hardening and regression tests.
+- `fc2a1b6` / `4e3ffa6` — Staging account-tools integration coverage and diagnostics.
+
+### Guardrails and next step
+- All implementation and test changes remain on `feature/rg-smart-auto-memory`.
+- `main`, Production, merge state, API keys/secrets, and `ALLOW_PAID_API=false` were not changed.
+- Phase 06 Free Tools and Smart Actions are implementation + automated Staging verification complete. Next: perform focused phone tests for natural-language note save/list, reminder create/list/complete, and calculator/date-time responses; only then mark physical phone verification complete.
