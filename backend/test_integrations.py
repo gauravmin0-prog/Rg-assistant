@@ -1,9 +1,9 @@
 import os, tempfile, unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, patch, patch
 from cryptography.fernet import Fernet
 from backend.integrations.google_oauth import GoogleOAuthService, OAuthStateError, SCOPES
 
-class GoogleOAuthTests(unittest.TestCase):
+class GoogleOAuthTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.tmp=tempfile.NamedTemporaryFile(delete=False); self.tmp.close()
         self.env=patch.dict(os.environ,{
