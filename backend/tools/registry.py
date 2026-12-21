@@ -192,7 +192,7 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
         target = "reminders" if re.search(r"रिमाइंडर|reminder", low) else "notes"
         confirmed = bool(re.search(r"(?:^|\s)(?:हाँ|हां|yes|confirm|पुष्टि)(?:[,:\s]|$)", low))
         return target, {"action":"delete","id":match.group(1) if match else "", "confirmed":confirmed}
-    if re.search(r"(?:रिमाइंडर|reminder|todo|काम).{0,40}(?:पूरा|हो गया|complete|done)|(?:complete|done)\\s+(?:reminder|todo)", low):
+    if re.search(r"(?:रिमाइंडर|reminder|todo|काम).{0,40}(?:पूरा|हो गया|complete|done)|(?:complete|done)\s+(?:reminder|todo)", low):
         match = re.search(r"([0-9a-f-]{20,})", text, re.I)
         return "reminders", {"action":"complete","id":match.group(1) if match else ""}
     if re.search(r"(?:रिमाइंडर|reminder|याद\s*दिलाना|याद\s*दिला देना|to-?do)\s*(?:लगाओ|बनाओ|सेट करो|add|create|set)?", low):
