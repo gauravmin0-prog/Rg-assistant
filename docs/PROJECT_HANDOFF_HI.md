@@ -822,3 +822,12 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - Fix committed on `feature/rg-smart-auto-memory`: `4ca8348e` — correct regex escapes and make filtering fail-open: exact Chandrayaan-3 matches are preferred, but if Wikipedia uses a different title spelling/language variant, retain original results instead of returning an empty list solely due to the filter.
 - Phone status: Wikipedia transport is working; Chandrayaan-3 relevance still needs retest after deployment. Do not call this fix verified until Backend CI and the phone retest pass.
 - Guardrails unchanged: no main/Production changes; `ALLOW_PAID_API=false`; free Wikipedia/Wikimedia only.
+
+
+### Wikipedia repeated no-results diagnosis and parser fix (2026-12-21)
+- User reported repeated Staging phone tests across multiple chats still returned “Wikipedia पर इस विषय के लिए कोई परिणाम नहीं मिला”.
+- Inspected Backend CI run `50718570871`: all Staging E2E jobs passed, but backend unit tests failed at `backend/test_tools.py::test_intent_detection` because `detect_tool_request("Wikipedia पर चंद्रयान 3 की जानकारी खोजो")` returned the entire phrase instead of `चंद्रयान 3`.
+- Root cause: the Wikipedia intent/query cleanup regex patterns in `backend/tools/registry.py` were double-escaped (`\\s` etc.) in raw regex strings, so whitespace/prefix/suffix matching did not execute. Earlier filter-only fix could not repair the unclean query.
+- Fixed parser regex escaping in commit `3ab6c85009688ebaab0d40aad0d280ee92c3fc92`. The Chandrayaan-3 filter remains fail-open: use exact matching results if any, otherwise retain Wikipedia results.
+- Next: verify Backend CI including parser regression test, confirm Render staging deploy is live on this commit, then ask user to retry once. Do not claim resolved before phone retest.
+- All work remains on `feature/rg-smart-auto-memory`; no Production/main changes; paid APIs remain disabled.
