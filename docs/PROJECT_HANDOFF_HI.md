@@ -676,3 +676,33 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - No merge; `main` and Production were not changed or deployed.
 - `ALLOW_PAID_API=false` remains unchanged.
 - No Render environment variables, Worker secrets, or API keys were changed.
+
+
+## Prompt fix — Separate family/relationship-name save confirmation (2026-12-21)
+
+### Reported live-phone issue
+- User stated: “मेरे बड़े भाई का नाम गौरव है”.
+- Groq returned the user's-own-name template (“मैंने आपका नाम भी याद कर लिया है”) and did not mention the elder brother or Gaurav.
+- Root cause: the compact system prompt only described the user's own-name confirmation, and the generic successful-memory instruction asked the model to confirm the “stated name” without distinguishing a relationship member.
+
+### Implemented on `feature/rg-smart-auto-memory`
+- `backend/main.py`:
+  - Rewrote the compact system prompt to restrict “मैंने आपका नाम याद रख लिया है” to an explicitly stated **user's own name** only.
+  - Added an explicit family/relationship-name rule requiring both the exact relationship and the person's name in the acknowledgement.
+  - The successful memory confirmation instruction now detects `extract_relationship_name(msg)` and injects the exact relationship and name into a dedicated system instruction. For the example, it guides RG to say: “जी, मैंने आपके बड़े भाई का नाम गौरव याद रख लिया है।”
+  - The relationship-name branch explicitly forbids the own-name confirmation template.
+  - Added `extract_relationship_name` to both package and fallback imports.
+- `backend/test_rg_memory.py`: extended the Hindi relationship-name regression to assert that “मेरा नाम वंदना है” is not classified as a family/relationship name, keeping own-name and relationship-name intent distinct.
+- Commits:
+  - `d64dc5d` — separate family-name save confirmations from user-name template.
+  - `101b2fa` — import relationship-name parser for specific confirmation.
+  - `91aaabd` — regression test separating own-name and relationship-name facts.
+
+### Verification status
+- Backend CI run #565 (`50713831278`) and Policy CI run #345 (`50713831341`) were triggered by the branch push. Their final results must be checked before marking this prompt fix fully CI-verified.
+- This is a prompt/runtime backend change; Render Staging deployment for the resulting backend commit must be verified before claiming the live phone behavior is updated.
+
+### Guardrails
+- All changes remain on `feature/rg-smart-auto-memory`.
+- No merge; `main` and Production were not changed or deployed.
+- `ALLOW_PAID_API=false` was not changed.
