@@ -246,9 +246,9 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
     low = text.casefold()
 
     # Priority 1: Gmail. Keep all mail-related intents ahead of notes and AI fallback.
-    if re.search(r"(?:gmail|ईमेल|मेल|inbox|इनबॉक्स|last\\s+mail|latest\\s+mail|unread\\s+mail|"
-                 r"लास्ट\\s+मेल|आखिरी\\s+मेल|नया\\s+मेल|नवीनतम\\s+मेल)", low):
-        unread = bool(re.search(r"(?:unread|अपठित|unread\\s+mail)", low))
+    if re.search(r"(?:gmail|ईमेल|मेल|inbox|इनबॉक्स|last\s+mail|latest\s+mail|unread\s+mail|"
+                 r"लास्ट\s+मेल|आखिरी\s+मेल|नया\s+मेल|नवीनतम\s+मेल)", low):
+        unread = bool(re.search(r"(?:unread|अपठित|unread\s+mail)", low))
         return "gmail", {"action": "list", "unread_only": unread, "limit": 5}
 
     # Priority 2: Google Calendar. Meetings/schedules are calendar intent, not note search.
@@ -259,13 +259,13 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
         day = now.date()
         if re.search(r"(?:कल|tomorrow)", low):
             day += dt.timedelta(days=1)
-        elif re.search(r"(?:परसों|day\\s+after\\s+tomorrow)", low):
+        elif re.search(r"(?:परसों|day\s+after\s+tomorrow)", low):
             day += dt.timedelta(days=2)
         elif re.search(r"(?:आज|today)", low):
             pass
-        time_match = re.search(r"(\\d{1,2})(?::(\\d{2}))?\\s*(?:बजे| बजे|am|pm)?", low)
+        time_match = re.search(r"(\d{1,2})(?::(\d{2}))?\s*(?:बजे| बजे|am|pm)?", low)
         if not time_match:
-            time_match = re.search(r"(सुबह|दोपहर|शाम|रात)\\s*(\\d{1,2})(?::(\\d{2}))?", low)
+            time_match = re.search(r"(सुबह|दोपहर|शाम|रात)\s*(\d{1,2})(?::(\d{2}))?", low)
             if time_match:
                 hour = int(time_match.group(2))
                 minute = int(time_match.group(3) or 0)
@@ -283,44 +283,44 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
         start_at = dt.datetime.combine(day, dt.time(hour, minute), IST)
         end_at = start_at + dt.timedelta(hours=1)
         summary = "मीटिंग"
-        cleaned = re.sub(r"(?i)(?:कल|परसों|आज|tomorrow|today|day\\s+after\\s+tomorrow)", " ", text)
-        cleaned = re.sub(r"(?i)(?:सुबह|दोपहर|शाम|रात)?\\s*\\d{1,2}(?::\\d{2})?\\s*(?:बजे|am|pm)?", " ", cleaned)
+        cleaned = re.sub(r"(?i)(?:कल|परसों|आज|tomorrow|today|day\s+after\s+tomorrow)", " ", text)
+        cleaned = re.sub(r"(?i)(?:सुबह|दोपहर|शाम|रात)?\s*\d{1,2}(?::\d{2})?\s*(?:बजे|am|pm)?", " ", cleaned)
         cleaned = re.sub(r"(?i)(?:calendar|कैलेंडर|event|इवेंट|कार्यक्रम|meeting|miting|मीटिंग|मिटिंग|बैठक|appointment|अपॉइंटमेंट)", " ", cleaned)
         cleaned = re.sub(r"(?i)(?:बनाओ|बना दो|जोड़ो|add|create|schedule|लगाओ|रखो|बुक करो|का event)", " ", cleaned)
-        cleaned = re.sub(r"\\s+", " ", cleaned).strip(" :,-।?")
-        if cleaned:
+        cleaned = re.sub(r"\s+", " ", cleaned).strip(" :,-।?")
+        if cleaned and cleaned.casefold() not in {"का", "की", "के", "event", "meeting"}:
             summary = cleaned[:120]
         event = {"summary": summary, "start": {"dateTime": start_at.isoformat()},
                  "end": {"dateTime": end_at.isoformat()}, "timeZone": "Asia/Kolkata"}
         return "google_calendar", {"action": "create", "event": event, "confirmed": False}
 
     if re.search(calendar_terms, low) or re.search(
-        r"(?:आज.{0,20}(?:क्या|कौन|schedule|कार्यक्रम)|आने वाले|अगले\\s+7\\s+दिन|next\\s+7\\s+days|"
-        r"upcoming\\s+events|आज\\s+मेरा\\s+क्या|what.{0,12}schedule)", low):
-        days = 7 if re.search(r"(?:7\\s+दिन|सात\\s+दिन|next\\s+7|अगले\\s+सात)", low) else 1
+        r"(?:आज.{0,20}(?:क्या|कौन|schedule|कार्यक्रम)|आने वाले|अगले\s+7\s+दिन|next\s+7\s+days|"
+        r"upcoming\s+events|आज\s+मेरा\s+क्या|what.{0,12}schedule)", low):
+        days = 7 if re.search(r"(?:7\s+दिन|सात\s+दिन|next\s+7|अगले\s+सात)", low) else 1
         return "google_calendar", {"action": "list", "days": days}
 
     # Priority 3: Notes and reminders only after Google-specific intents.
-    if re.search(r"\\b(?:mere|meri|my)\\s+notes?\\b.*\\b(?:dikhao|batao|show|list)\\b|\\bnotes?\\s+(?:dikhao|batao|show|list)\\b|(?:मेरे|मेरी|मेरा)?\\s*(?:नोट्स|नोट)\\s*(?:दिखाओ|बताओ|सूची|लिस्ट|खोलो)|(?:दिखाओ|बताओ)\\s*(?:मेरे|मेरी)?\\s*(?:नोट्स|नोट)|\\bshow\\s+my\\s+notes\\b", low):
+    if re.search(r"\b(?:mere|meri|my)\s+notes?\b.*\b(?:dikhao|batao|show|list)\b|\bnotes?\s+(?:dikhao|batao|show|list)\b|(?:मेरे|मेरी|मेरा)?\s*(?:नोट्स|नोट)\s*(?:दिखाओ|बताओ|सूची|लिस्ट|खोलो)|(?:दिखाओ|बताओ)\s*(?:मेरे|मेरी)?\s*(?:नोट्स|नोट)|\bshow\s+my\s+notes\b", low):
         return "notes", {"action": "list"}
-    generic_schedule = re.search(r"^(?:kal|कल)\\s+(?:kya|क्या)\\s+(?:hai|है|h)\\??$", low)
-    if generic_schedule or re.search(r"\\b(?:show|find|search)\\s+my\\s+notes\\b", low):
+    generic_schedule = re.search(r"^(?:kal|कल)\s+(?:kya|क्या)\s+(?:hai|है|h)\??$", low)
+    if generic_schedule or re.search(r"\b(?:show|find|search)\s+my\s+notes\b", low):
         return ("reminders" if generic_schedule else "notes"), {"action": "search", "query": text[:160]}
-    if re.search(r"(?:नोट|note)\\s*(?:बनाओ|लिखो|सेव करो|save|add)|(?:save|add)\\s+(?:a\\s+)?note", low):
-        title = re.sub(r"(?i)^.*?(?:नोट|note)\\s*(?:बनाओ|लिखो|सेव करो|save|add)?\\s*", "", text).strip(" :?-")
+    if re.search(r"(?:नोट|note)\s*(?:बनाओ|लिखो|सेव करो|save|add)|(?:save|add)\s+(?:a\s+)?note", low):
+        title = re.sub(r"(?i)^.*?(?:नोट|note)\s*(?:बनाओ|लिखो|सेव करो|save|add)?\s*", "", text).strip(" :?-")
         return "notes", {"action": "create", "title": (title or "नया नोट")[:160], "body": ""}
-    if re.search(r"\\b(?:mere|meri|my)\\s+reminders?\\s+(?:dikhao|batao|show|list)\\b|(?:मेरे\\s*)?(?:रिमाइंडर|reminders|todo|to-do|काम)\\s*(?:दिखाओ|बताओ|list|show)|(?:दिखाओ|बताओ)\\s*(?:मेरे\\s*)?(?:रिमाइंडर|reminders|काम)", low):
+    if re.search(r"\b(?:mere|meri|my)\s+reminders?\s+(?:dikhao|batao|show|list)\b|(?:मेरे\s*)?(?:रिमाइंडर|reminders|todo|to-do|काम)\s*(?:दिखाओ|बताओ|list|show)|(?:दिखाओ|बताओ)\s*(?:मेरे\s*)?(?:रिमाइंडर|reminders|काम)", low):
         return "reminders", {"action": "list"}
-    if re.search(r"(?:नोट|note|रिमाइंडर|reminder)\\s*(?:हटाओ|डिलीट|delete|remove)", low):
+    if re.search(r"(?:नोट|note|रिमाइंडर|reminder)\s*(?:हटाओ|डिलीट|delete|remove)", low):
         match = re.search(r"([0-9a-f-]{20,})", text, re.I)
         target = "reminders" if re.search(r"रिमाइंडर|reminder", low) else "notes"
-        confirmed = bool(re.search(r"(?:^|\\s)(?:हाँ|हां|yes|confirm|पुष्टि)(?:[,:\\s]|$)", low))
+        confirmed = bool(re.search(r"(?:^|\s)(?:हाँ|हां|yes|confirm|पुष्टि)(?:[,:\s]|$)", low))
         return target, {"action": "delete", "id": match.group(1) if match else "", "confirmed": confirmed}
-    if re.search(r"(?:रिमाइंडर|reminder|todo|काम).{0,40}(?:पूरा|हो गया|complete|done)|(?:complete|done)\\s+(?:reminder|todo)", low):
+    if re.search(r"(?:रिमाइंडर|reminder|todo|काम).{0,40}(?:पूरा|हो गया|complete|done)|(?:complete|done)\s+(?:reminder|todo)", low):
         match = re.search(r"([0-9a-f-]{20,})", text, re.I)
         return "reminders", {"action": "complete", "id": match.group(1) if match else ""}
-    if re.search(r"(?:रिमाइंडर|reminder|याद\\s*दिलाना|याद\\s*दिला देना|to-?do)\\s*(?:लगाओ|बनाओ|सेट करो|add|create|set)?", low):
-        title = re.sub(r"(?i)^.*?(?:रिमाइंडर|reminder|याद\\s*दिलाना|याद\\s*दिला देना|to-?do)\\s*(?:लगाओ|बनाओ|सेट करो|add|create|set)?\\s*", "", text).strip(" :?-")
+    if re.search(r"(?:रिमाइंडर|reminder|याद\s*दिलाना|याद\s*दिला देना|to-?do)\s*(?:लगाओ|बनाओ|सेट करो|add|create|set)?", low):
+        title = re.sub(r"(?i)^.*?(?:रिमाइंडर|reminder|याद\s*दिलाना|याद\s*दिला देना|to-?do)\s*(?:लगाओ|बनाओ|सेट करो|add|create|set)?\s*", "", text).strip(" :?-")
         due_at = None
         if "परसों" in low:
             due_at = (dt.datetime.now(IST).date() + dt.timedelta(days=2)).isoformat()
