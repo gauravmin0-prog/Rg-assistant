@@ -772,3 +772,11 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - Staging account E2E also passed on run #584. Identity-security job from the same workflow was still running at the time of this note; it is a pre-existing regression suite, not a Phase 06 feature failure.
 - Render Staging latest backend deployment observed Live at `dep-dck966ff3r2c739faupg` (commit `55258b7`). Cloudflare Worker Staging version remains `2782c282-72f4-4d16-ad43-36215ffd025a` at 100% traffic. D1 notes/reminders tables and both owner-scoped indexes were read-back verified.
 - Phase 06 is **not fully closed**: user-facing notes/reminders UI, natural-language notes/reminder actions, and scheduled reminder notifications still need implementation and live phone validation. Current chat tool dispatch for date/time and scientific calculator is automated-test verified; phone behavior still needs user confirmation.
+
+
+### Phase 06 — phone-test findings and tomorrow-date fix (2026-12-21)
+- User phone screenshots confirmed IST current date/time dispatch and scientific calculator (`sqrt(81)` → 9) are working.
+- Screenshot exposed a real defect in the `कल कौन सा दिन होगा` path: `_datetime_tool(action='add_days')` returns the English weekday but no `hindi_day`; chat formatting attempted to read `hindi_day` before checking the action, causing a KeyError and the misleading generic “free info unavailable” response.
+- Fixed the chat formatter to branch on `add_days` first and map weekday names to Hindi; added a reusable `format_datetime_reply` helper and unit regression assertion for 22-12-2026 / मंगलवार.
+- Wikipedia test screenshot shows a client-side “Network response खो गया” message; this does not prove Wikipedia API itself failed. The UI indicates a request/response transport interruption. Investigate with the next live Staging test and server logs; do not claim Wikipedia is fixed until verified.
+- Fix commits: `0b64534f` (tomorrow weekday response), `fabe220b` (shared formatter), `dcb7b2e4` (regression test). Backend and policy workflows for the latest changes are running; do not claim these new changes passed until those runs complete.
