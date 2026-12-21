@@ -317,3 +317,30 @@ Code में optional providers का path है, पर code presence live 
 - No main branch changes, Production deploys, or merges.
 - ElevenLabs rate limit is process-local (current Staging service has one instance); if the service scales horizontally, move this limiter to shared D1/Redis before enabling ElevenLabs broadly.
 - No real ElevenLabs call was made; the feature remains opt-in and browser TTS remains the default.
+
+
+---
+
+## 2026-12-21 — Phase 02 name auto-memory follow-up
+
+**Priority: High — implemented; automated verification PASS; dedicated live name read-back remains pending.**
+
+- Deterministic name extraction now handles “मेरा नाम वंदना है”, “I am Vandana”, “I'm Vandana”, and “My name is Vandana Sharma”.
+- Direct name statements trigger an owner-scoped persistent-memory POST and exact ID/content read-back verification.
+- Devanagari combining marks are accepted; question-shaped inputs and common non-name phrases are rejected.
+- Current session context now includes the latest 8 messages.
+- Tests: Hindi/English extraction, false-positive rejection, and chat wiring.
+- Backend CI #537: 5/5 PASS; Policy CI #323: 1/1 PASS.
+- Render API Staging current code commit `2ee7dcdc9e108b44456dea8c3397fd07921c5d5e`: LIVE; authenticated account/chat E2E passed.
+- Remaining: perform one dedicated authenticated same-account live test (state name, then ask for it) and inspect the returned saved memory/read-back. Do not infer that a particular test user's name is already in D1 from general chat E2E.
+
+## Phase 05 — voice and hands-free status reconciliation
+
+**Status: implementation complete; automated CI and Staging deployment verified.**
+
+- Browser Web Speech API Hindi STT, start/stop, listening/error states, browser TTS, mood-based rate/pitch, mute/Stop, and auto-stop/send protections are present in the deployed frontend.
+- ElevenLabs is an authenticated, rate-limited, length-limited optional route; explicit opt-in and credentials are required. Browser TTS remains default.
+- RG transcript aliases include “आईजी” / “आइजी”, greeting-only “हेलो आंटी” / “हेलो आरती”, and standalone “आरती”, while contextual “आरती” is preserved.
+- Frontend voice regression tests and backend asynchronous speech safeguard tests pass. Backend CI #532 had 5/5 PASS; the latest branch-head Backend CI #537 also has 5/5 PASS, and Policy CI #323 has 1/1 PASS.
+- Render Web Staging deployment `dep-dck7s6gn74is739q5nig` is LIVE; Render API Staging deployment `dep-dck835q35qos73cpb7p0` is LIVE.
+- Manual Android Chrome microphone permission and physical recognition quality test remains pending. ElevenLabs is disabled by default and no credentials were configured or changed.

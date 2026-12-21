@@ -563,4 +563,41 @@
 
 ## Next step
 
-Phase 05 voice + hands-free implementation remains the next phase work item; this batch covers the six audit-driven safety and UX fixes only. Before enabling ElevenLabs, the owner must explicitly configure its opt-in and credentials in Staging (not done in this batch).
+Phase 05 voice + hands-free implementation and its audit-driven safety fixes are complete and verified. Remaining owner-side check: actual Android Chrome microphone permission/recognition quality. ElevenLabs remains opt-in and disabled until its key, voice ID, and explicit enable setting are configured in Staging.
+
+---
+
+## Phase 02 follow-up — Hindi/English name auto-memory and session context (2026-12-21)
+
+### Reported issue and diagnosis
+- On a separate Staging account, user stated their name as “Vandana” around 06:55 IST; the following question around 06:57 IST was answered as if no recent name context existed.
+- The 06:55–06:57 Render log window showed successful `POST /api/chat` requests (HTTP 200) but did not independently prove that the name had been persisted. The old behavior depended on generic memory extraction, which could return no candidate for a simple name statement.
+- The reported issue therefore required deterministic name extraction and an explicit owner-scoped save path, plus session-history grounding.
+
+### Implemented
+- `backend/rg_memory.py`: deterministic first-person name extraction for Hindi and English forms, including “मेरा नाम वंदना है”, “My name is Vandana Sharma”, “I am Vandana”, and “I'm Vandana”.
+- Hindi combining marks are accepted in names, so Devanagari matras are not rejected.
+- Question-shaped input such as “मेरा नाम क्या है?” is rejected as a name statement; common non-name phrases such as “I am fine” and “I am a student” are rejected.
+- `backend/main.py`: direct name statements are converted to an explicit owner-scoped memory save, and the returned record is read back to verify the exact ID and content. Recent chat context is loaded from the current session with the latest 8 messages.
+- Tests cover Hindi/English names, false-positive rejection, and chat wiring for save + session context.
+
+### Commits and verification
+- `b91870f419849f4c017f23c0542abe327c9c389f`: initial deterministic name-save and 8-message context implementation.
+- `b532606d7428506150bf4897870c60936aff64eb`: fixed quote trimming in extracted names.
+- `0a7b99e14c88ae7223eff032aa934658234c2e1a`: accept Devanagari combining marks.
+- `2ee7dcdc9e108b44456dea8c3397fd07921c5d5e`: reject question-shaped name extraction.
+- Backend CI run #537 (`50708119699`) on exact code head: **5/5 PASS** — backend-tests, staging-memory-crud, staging-identity-security, staging-auto-cache-d1, staging-account-e2e.
+- Policy CI run #323 (`50708119698`): **1/1 PASS**.
+- Render API Staging deployment `dep-dck835q35qos73cpb7p0` for commit `2ee7dcdc9e108b44456dea8c3397fd07921c5d5e`: **LIVE**; `/api/health` returned HTTP 200. The authenticated Staging account E2E job passed and the service logs show successful `POST /api/chat` HTTP 200 requests.
+- Render Web Staging latest frontend deployment `dep-dck7s6gn74is739q5nig` for `4dfe9d87dcae0913b95b9741e008ea0346535f3e`: **LIVE**. It contains the Phase 05 voice UI and transcript normalizer.
+
+### Remaining validation
+- Automated tests verify extraction, false-positive rejection, and the chat wiring; the Staging account E2E verifies authenticated chat and account isolation. A dedicated live user-flow test that writes “मेरा नाम वंदना है” and then reads it back in that same account has not yet been run. Do not claim that exact Vandana record was observed in D1 until this test is performed.
+- Manual Android Chrome microphone permission and Hindi/Hinglish recognition test remains recommended; physical microphone behavior cannot be proven by mocked CI.
+
+### Combined guardrails
+- All code and documentation changes remain on `feature/rg-smart-auto-memory`.
+- No merge; PR #5 remains open and unmerged.
+- No `main` or Production change/deployment.
+- `ALLOW_PAID_API = False` unchanged.
+- No Worker secret, API key, or Render environment variable was read or changed for this follow-up.
