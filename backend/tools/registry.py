@@ -131,6 +131,18 @@ async def _wikipedia_search(query: str) -> dict:
     return {"ok": True, "source": "Wikipedia", "results": results}
 
 
+
+def format_datetime_reply(result: dict, action: str = "now") -> str:
+    if action == "add_days":
+        day_hi = {
+            "Monday":"सोमवार","Tuesday":"मंगलवार","Wednesday":"बुधवार",
+            "Thursday":"गुरुवार","Friday":"शुक्रवार","Saturday":"शनिवार","Sunday":"रविवार"
+        }.get(result.get("day"), result.get("day", ""))
+        return f"उस दिन तारीख {result['date']} होगी और दिन {day_hi} होगा।"
+    return (f"अभी भारत में {result['date']} है और दिन {result['hindi_day']} है। "
+            f"समय {result['time']} (IST) है.")
+
+
 def detect_tool_request(message: str) -> tuple[str, dict] | None:
     text = (message or "").strip()
     low = text.lower()
