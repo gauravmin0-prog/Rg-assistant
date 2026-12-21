@@ -115,14 +115,60 @@ def recall_relationship_name(message: str, memories: list[dict[str, Any]]) -> st
     return None
 
 
+_NAME_STOP_WORDS = {
+    "क्या", "कौन", "कैसे", "कहाँ", "कब", "क्यों", "कितना", "कितनी", "कितने",
+    "kya", "kaun", "kaise", "kahan", "kab", "kyon", "kyu", "kitna", "kitni", "kitne",
+    "what", "who", "how", "where", "when", "why", "which", "unknown", "नाम", "name",
+}
+
+def is_valid_person_name(name: str) -> bool:
+    """Reject question words and placeholders wherever they appear as a proposed name."""
+    normalized = re.sub(r"\\s+", " ", str(name or "").strip()).casefold()
+    return bool(normalized) and normalized not in _NAME_STOP_WORDS and not any(
+        token in _NAME_STOP_WORDS for token in normalized.split()
+    )
+
+def is_user_name_question(message: str) -> bool:
+    """Recognize user-name questions even when the user omits a question mark."""
+    value = re.sub(r"[?？.!।\\s]+$", "", str(message or "").strip().casefold())
+    return bool(re.fullmatch(r"(?:मेरा\\s+नाम\\s+क्या\\s+है|what\\s+is\\s+my\\s+name|who\\s+am\\s+i)", value, re.I))
+
+def latest_valid_user_name_memory(memories: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Select the newest valid user-name memory from owner-scoped records."""
+    matches = []
+    for index, item in enumerate(memories if isinstance(memories, list) else []):
+        if not isinstance(item, dict):
+            continue
+        match = re.fullmatch(r"User's\\s+name\\s+is\\s+(.+?)", str(item.get("memory") or "").strip(), re.I)
+        if match and is_valid_person_name(match.group(1)):
+            matches.append((str(item.get("created_at") or item.get("updated_at") or ""), index, item))
+    if not matches:
+        return None
+    matches.sort(key=lambda row: (row[0], row[1]), reverse=True)
+    return matches[0][2]
+
+def filter_user_name_memories(memories: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep only the latest valid name record; discard stale or invalid name candidates."""
+    latest = latest_valid_user_name_memory(memories)
+    latest_id = str(latest.get("id") or "") if latest else ""
+    filtered = []
+    for item in memories if isinstance(memories, list) else []:
+        if not isinstance(item, dict):
+            continue
+        if re.match(r"User's\\s+name\\s+is\\s+", str(item.get("memory") or "").strip(), re.I):
+            if latest is None or str(item.get("id") or "") != latest_id:
+                continue
+        filtered.append(item)
+    return filtered
+
 def extract_user_name(message: str) -> str | None:
     """Extract a plainly stated first-person name; never infer a name from questions."""
     value = str(message or "").strip()
-    if "?" in value or "？" in value:
+    if is_user_name_question(value) or "?" in value or "？" in value:
         return None
     patterns = (
-        r"^(?:मेरा\s+नाम)\s+(.+?)(?:\s+है)?[.!।]*$",
-        r"^(?:my\s+name\s+is|my\s+name's|i\s+am|i'm)\s+(.+?)[.!]*$",
+        r"^(?:मेरा\\s+नाम)\\s+(.+?)(?:\\s+है)?[.!।]*$",
+        r"^(?:my\\s+name\\s+is|my\\s+name's|i\\s+am|i'm)\\s+(.+?)[.!]*$",
     )
     match = None
     for pattern in patterns:
@@ -131,18 +177,16 @@ def extract_user_name(message: str) -> str | None:
             break
     if not match:
         return None
-    name = match.group(1).strip(" '“”‘’,.!?।")
-    if not (1 < len(name) <= 80) or len(name.split()) > 4:
+    name = re.sub(r"\\s+", " ", match.group(1).strip(" '“”‘’,.!?।"))
+    if not (1 < len(name) <= 80) or len(name.split()) > 4 or not is_valid_person_name(name):
         return None
-    if re.search(r"[\d@:/]|https?://", name, re.I):
-        return None
-    if name.casefold() in {"fine", "good", "great", "happy", "sad", "tired", "ready", "okay", "ok", "a student", "an engineer", "क्या है", "कौन है"}:
+    if re.search(r"[\\d@:/]|https?://", name, re.I):
         return None
     if any(not (char.isalpha() or unicodedata.category(char).startswith("M") or char.isspace() or char in ".-'’") for char in name):
         return None
     if name.split()[0].casefold() in {"a", "an", "the", "very"}:
         return None
-    return re.sub(r"\s+", " ", name).strip()
+    return name
 
 
 def is_sensitive_memory_text(text: str) -> bool:
@@ -171,6 +215,8 @@ async def extract_memory_candidates(
     force_delete: bool = False,
 ) -> list[dict[str, str]]:
     """Ask the configured free-first model for at most two durable memory candidates."""
+    if is_user_name_question(message):
+        return []
     safe_existing = []
     for item in (existing_memories or [])[:40]:
         if isinstance(item, dict) and item.get("memory"):
@@ -190,6 +236,8 @@ async def extract_memory_candidates(
             "connect the details and save one concise combined memory. If an existing memory clearly describes the same event/person/project, return action=update and its exact existing_id, rewriting it as one concise complete memory. Never invent missing details. "
             "Treat accusations/opinions about other people as the user's report or perception, never as verified fact; "
             "use wording like 'User reported that...' and avoid permanent absolute labels. "
+            "Never save question words or placeholders as a person's name: क्या, कौन, कैसे, कहाँ, कब, क्यों, कितना, kya, kaun, what, who, how, where, when, why, unknown. " 
+            "A message asking 'मेरा नाम क्या है' is always a question, even without punctuation, never a save instruction. "
             "Do not output passwords, OTPs, API keys, financial credentials, or sensitive personal data. "
             "Compare with existing memories and return only genuinely new information; do not repeat existing facts. "
             + ("EXPLICIT UPDATE MODE: The user directly asked to update an existing memory. You MUST select the single best matching existing memory and return action=update with its exact id. Rewrite that same memory to preserve its existing facts and incorporate all new durable details from the latest user message. Do not return action=new. If no matching existing record exists, return an empty array; never insert a replacement. "
@@ -225,6 +273,9 @@ async def extract_memory_candidates(
             continue
         memory = str(item.get("memory") or "").strip()[:500]
         if not memory or is_sensitive_memory_text(memory):
+            continue
+        proposed_name = re.search(r"User's\\s+name\\s+is\\s+(.+?)\\s*$", memory, re.I)
+        if proposed_name and not is_valid_person_name(proposed_name.group(1)):
             continue
         requested_action = str(item.get("action") or "").strip().lower()
         action = requested_action if requested_action in {"new", "update", "delete"} else "new"
