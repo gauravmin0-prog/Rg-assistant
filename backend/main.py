@@ -359,6 +359,7 @@ def record_cloud_usage(session_id: str, model: str, usage: dict, provider: str =
 
 class SpeechIn(BaseModel):
     text: str
+    mood: str = "general"
 
 
 def elevenlabs_is_enabled() -> bool:
@@ -1432,6 +1433,12 @@ async def generate_image(body: ImageIn):
         print(f"Cloudflare image network error: {type(exc).__name__}: {str(exc)[:300]}", flush=True)
         raise HTTPException(502, "Image service से connection नहीं हो पाया।")
 
+@app.get("/api/voice/status")
+def voice_status():
+    configured = elevenlabs_is_enabled() and bool(os.getenv("ELEVENLABS_API_KEY", "").strip()) and bool(os.getenv("ELEVENLABS_VOICE_ID", "").strip())
+    return {"elevenlabs_enabled": configured, "browser_fallback": True}
+
+
 @app.post("/api/speech")
 async def speech(body: SpeechIn):
     if not elevenlabs_is_enabled():
@@ -1445,7 +1452,7 @@ async def speech(body: SpeechIn):
             r = await client.post(f"https://api.elevenlabs.io/v1/text-to-speech/{voice}",
                 headers={"xi-api-key": key, "Content-Type": "application/json"},
                 json={"text": prepare_hindi_speech(body.text), "model_id": "eleven_multilingual_v2",
-                      "voice_settings": {"stability": 0.5, "similarity_boost": 0.8}})
+                      "voice_settings": {"stability": 0.5, "similarity_boost": 0.8, "style": {"sad": 0.45, "urgent": 0.35, "frustrated": 0.3, "technical": 0.15, "playful": 0.7, "affectionate": 0.55, "happy": 0.65}.get(body.mood, 0.35)}})
             if r.is_error:
                 # Keep credentials private; log only provider status and a short response body.
                 print(f"ElevenLabs HTTP error {r.status_code}: {r.text[:1000]}", flush=True)

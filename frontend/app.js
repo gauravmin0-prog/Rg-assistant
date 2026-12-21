@@ -72,8 +72,10 @@ voiceController=window.RGVoice?.createVoiceController({
     const stop=document.querySelector("#voice-stop");if(stop)stop.hidden=state!=="speaking";
   },
   onTranscript(value){input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));},
-  onError(message){append("assistant",message);}
+  onError(message){append("assistant",message);},
+  remoteTTS:async(text,mood)=>{const r=await fetch(API+"/api/speech",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,mood})});if(!r.ok)throw Error("Optional voice service unavailable");return r.json();}
 });
+fetch(API+"/api/voice/status",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>voiceController?.setRemoteEnabled(!!j?.elevenlabs_enabled)).catch(()=>{});
 function finishLoadingScreen(){
   const screen=document.querySelector("#rg-loading-screen");
   if(!screen||screen.classList.contains("is-done"))return;
