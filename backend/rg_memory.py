@@ -141,11 +141,16 @@ def latest_valid_user_name_memory(memories: list[dict[str, Any]]) -> dict[str, A
             continue
         match = re.fullmatch(r"User's\s+name\s+is\s+(.+?)", str(item.get("memory") or "").strip(), re.I)
         if match and is_valid_person_name(match.group(1)):
-            matches.append((str(item.get("created_at") or item.get("updated_at") or ""), index, item))
+            stamp = item.get("created_at") or item.get("updated_at") or ""
+            try:
+                order_key = (1, float(stamp), index)
+            except (TypeError, ValueError):
+                order_key = (0, str(stamp), index)
+            matches.append((order_key, item))
     if not matches:
         return None
-    matches.sort(key=lambda row: (row[0], row[1]), reverse=True)
-    return matches[0][2]
+    matches.sort(key=lambda row: row[0], reverse=True)
+    return matches[0][1]
 
 def filter_user_name_memories(memories: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Keep only the latest valid name record; discard stale or invalid name candidates."""
