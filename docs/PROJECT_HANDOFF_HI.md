@@ -885,3 +885,35 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - All implementation and test changes remain on `feature/rg-smart-auto-memory`.
 - `main`, Production, merge state, API keys/secrets, and `ALLOW_PAID_API=false` were not changed.
 - Phase 06 Free Tools and Smart Actions are implementation + automated Staging verification complete. Next: perform focused phone tests for natural-language note save/list, reminder create/list/complete, and calculator/date-time responses; only then mark physical phone verification complete.
+
+## Phase 06 Live Phone Regression Fixes — Hinglish Notes Recall & Prompt Placeholder (2026-12-21)
+
+### User-reported live Staging regressions
+- Mere notes dikhao was routed to Groq instead of the account-scoped Notes tool.
+- Meri miting kab h did not search saved Hindi meeting notes.
+- Groq emitted a literal [user_name] placeholder in a greeting.
+
+### Fixes on feature/rg-smart-auto-memory
+- backend/tools/registry.py:
+  - Added Hinglish aliases for Notes list (Mere notes dikhao, notes dikhao, notes batao, show my notes) and Reminders list.
+  - Added schedule/meeting search intents covering meeting, miting, me[e]ting, Hindi मीटिंग / मिटिंग / बैठक, plus kal kya hai.
+  - Added reusable filter_saved_items() matcher to search account-returned note/reminder titles and bodies, normalizing common Hinglish misspellings against Hindi meeting terms.
+  - Added sanitize_reply_placeholders() to strip unresolved name template tokens before returning text.
+- backend/main.py:
+  - Notes/Reminders search actions read only through the authenticated account-scoped D1 endpoints.
+  - Matching is performed against the authenticated account's returned saved items; no cross-account lookup or client-supplied owner identity.
+  - System prompt requires natural जी / no-name addressing when the user's name is unavailable and prohibits unresolved template variables.
+  - Sanitizes the model reply before and after visible-reply cleanup.
+- backend/test_tools.py:
+  - Added Hinglish Notes list and search intent tests.
+  - Added Hindi meeting-note matching regression (Meri miting kab h / meri meeting kab hai).
+  - Added reply placeholder sanitizer tests.
+
+### Verification
+- Backend and Policy workflows were triggered automatically on the latest branch commits; final run IDs and results are pending at the time of this handoff edit.
+- Render Staging deployment for the latest backend commit is pending; verify LIVE before reporting completion.
+- Live Android phone retest is still required for the three reported scenarios.
+
+### Guardrails
+- All changes remain on feature/rg-smart-auto-memory.
+- main, Production, secrets/API keys, and ALLOW_PAID_API=false were not changed.
