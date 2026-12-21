@@ -131,7 +131,23 @@ await saveSourceMemory(migration.sourceOwner, crossMemory);
 const graphMarker = `RG_CI_${run}_migrated_graph`;
 const sourceGraph = await saveSourceGraph(migration.sourceOwner, graphMarker);
 const rightClaim = await apiPost("/api/identity/claim", accountA.cookie, { code: migration.code });
-assert.equal(rightClaim.status, 200, `Account A claim: ${JSON.stringify(rightClaim.body)}`);
+let claimVerified = rightClaim.status === 200;
+if (!claimVerified && rightClaim.status === 409 && /already used/i.test(String(rightClaim.body?.detail || rightClaim.body?.error || ""))) {
+  // A gateway can return 502 after D1 committed the claim; apiPost then retries
+  // and receives 409 from the now-consumed code. Verify the atomic migration
+  // before treating that replay response as a successful first claim.
+  const [replayedGraph, replayedMemory] = await Promise.all([
+    apiGetGraph(accountA.cookie),
+    workerCall("/memory", ownerA)
+  ]);
+  claimVerified = replayedGraph.status === 200
+    && replayedGraph.body.entities?.some(item => item.id === sourceGraph.person.id)
+    && replayedGraph.body.entities?.some(item => item.id === sourceGraph.project.id)
+    && replayedGraph.body.relations?.some(item => item.id === sourceGraph.relation.id)
+    && replayedMemory.status === 200
+    && replayedMemory.body.memories?.some(item => item.memory === crossMemory);
+}
+assert.equal(claimVerified, true, `Account A claim and migration verification: ${JSON.stringify(rightClaim.body)}`);
 // Distinct account cookies represent separate browser/device sessions.
 // The graph created under the browser-local identity must migrate to Account A.
 const migratedGraph = await apiGetGraph(accountA.cookie, `?user_id=attacker-${run}`);
