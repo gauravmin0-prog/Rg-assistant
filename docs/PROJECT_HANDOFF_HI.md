@@ -937,3 +937,12 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - Local/backend unit test job for workflow 50758948997: PASS. Policy CI workflow 50758948976: PASS.
 - Staging deployment dep-dcke23qi4fis73857ao0 is still updating at the time of this handoff note; staging account E2E and account-tools jobs failed during the overlapping deployment window. Their logs show transient/partial API responses (E2E JSON parse error; account-tools calculator request returned empty response), not failures in the new formatter. Rerun these staging jobs only after the latest deployment is LIVE.
 - Strict guardrails retained: work only on feature/rg-smart-auto-memory; no main/Production changes; ALLOW_PAID_API=false and secrets untouched. Physical phone retest remains required after deployment is LIVE.
+
+### Phase 06 follow-up — Notes search fallback-import NameError (2026-12-21)
+- Phone retest screenshot showed "मुफ़्त टूल अभी उपलब्ध नहीं है।" for "Meri miting kab h" while the UI correctly labeled the route as "RG Local • Tool: Notes".
+- Render application logs confirmed `RG free tool error: NameError` during chat tool execution.
+- Root cause: `backend/main.py` package-relative registry import included `format_saved_items_reply`, but the fallback `from tools.registry import ...` import omitted it. In the deployed `main:app` module loading path this left the formatter undefined at runtime.
+- Fix: added `format_saved_items_reply` to the fallback registry import.
+- Commit: `a9754e39` — Fix fallback import for saved-note response formatter.
+- Automated CI and fresh deployment verification are pending for this commit; do not claim the live phone retest is fixed until the latest deployment is LIVE and "Meri miting kab h" returns the saved note body.
+- Guardrails: only `feature/rg-smart-auto-memory`; no main/Production changes; no paid API, key, secret, or `ALLOW_PAID_API=false` changes.
