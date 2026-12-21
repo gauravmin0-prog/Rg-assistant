@@ -29,6 +29,12 @@ _FUNCTIONS = {
 _CONSTANTS = {"pi": math.pi, "e": math.e, "tau": math.tau}
 
 
+def sanitize_reply_placeholders(text: str) -> str:
+    """Remove unresolved template placeholders before any assistant reply is returned."""
+    cleaned = re.sub(r"\[(?:user_name|name|username)\]|\{(?:user_name|name|username)\}|<\s*(?:user_name|name|username)\s*>", "", str(text or ""), flags=re.I)
+    return re.sub(r"\s+([,।!?])", r"\1", cleaned).strip()
+
+
 def _enabled(tool_id: str) -> bool:
     raw = os.getenv("RG_TOOL_" + tool_id.upper() + "_ENABLED", "true").strip().lower()
     return raw in {"1", "true", "yes", "on"}
