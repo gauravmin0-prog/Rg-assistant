@@ -231,6 +231,35 @@ export default {
         throw new Error("Identity link chain too deep");
       };
 
+      if (url.pathname === "/google/tokens") {
+        await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS rg_google_tokens (owner_id TEXT PRIMARY KEY, encrypted_payload TEXT NOT NULL, updated_at INTEGER NOT NULL)").run();
+        const resolvedGoogleOwner = await resolveOwner(owner);
+        if (request.method === "GET") {
+          const row = await env.MEMORIES_DB.prepare("SELECT encrypted_payload FROM rg_google_tokens WHERE owner_id=?").bind(resolvedGoogleOwner).first();
+          return Response.json({ connected: !!row, encrypted_payload: row?.encrypted_payload || null }, { headers });
+        }
+        if (request.method === "PUT") {
+          const body = await request.json();
+          const encrypted = String(body.encrypted_payload || "");
+          if (!encrypted || encrypted.length > 20000 || !/^[A-Za-z0-9_=-]+$/.test(encrypted)) {
+            return Response.json({ error: "Invalid encrypted Google credential payload" }, { status: 400, headers });
+          }
+          const now = Math.floor(Date.now()/1000);
+          const write = await env.MEMORIES_DB.prepare(
+            "INSERT INTO rg_google_tokens(owner_id,encrypted_payload,updated_at) VALUES(?,?,?) ON CONFLICT(owner_id) DO UPDATE SET encrypted_payload=excluded.encrypted_payload,updated_at=excluded.updated_at"
+          ).bind(resolvedGoogleOwner, encrypted, now).run();
+          const row = await env.MEMORIES_DB.prepare("SELECT encrypted_payload FROM rg_google_tokens WHERE owner_id=?").bind(resolvedGoogleOwner).first();
+          const verified = !!write?.success && write.meta?.changes === 1 && row?.encrypted_payload === encrypted;
+          return Response.json({ ok: verified, verified }, { status: verified ? 200 : 500, headers });
+        }
+        if (request.method === "DELETE") {
+          await env.MEMORIES_DB.prepare("DELETE FROM rg_google_tokens WHERE owner_id=?").bind(resolvedGoogleOwner).run();
+          const row = await env.MEMORIES_DB.prepare("SELECT owner_id FROM rg_google_tokens WHERE owner_id=?").bind(resolvedGoogleOwner).first();
+          return Response.json({ connected: false, verified: !row }, { headers });
+        }
+        return Response.json({ error: "Method not allowed" }, { status: 405, headers });
+      }
+
       if (url.pathname === "/identity/link-code" && request.method === "POST") {
         const codeBytes = new Uint8Array(8);
         crypto.getRandomValues(codeBytes);

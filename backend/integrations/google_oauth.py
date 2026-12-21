@@ -110,15 +110,58 @@ class GoogleOAuthService:
         with closing(sqlite3.connect(self.db_path)) as con:
             con.execute("DELETE FROM rg_external_tokens WHERE owner_id=? AND provider='google'",(owner_id,)); con.commit()
 
+    async def _persistent_tokens_request(self, method: str, owner_id: str, payload: dict | None = None) -> dict:
+        """Store encrypted OAuth credentials in account-scoped Cloudflare D1, not ephemeral Render disk."""
+        base = os.getenv("RG_MEMORY_API_URL", "").strip().rstrip("/")
+        api_key = os.getenv("RG_MEMORY_API_KEY", "").strip()
+        if not base or not api_key:
+            raise IntegrationNotConfigured("Persistent Google credential storage is not configured.")
+        async with httpx.AsyncClient(timeout=12) as client:
+            response = await client.request(
+                method, base + "/google/tokens", params={"owner_id": owner_id},
+                headers={"Authorization": "Bearer " + api_key},
+                json=payload if payload is not None else None,
+            )
+            response.raise_for_status()
+            return response.json() if response.content else {}
+
+    async def save_tokens_persistent(self, owner_id: str, tokens: dict, now: int | None = None):
+        *_, fernet = self._config()
+        safe = {k: tokens[k] for k in ("access_token", "refresh_token", "token_type", "scope", "expires_in", "expires_at") if k in tokens}
+        if not safe.get("access_token"):
+            raise ValueError("Google did not return an access token")
+        if safe.get("expires_in") and not safe.get("expires_at"):
+            safe["expires_at"] = int(now or time.time()) + int(safe["expires_in"])
+        encrypted = fernet.encrypt(json.dumps(safe, separators=(",", ":")).encode()).decode("ascii")
+        result = await self._persistent_tokens_request("PUT", owner_id, {"encrypted_payload": encrypted})
+        if not result.get("ok") or not result.get("verified"):
+            raise RuntimeError("Google credential persistence could not be verified")
+
+    async def load_tokens_persistent(self, owner_id: str) -> dict | None:
+        *_, fernet = self._config()
+        result = await self._persistent_tokens_request("GET", owner_id)
+        encrypted = result.get("encrypted_payload")
+        if not encrypted:
+            return None
+        try:
+            return json.loads(fernet.decrypt(str(encrypted).encode("ascii")))
+        except (InvalidToken, ValueError, TypeError):
+            raise RuntimeError("Stored Google credentials could not be decrypted")
+
+    async def disconnect_persistent(self, owner_id: str):
+        result = await self._persistent_tokens_request("DELETE", owner_id)
+        if result.get("connected") is not False:
+            raise RuntimeError("Google disconnect could not be verified")
+
     async def exchange_code(self, code: str, owner_id: str, code_verifier: str):
         client_id,client_secret,redirect,_,_=self._config()
         async with httpx.AsyncClient(timeout=20) as client:
             response=await client.post(GOOGLE_TOKEN,data={"code":code,"client_id":client_id,"client_secret":client_secret,"code_verifier":code_verifier,"redirect_uri":redirect,"grant_type":"authorization_code"})
             response.raise_for_status(); tokens=response.json()
-        self.save_tokens(owner_id,tokens); return {"connected":True,"provider":"google"}
+        await self.save_tokens_persistent(owner_id,tokens); return {"connected":True,"provider":"google"}
 
     async def _access_token(self, owner_id: str) -> str:
-        tokens=self.load_tokens(owner_id)
+        tokens=await self.load_tokens_persistent(owner_id)
         if not tokens: raise IntegrationNotConfigured("Google account is not connected.")
         if int(tokens.get("expires_at",0)) <= int(time.time())+60:
             client_id,client_secret,redirect,_,_=self._config(); refresh=tokens.get("refresh_token")
@@ -126,7 +169,7 @@ class GoogleOAuthService:
             async with httpx.AsyncClient(timeout=20) as client:
                 response=await client.post(GOOGLE_TOKEN,data={"client_id":client_id,"client_secret":client_secret,"refresh_token":refresh,"grant_type":"refresh_token"})
                 response.raise_for_status(); renewed=response.json()
-            renewed.setdefault("refresh_token",refresh); self.save_tokens(owner_id,renewed); tokens=self.load_tokens(owner_id)
+            renewed.setdefault("refresh_token",refresh); await self.save_tokens_persistent(owner_id,renewed); tokens=await self.load_tokens_persistent(owner_id)
         return str(tokens["access_token"])
 
     async def _request(self, owner_id: str, method: str, url: str, *, params=None, payload=None):

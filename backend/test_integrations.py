@@ -36,6 +36,28 @@ class GoogleOAuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("https://www.googleapis.com/auth/gmail.send",SCOPES)
 
 
+    async def test_persistent_google_tokens_round_trip_encrypted_payload(self):
+        service = self.service
+        captured = {}
+        async def request(method, owner_id, payload=None):
+            self.assertEqual(owner_id, "owner-a")
+            if method == "PUT":
+                captured["encrypted"] = payload["encrypted_payload"]
+                return {"ok": True, "verified": True}
+            if method == "GET":
+                return {"encrypted_payload": captured.get("encrypted")}
+            if method == "DELETE":
+                captured.clear()
+                return {"connected": False, "verified": True}
+        service._persistent_tokens_request = AsyncMock(side_effect=request)
+        await service.save_tokens_persistent("owner-a", {"access_token":"persist-access","refresh_token":"persist-refresh","expires_in":3600}, now=1000)
+        self.assertNotIn("persist-access", captured["encrypted"])
+        restored = await service.load_tokens_persistent("owner-a")
+        self.assertEqual(restored["access_token"], "persist-access")
+        self.assertEqual(restored["refresh_token"], "persist-refresh")
+        await service.disconnect_persistent("owner-a")
+        self.assertIsNone(await service.load_tokens_persistent("owner-a"))
+
     async def test_mocked_oauth_code_exchange_stores_credentials_without_returning_them(self):
         class Response:
             def raise_for_status(self): pass
@@ -44,12 +66,13 @@ class GoogleOAuthTests(unittest.IsolatedAsyncioTestCase):
             async def __aenter__(self): return self
             async def __aexit__(self,*args): return False
             async def post(self,*args,**kwargs): return Response()
+        self.service._persistent_tokens_request = AsyncMock(return_value={"ok":True,"verified":True})
         with patch("backend.integrations.google_oauth.httpx.AsyncClient",return_value=Client()):
             state=self.service.make_state("owner-a")
         owner, verifier=self.service.read_state(state)
         result=await self.service.exchange_code("mock-code",owner,verifier)
         self.assertEqual(result,{"connected":True,"provider":"google"})
-        self.assertEqual(self.service.load_tokens("owner-a")["access_token"],"mock-access")
+        self.service._persistent_tokens_request.assert_awaited_with("PUT","owner-a",unittest.mock.ANY)
         self.assertNotIn("access_token",result)
 
 

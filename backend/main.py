@@ -914,7 +914,7 @@ async def google_status(request: Request):
     _account_origin_check(request)
     owner_id = await _verified_identity_account_owner(request)
     try:
-        connected = google_integrations.load_tokens(owner_id) is not None
+        connected = await google_integrations.load_tokens_persistent(owner_id) is not None
     except IntegrationNotConfigured as exc:
         raise HTTPException(503, str(exc))
     return {"provider":"google","connected":connected,"capabilities":["gmail.read","gmail.drafts","calendar.read","calendar.create"]}
@@ -923,7 +923,7 @@ async def google_status(request: Request):
 async def google_disconnect(request: Request):
     _account_origin_check(request)
     owner_id = await _verified_identity_account_owner(request)
-    google_integrations.disconnect(owner_id)
+    await google_integrations.disconnect_persistent(owner_id)
     return {"provider":"google","connected":False}
 
 @app.get("/api/integrations/google/callback")
