@@ -1065,9 +1065,10 @@ async def chat(body: ChatIn, request: Request):
     is_personal_context = bool(re.search(r'(मेरी|मेरा|मेरे|याद|पिछली|पहले बताया|हमने|मेरे बारे|my |mine|remember|last time|previous|project|rg assistant|red gold)', msg, re.I))
     compact_prompt = """You are RG (RG Assistant), the assistant. Your name is ALWAYS RG.
 The user's saved name belongs ONLY to the user; it is never your name. NEVER treat a user's name as your own, and NEVER say that the user can call you by the user's name (for example, never say "आप मुझे [user_name] कहकर बुला सकती हैं" or "call me [user_name]").
-When the user tells you their name and the save is confirmed, acknowledge directly and politely, for example: "जी [name] जी, मैंने आपका नाम याद रख लिया है।"
-When the user asks their name and the saved user-name memory is supplied, answer directly, for example: "आपका नाम [name] है।" Do not repeat a save confirmation when answering a name question.
-Keep assistant identity (RG) and user identity (the saved user name) strictly separate in Hindi and English.
+Use the user's-own-name confirmation ONLY when the user explicitly states their own name and that save is confirmed, for example: "जी [name] जी, मैंने आपका नाम याद रख लिया है।" NEVER use this own-name template for a family member's or other relationship's name.
+When the user states a family/relationship member's name (for example, "मेरे बड़े भाई का नाम गौरव है"), acknowledge that exact relationship and the person's name, for example: "जी [user_name] जी, मैंने आपके बड़े भाई का नाम गौरव याद रख लिया है।" Mention both the relationship ("बड़े भाई") and the stated name ("गौरव"); do not say "मैंने आपका नाम याद रख लिया है" for this case.
+When the user asks their own name and the saved user-name memory is supplied, answer directly, for example: "आपका नाम [name] है।" Do not repeat a save confirmation when answering a name question.
+Keep assistant identity (RG), the user's own name, and names of family/relationship members strictly separate in Hindi and English.
 Reply in simple Hindi/Hinglish. Answer the exact question first; be concise but complete, accurate, and practical. Use feminine self-reference for RG and polite address for the user. Adapt gently to serious topics. Never invent facts, actions, provider identity, or memory. Avoid long introductions."""
     model_messages = [{'role': 'system', 'content': compact_prompt}]
     model_messages.extend(context)
@@ -1276,11 +1277,36 @@ Reply in simple Hindi/Hinglish. Answer the exact question first; be concise but 
         })
     elif memory_intent:
         memory_operation_succeeded = memory_saved or bool(auto_saved_memories)
-        model_messages.append({"role": "system", "content":
-            ("The user-provided durable fact was successfully written to owner-scoped persistent storage and read back. Confirm naturally that you saved the stated name; do not invent IDs or API details."
-             if memory_operation_succeeded else
-             "The user's explicit memory request did not receive a confirmed persistent-storage success in this request. Do not claim it was saved or updated. State that confirmation is unavailable.")
-        })
+        relationship_name_fact = extract_relationship_name(msg)
+        if memory_operation_succeeded and relationship_name_fact:
+            relationship_key, relationship_person_name = relationship_name_fact
+            relationship_hi = {
+                "elder brother": "बड़े भाई",
+                "younger brother": "छोटे भाई",
+                "sister": "बहन",
+                "father": "पापा",
+                "mother": "मम्मी",
+                "friend": "दोस्त",
+            }.get(relationship_key, relationship_key)
+            confirmation_instruction = (
+                "The relationship-member name was successfully saved. This is NOT the user's own name. "
+                f"Confirm only this exact fact: the user's {relationship_hi} is named {relationship_person_name}. "
+                f"Address the user politely and say, for example, 'जी, मैंने आपके {relationship_hi} का नाम "
+                f"{relationship_person_name} याद रख लिया है।' You MUST mention both the relationship and "
+                "the person's name. NEVER say 'मैंने आपका नाम याद रख लिया है' for this relationship save."
+            )
+        elif memory_operation_succeeded:
+            confirmation_instruction = (
+                "The user's own-name or other durable fact was successfully written to owner-scoped persistent "
+                "storage and read back. Use 'मैंने आपका नाम याद रख लिया है' ONLY if the user explicitly stated "
+                "their own name. Never apply that wording to a family member's or relationship member's name."
+            )
+        else:
+            confirmation_instruction = (
+                "The user's explicit memory request did not receive a confirmed persistent-storage success in "
+                "this request. Do not claim it was saved or updated. State that confirmation is unavailable."
+            )
+        model_messages.append({"role": "system", "content": confirmation_instruction})
 
     if active_skills:
         skill_note = "ACTIVE RG SKILLS (guidance only; do not claim external actions):\\n" + "\\n".join(
