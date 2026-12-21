@@ -25,7 +25,7 @@ class ToolRegistryTests(unittest.TestCase):
         self.assertEqual(result["date"], "2026-12-22")
         self.assertEqual(result["day"], "Tuesday")
         self.assertIn("मंगलवार", format_datetime_reply(result, "add_days"))
-        self.assertIn("22-12-2026", format_datetime_reply(result, "add_days"))
+        self.assertIn("2026-12-22", format_datetime_reply(result, "add_days"))
 
     def test_intent_detection(self):
         self.assertEqual(detect_tool_request("आज की तारीख क्या है")[0], "datetime")
