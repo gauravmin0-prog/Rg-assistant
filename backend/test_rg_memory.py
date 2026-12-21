@@ -36,6 +36,52 @@ class AutomaticMemorySafetyTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIsNone(extract_user_name(phrase))
 
+    def test_extracts_hindi_relationship_names(self):
+        from backend.rg_memory import extract_relationship_name
+        cases = {
+            "मेरे बड़े भाई का नाम गौरव है": ("elder brother", "गौरव"),
+            "मेरे छोटे भाई का नाम मोहित है।": ("younger brother", "मोहित"),
+            "मेरी बहन का नाम पूजा है": ("sister", "पूजा"),
+            "मेरे पापा का नाम अमर सिंह है": ("father", "अमर सिंह"),
+            "मेरे पिताजी का नाम राम सिंह है": ("father", "राम सिंह"),
+            "मेरी मम्मी का नाम सुनीता है": ("mother", "सुनीता"),
+            "मेरी माँ का नाम कमला है": ("mother", "कमला"),
+            "मेरे दोस्त का नाम मनीष है": ("friend", "मनीष"),
+        }
+        for phrase, expected in cases.items():
+            with self.subTest(phrase=phrase):
+                self.assertEqual(extract_relationship_name(phrase), expected)
+
+    def test_extracts_english_relationship_names(self):
+        from backend.rg_memory import extract_relationship_name
+        cases = {
+            "my elder brother's name is Gaurav": ("elder brother", "Gaurav"),
+            "my younger brother's name is Mohit": ("younger brother", "Mohit"),
+            "my sister's name is Pooja": ("sister", "Pooja"),
+            "my father's name is Amar Singh": ("father", "Amar Singh"),
+            "my mom's name is Sunita": ("mother", "Sunita"),
+            "my friend's name is Manish": ("friend", "Manish"),
+        }
+        for phrase, expected in cases.items():
+            with self.subTest(phrase=phrase):
+                self.assertEqual(extract_relationship_name(phrase), expected)
+
+    def test_relationship_extractor_rejects_questions(self):
+        from backend.rg_memory import extract_relationship_name
+        for phrase in ("मेरे बड़े भाई का नाम क्या है?", "what is my sister's name?", "मेरी माँ कौन है?"):
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(extract_relationship_name(phrase))
+
+    def test_relationship_recall_reads_only_matching_saved_relation(self):
+        from backend.rg_memory import recall_relationship_name
+        memories = [
+            {"memory": "User's elder brother's name is Gaurav"},
+            {"memory": "User's sister's name is Pooja"},
+        ]
+        self.assertEqual(recall_relationship_name("मेरे बड़े भाई का नाम क्या है?", memories), "Gaurav")
+        self.assertEqual(recall_relationship_name("what is my sister's name?", memories), "Pooja")
+        self.assertIsNone(recall_relationship_name("मेरे छोटे भाई का नाम क्या है?", memories))
+
 class AutomaticMemoryExtractionTests(unittest.IsolatedAsyncioTestCase):
     async def test_returns_empty_for_casual_chat_when_model_says_no_memory(self):
         ai = AsyncMock(return_value={"reply": '{"memories":[]}', "fallback": False})

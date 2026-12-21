@@ -64,6 +64,57 @@ def extract_explicit_relation(message: str) -> tuple[str, str, str] | None:
                 return ("मैं", relation, name)
     return None
 
+_RELATION_NAME_RULES = (
+    ("elder brother", r"(?:मेरे\s+बड़े\s+भाई\s+का\s+नाम|my\s+(?:elder|older)\s+brother['’]s\s+name\s+is)", r"(?:मेरे\s+बड़े\s+भाई\s+का\s+नाम\s+क्या\s+है|what\s+is\s+my\s+(?:elder|older)\s+brother['’]s\s+name)"),
+    ("younger brother", r"(?:मेरे\s+छोटे\s+भाई\s+का\s+नाम|my\s+younger\s+brother['’]s\s+name\s+is)", r"(?:मेरे\s+छोटे\s+भाई\s+का\s+नाम\s+क्या\s+है|what\s+is\s+my\s+younger\s+brother['’]s\s+name)"),
+    ("sister", r"(?:मेरी\s+बहन\s+का\s+नाम|my\s+sister['’]s\s+name\s+is)", r"(?:मेरी\s+बहन\s+का\s+नाम\s+क्या\s+है|what\s+is\s+my\s+sister['’]s\s+name)"),
+    ("father", r"(?:मेरे\s+(?:पापा|पिताजी|पिता|पिताजी)\s+का\s+नाम|my\s+(?:father|dad|papa)['’]s\s+name\s+is)", r"(?:मेरे\s+(?:पापा|पिताजी|पिता)\s+का\s+नाम\s+क्या\s+है|what\s+is\s+my\s+(?:father|dad|papa)['’]s\s+name)"),
+    ("mother", r"(?:मेरी\s+(?:मम्मी|माँ|माता)\s+का\s+नाम|my\s+(?:mother|mom|mum|mummy)['’]s\s+name\s+is)", r"(?:मेरी\s+(?:मम्मी|माँ|माता)\s+का\s+नाम\s+क्या\s+है|what\s+is\s+my\s+(?:mother|mom|mum|mummy)['’]s\s+name)"),
+    ("friend", r"(?:मेरे\s+दोस्त\s+का\s+नाम|my\s+friend['’]s\s+name\s+is)", r"(?:मेरे\s+दोस्त\s+का\s+नाम\s+क्या\s+है|what\s+is\s+my\s+friend['’]s\s+name)"),
+)
+
+
+def extract_relationship_name(message: str) -> tuple[str, str] | None:
+    """Extract an explicitly stated name for a supported family/friend relationship."""
+    value = str(message or "").strip()
+    if not value or "?" in value or "？" in value or re.search(r"\b(?:what|who)\b|क्या\s+है", value, re.I):
+        return None
+    for relation, statement_prefix, _ in _RELATION_NAME_RULES:
+        match = re.fullmatch(statement_prefix + r"\s+(.+?)(?:\s+है)?[.!। ]*", value, re.I)
+        if not match:
+            continue
+        name = re.sub(r"\s+", " ", match.group(1)).strip(" '“”‘’,.!?।")
+        if not (1 < len(name) <= 80) or len(name.split()) > 4:
+            return None
+        if re.search(r"[\d@:/]|https?://", name, re.I):
+            return None
+        if not all(char.isalpha() or unicodedata.category(char).startswith("M") or char.isspace() or char in ".-'’" for char in name):
+            return None
+        return relation, name
+    return None
+
+
+def recall_relationship_name(message: str, memories: list[dict[str, Any]]) -> str | None:
+    """Return a relationship name only when the exact relationship is asked and stored."""
+    value = str(message or "").strip()
+    for relation, _, question_pattern in _RELATION_NAME_RULES:
+        if not re.fullmatch(question_pattern + r"[?？.!। ]*", value, re.I):
+            continue
+        stored_pattern = re.compile(
+            r"^User's\s+" + re.escape(relation) + r"\s+name\s+is\s+(.+?)\s*$",
+            re.I,
+        )
+        for item in memories if isinstance(memories, list) else []:
+            if not isinstance(item, dict):
+                continue
+            match = stored_pattern.fullmatch(str(item.get("memory") or "").strip())
+            if match:
+                name = match.group(1).strip(" '“”‘’,.!?।")
+                if 1 < len(name) <= 80:
+                    return name
+    return None
+
+
 def extract_user_name(message: str) -> str | None:
     """Extract a plainly stated first-person name; never infer a name from questions."""
     value = str(message or "").strip()

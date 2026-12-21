@@ -51,6 +51,14 @@ class ExplicitMemorySaveIntentTests(unittest.TestCase):
         self.assertIn("आपका नाम [name] है।", source)
         self.assertIn("Do not repeat a save confirmation when answering a name question", source)
 
+    def test_relationship_name_save_and_recall_are_wired(self):
+        from pathlib import Path
+        source = Path(__file__).with_name("main.py").read_text(encoding="utf-8")
+        self.assertIn("stated_relationship = extract_relationship_name(msg)", source)
+        self.assertIn("recall_relationship_name(msg, persistent_memories)", source)
+        self.assertIn('"provider": "memory"', source)
+        self.assertIn('"memory_recalled": True', source)
+
     def test_chat_name_save_and_context_are_wired(self):
         from pathlib import Path
         source = Path(__file__).with_name("main.py").read_text(encoding="utf-8")
