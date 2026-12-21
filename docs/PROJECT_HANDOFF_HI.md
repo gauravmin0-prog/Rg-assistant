@@ -927,3 +927,13 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - Latest branch HEAD at this handoff update: 3c0b68bf01338d379658617ec86627039d8562ca. The latest commit 3c0b68bf only hardens unique test-account email generation; backend runtime code is the deployed a18ae411 commit.
 - Automated CI and Staging service verification are PASS. Physical Android phone retest of "Mere notes dikhao", "Meri miting kab h", and unknown-name greeting is still required.
 - All work remains on feature/rg-smart-auto-memory; main, Production, secrets/API keys, and ALLOW_PAID_API=false remain untouched.
+
+### Phase 06 follow-up — Meeting note search response mapping fix (2026-12-21)
+- Live phone report: "Meri miting kab h" triggered Notes search, but response mapping fell through to the generic "आपका काम अपडेट कर दिया गया है।" message.
+- Root cause: the account-tool response handler only entered the list formatter for action="list"; action="search" skipped the saved-items rendering branch and fell into the generic update response.
+- Fix: account-tool response handler now routes both "list" and "search" through the saved-item response formatter; search results are filtered and rendered as "आपके सेव नोट के अनुसार:" with the actual saved title/body. Reminder search uses its own saved-reminder wording.
+- Added pure formatter helper in backend/tools/registry.py and regression coverage in backend/test_tools.py for "Meri miting kab h", "1. Meri miting kab h", and "meri meeting kab hai", asserting actual saved Hindi note body is returned and generic update wording is absent.
+- Commits: 39623b47 (formatter), 73545d69 (handler mapping), e0b9f02b (regression tests).
+- Local/backend unit test job for workflow 50758948997: PASS. Policy CI workflow 50758948976: PASS.
+- Staging deployment dep-dcke23qi4fis73857ao0 is still updating at the time of this handoff note; staging account E2E and account-tools jobs failed during the overlapping deployment window. Their logs show transient/partial API responses (E2E JSON parse error; account-tools calculator request returned empty response), not failures in the new formatter. Rerun these staging jobs only after the latest deployment is LIVE.
+- Strict guardrails retained: work only on feature/rg-smart-auto-memory; no main/Production changes; ALLOW_PAID_API=false and secrets untouched. Physical phone retest remains required after deployment is LIVE.
