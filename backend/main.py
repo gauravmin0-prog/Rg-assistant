@@ -932,8 +932,8 @@ async def google_callback(code: str = "", state: str = "", error: str = ""):
     if not code or not state:
         raise HTTPException(400, "Google OAuth callback is missing required parameters.")
     try:
-        owner_id = google_integrations.read_state(state)
-        await google_integrations.exchange_code(code, owner_id)
+        owner_id, code_verifier = google_integrations.read_state(state)
+        await google_integrations.exchange_code(code, owner_id, code_verifier)
     except OAuthStateError:
         raise HTTPException(400, "Google OAuth state is invalid or expired.")
     except IntegrationNotConfigured as exc:
