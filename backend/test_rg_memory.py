@@ -107,7 +107,7 @@ class AutomaticMemorySafetyTests(unittest.TestCase):
 class AutomaticMemoryExtractionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_name_question_without_question_mark_never_calls_ai_memory_extractor(self):
-        ai = AsyncMock(return_value={"reply": "{\\"memories\\":[{\\"memory\\":\\"User's name is क्या\\",\\"category\\":\\"user\\"}]}", "fallback": False})
+        ai = AsyncMock(return_value={"reply": """{"memories":[{"memory":"User's name is क्या","category":"user"}]}""", "fallback": False})
         result = await extract_memory_candidates("मेरा नाम क्या है", [], ai)
         self.assertEqual(result, [])
         ai.assert_not_awaited()
