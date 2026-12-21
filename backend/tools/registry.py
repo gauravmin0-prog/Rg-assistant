@@ -92,6 +92,8 @@ def list_tools() -> list[dict]:
         ("wikipedia", "Free Wikipedia quick lookup with source links", "free-web", False, "Tool: Wikipedia"),
         ("notes", "Account-scoped personal notes stored in Cloudflare D1", "account-d1", True, "Tool: Notes"),
         ("reminders", "Account-scoped reminders and to-do items stored in Cloudflare D1", "account-d1", True, "Tool: Reminders & To-do"),
+        ("gmail", "Google Gmail inbox read and reply draft creation", "oauth-google", False, "Tool: Gmail"),
+        ("google_calendar", "Google Calendar event read and confirmed event creation", "oauth-google", True, "Tool: Google Calendar"),
     ]
     return [{"id": key, "name": name, "mode": mode, "enabled": _enabled(key),
              "requires_confirmation": confirm, "label": label}
