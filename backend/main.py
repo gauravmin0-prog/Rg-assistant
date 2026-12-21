@@ -11,7 +11,7 @@ from pydantic import BaseModel
 try:
     from .dharmik_kb import lookup_dharmik_answer
     from .universal_qa import init_auto_cache, lookup_auto_cache, save_auto_cache, normalize_universal_question, is_public_cache_eligible
-    from .ai_router import get_ai_response, provider_status
+    from .ai_router import get_ai_response, provider_status, ALLOW_PAID_API
     from .rg_skills import select_skills, public_skill_catalog
     from .rg_workflows import build_workflow
     from .tools.registry import execute_tool, list_tools, detect_tool_request
@@ -19,7 +19,7 @@ try:
 except ImportError:
     from dharmik_kb import lookup_dharmik_answer
     from universal_qa import init_auto_cache, lookup_auto_cache, save_auto_cache, normalize_universal_question, is_public_cache_eligible
-    from ai_router import get_ai_response, provider_status
+    from ai_router import get_ai_response, provider_status, ALLOW_PAID_API
     from rg_skills import select_skills, public_skill_catalog
     from rg_workflows import build_workflow
     from tools.registry import execute_tool, list_tools, detect_tool_request
@@ -596,6 +596,8 @@ def needs_live_search(query: str) -> bool:
 
 
 async def tavily_search(query: str) -> str:
+    if not ALLOW_PAID_API:
+        return "LIVE SEARCH STATUS: paid web-search provider is disabled by ALLOW_PAID_API=false; use registered free lookup tools only."
     key = os.getenv("TAVILY_API_KEY", "").strip()
     if not key:
         return "LIVE SEARCH STATUS: unavailable because TAVILY_API_KEY is not configured."
