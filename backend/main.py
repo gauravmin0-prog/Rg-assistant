@@ -1127,7 +1127,10 @@ async def chat(body: ChatIn, request: Request):
             'knowledge_id': dharmik_match["id"],
             'token_usage': {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0},
         }
-    auto_cached_reply = await cloudflare_auto_cache_request("GET", msg)
+    tool_request = detect_tool_request(msg)
+    scientific_tool_request = bool(re.fullmatch(r"\s*(?:calculate\s+)?(?:sqrt|sin|cos|tan|asin|acos|atan|log|log10|ln|exp|abs|round|floor|ceil|factorial)\s*\(.*\)\s*", msg, re.I))
+    # Dynamic date/time and live lookup results must never be served from global Auto-Cache.
+    auto_cached_reply = None if tool_request or scientific_tool_request else await cloudflare_auto_cache_request("GET", msg)
     if auto_cached_reply:
         with closing(sqlite3.connect(DB)) as cache_con:
             cache_con.execute('INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)', ('user', msg, now_ts, body.session_id))
@@ -1143,8 +1146,7 @@ async def chat(body: ChatIn, request: Request):
             "token_usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
         }
     # Phase 06 deterministic free-first tools. No model/provider call is needed.
-    tool_request = detect_tool_request(msg)
-    scientific = re.fullmatch(r"\s*(?:calculate\s+)?(?:sqrt|sin|cos|tan|asin|acos|atan|log|log10|ln|exp|abs|round|floor|ceil|factorial)\s*\(.*\)\s*", msg, re.I)
+    scientific = scientific_tool_request
     if scientific:
         try:
             tool_result = await execute_tool("calculator", {"expression": msg})
