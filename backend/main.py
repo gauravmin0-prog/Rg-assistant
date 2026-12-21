@@ -1613,9 +1613,6 @@ Reply in simple Hindi/Hinglish. Answer the exact question first; be concise but 
     ai_result = await get_ai_response(model_messages, preferred_provider=preferred_provider)
     reply = ai_result["reply"]
     reply = sanitize_reply_placeholders(reply)
-    # Never expose unresolved prompt/template placeholders to the user.
-    reply = re.sub(r"\[(?:user_name|name|username)\]", "", str(reply), flags=re.I)
-    reply = re.sub(r"\s+([,।!?])", r"\1", reply)
     response_mood = classify_conversation_context(msg)
     if ai_result.get("fallback"):
         try:
@@ -1646,7 +1643,7 @@ Reply in simple Hindi/Hinglish. Answer the exact question first; be concise but 
     )
     print(f"RG Free Router selected provider: {ai_result['provider']}", flush=True)
 
-    reply = clean_user_visible_reply(reply)
+    reply = sanitize_reply_placeholders(clean_user_visible_reply(reply))
     # Learn only stable public answers produced by an approved free provider.
     # Never cache personal context, private/memory operations, skills, or live-search results.
     auto_cache_saved = False
