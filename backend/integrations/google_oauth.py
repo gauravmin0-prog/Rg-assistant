@@ -167,11 +167,11 @@ class GoogleOAuthService:
             return "\n\n".join(x.strip() for x in plain if x.strip())[:20000]
         if html:
             import re
-            value = re.sub(r"(?is)<(script|style).*?>.*?</\\1>", " ", "\n".join(html))
+            value = re.sub(r"(?is)<(script|style).*?>.*?</\1>", " ", "\n".join(html))
             value = re.sub(r"(?s)<[^>]+>", " ", value)
             value = re.sub(r"&nbsp;", " ", value, flags=re.I)
             value = re.sub(r"&amp;", "&", value)
-            return re.sub(r"\\s+", " ", value).strip()[:20000]
+            return re.sub(r"\s+", " ", value).strip()[:20000]
         return ""
 
     async def get_message(self, *, owner_id: str, message_id: str) -> dict:
