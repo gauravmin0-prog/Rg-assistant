@@ -1156,6 +1156,7 @@ async def chat(body: ChatIn, request: Request):
         tool_id = "calculator"
     elif tool_request:
         tool_id, tool_args = tool_request
+        tool_result = {}
         try:
             tool_result = await execute_tool(tool_id, tool_args)
             if tool_id == "datetime":
@@ -1175,7 +1176,8 @@ async def chat(body: ChatIn, request: Request):
                 ) if items else "Wikipedia पर इस विषय के लिए कोई परिणाम नहीं मिला।"
         except Exception as exc:
             tool_reply = "मुफ़्त जानकारी सेवा अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें।"
-            print("RG free tool error:", type(exc).__name__, flush=True)
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            print("RG free tool error:", type(exc).__name__, "status=" + str(status or "n/a"), flush=True)
     else:
         tool_id = None
     if tool_id:
