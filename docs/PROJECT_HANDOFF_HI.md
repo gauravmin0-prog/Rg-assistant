@@ -946,3 +946,12 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - Commit: `a9754e39` — Fix fallback import for saved-note response formatter.
 - Automated CI and fresh deployment verification are pending for this commit; do not claim the live phone retest is fixed until the latest deployment is LIVE and "Meri miting kab h" returns the saved note body.
 - Guardrails: only `feature/rg-smart-auto-memory`; no main/Production changes; no paid API, key, secret, or `ALLOW_PAID_API=false` changes.
+
+### Verification completion — Notes meeting recall fallback fix (2026-12-21)
+- User confirmed the latest live phone retest is PASS after deployment commit `a9754e3960a53b489795940de924286309168dcf`.
+- Expected behavior: Hinglish meeting query such as `Meri miting kab h` routes to `RG Local • Tool: Notes` and returns the matching saved note content rather than the generic update acknowledgement or unavailable-tool fallback.
+- Render Staging deployment `dep-dcke3t67bikc73822lhg` for `a9754e39`: LIVE.
+- Backend workflow run `50759536542`: all 6/6 jobs PASS — backend-tests, staging-memory-crud, staging-auto-cache-d1, staging-account-e2e, staging-account-tools, staging-identity-security.
+- Policy workflow run `50759536608`: policy-tests PASS.
+- Commits: `a9754e39` fallback import fix; `d95a839a` documented root cause and initial pending verification. This entry records completed verification.
+- Guardrails remain unchanged: development branch only; no main/Production changes; `ALLOW_PAID_API=false` remains untouched; no secrets/API keys changed.
