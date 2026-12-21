@@ -706,3 +706,38 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - All changes remain on `feature/rg-smart-auto-memory`.
 - No merge; `main` and Production were not changed or deployed.
 - `ALLOW_PAID_API=false` was not changed.
+
+
+## Phase 06 — Autonomous Agent, Free Tools & Smart Actions (2026-12-21)
+
+### Architecture and safety baseline
+- Added modular tool registry at `backend/tools/registry.py` with tool metadata, enable/disable flags (`RG_TOOL_<ID>_ENABLED`), deterministic dispatch and a future dashboard-friendly catalog.
+- Added `GET /api/tools` and authenticated `POST /api/tools/execute`; tool execution is restricted to registered tool IDs.
+- New tool code makes no paid API calls. Wikipedia lookup uses the public Wikipedia API with explicit source URLs.
+- Calculator uses a restricted Python AST interpreter; no `eval()`, imports, attribute access, arbitrary calls, or unbounded exponentiation.
+- Sensitive deletion endpoints require an explicit `confirmed: true`; note/reminder data is isolated by authenticated account ID, not browser-provided user ID.
+
+### Implemented in the first Phase 06 slice
+1. **IST date/time:** current India date, weekday, time and timezone; date addition and weekday calculation.
+2. **Safe calculator:** basic operators plus scientific functions (sqrt, trig, logarithms, factorial, constants); bounded expression length/tree size/results.
+3. **Free quick lookup:** Hindi/English Wikipedia search, snippets and source URLs. This is a quick-lookup source, not a general web crawler or guaranteed real-time news service.
+4. **Account-scoped Notes:** D1-backed create/list/delete, owner isolation, save read-back verification and mandatory delete confirmation.
+5. **Account-scoped Reminders:** D1-backed create/list/complete/delete, owner isolation, save read-back verification and mandatory delete confirmation.
+
+### Files and commits
+- `backend/tools/__init__.py` — registry exports.
+- `backend/tools/registry.py` — tool definitions, safe math, IST/date utilities, Wikipedia lookup, deterministic intent detection.
+- `backend/test_tools.py` — registry, math safety, date and intent tests.
+- `backend/main.py` — tool imports, authenticated tool execution/catalog endpoints, account notes/reminder proxy endpoints, deterministic chat dispatch for date/time, scientific calculator and Wikipedia lookup.
+- `cloudflare/worker.js` — D1 tables/indexes and authenticated account-scoped notes/reminders routes.
+- `cloudflare/test_account_tools.mjs` — Staging test for note/reminder CRUD, cross-account isolation, delete confirmation and reminder completion.
+- `.github/workflows/rg-backend-tests.yml` — includes tool unit tests, JS syntax check and Staging account-tools test.
+- Commits: `b031ccc`, `d8f8174`, `2745e9d`, `da8bb27`, `dff7a12`, `c0508f3`, `4a2e6af`.
+
+### Important limits / pending verification
+- This is the initial implementation slice; GitHub CI and Render/Cloudflare Staging deployment plus live phone verification are still pending.
+- Reminders are persisted and can be listed/completed, but scheduled push/browser notification delivery is not implemented yet. Do not tell users that RG will proactively notify them until a scheduler/notification channel is added and tested.
+- Notes/reminders currently have authenticated API support; a dedicated user-facing notes/reminders dashboard and natural-language create/list/complete flows are follow-up work in Phase 06.
+- Wikipedia is the only new quick-lookup source in this slice; it does not replace broad live web search and may not contain current prices, weather, scores or breaking news.
+- No destructive tool is exposed through autonomous chat dispatch. Deletion requires an explicit confirmation field at the API boundary.
+- Do not change `ALLOW_PAID_API=false`, `main`, or Production. Do not call Phase 06 complete until all relevant CI jobs, Worker/Render deployments, account-isolation E2E tests and live phone tests pass.
