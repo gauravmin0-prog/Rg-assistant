@@ -39,6 +39,12 @@ class ToolRegistryTests(unittest.TestCase):
         self.assertEqual(detect_tool_request("कल कौन सा दिन होगा")[1]["days"], 1)
         self.assertEqual(detect_tool_request("Wikipedia पर चंद्रयान 3 की जानकारी खोजो")[1]["query"], "चंद्रयान 3")
 
+    def test_reply_placeholder_sanitizer(self):
+        from backend.tools.registry import sanitize_reply_placeholders
+        self.assertEqual(sanitize_reply_placeholders("Arre [user_name] ji"), "Arre  ji")
+        self.assertEqual(sanitize_reply_placeholders("Hello {name}!"), "Hello !")
+        self.assertNotIn("[user_name]", sanitize_reply_placeholders("जी [user_name] जी"))
+
     def test_registry_is_toggleable(self):
         ids = {tool["id"] for tool in list_tools()}
         self.assertTrue({"datetime","calculator","wikipedia"}.issubset(ids))
