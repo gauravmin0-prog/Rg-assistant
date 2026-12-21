@@ -1237,7 +1237,7 @@ async def chat(body: ChatIn, request: Request):
                 else:
                     tool_reply = (f"अभी भारत में {tool_result['date']} है और दिन {tool_result['hindi_day']} है। "
                                   f"समय {tool_result['time']} (IST) है।")
-            else:
+            elif tool_id == "wikipedia":
                 items = tool_result.get("results") or []
                 tool_reply = "Wikipedia पर यह जानकारी मिली:\n\n" + "\n\n".join(
                     f"**{item['title']}**\n{item['snippet']}\nस्रोत: {item['url']}" for item in items
