@@ -40,6 +40,17 @@ class ExplicitMemorySaveIntentTests(unittest.TestCase):
         )
 
 
+    def test_system_prompt_separates_rg_identity_from_saved_user_name(self):
+        from pathlib import Path
+        source = Path(__file__).with_name("main.py").read_text(encoding="utf-8")
+        self.assertIn("Your name is ALWAYS RG", source)
+        self.assertIn("user's saved name belongs ONLY to the user", source)
+        self.assertIn("NEVER treat a user's name as your own", source)
+        self.assertIn("आप मुझे [user_name] कहकर बुला सकती हैं", source)
+        self.assertIn("जी [name] जी, मैंने आपका नाम याद रख लिया है।", source)
+        self.assertIn("आपका नाम [name] है।", source)
+        self.assertIn("Do not repeat a save confirmation when answering a name question", source)
+
     def test_chat_name_save_and_context_are_wired(self):
         from pathlib import Path
         source = Path(__file__).with_name("main.py").read_text(encoding="utf-8")
