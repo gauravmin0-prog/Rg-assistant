@@ -180,20 +180,20 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
         query = re.sub(r"(?i)\s*(?:की\s+जानकारी\s+)?(?:खोजो|खोजिए|बताओ|बताइए|search|find)\s*$", "", query).strip(" :?-")
         query = re.sub(r"(?i)^जानकारी\s+(?:खोजो|खोजिए)\s*", "", query).strip(" :?-")
         return ("wikipedia", {"query":query or text})
-    if re.search(r"(?:मेरे\\s*)?(?:नोट्स|notes)\\s*(?:दिखाओ|बताओ|list|show)|(?:दिखाओ|बताओ)\\s*(?:मेरे\\s*)?(?:नोट्स|notes)", low):
+    if re.search(r"(?:मेरे\s*)?(?:नोट्स|notes)\s*(?:दिखाओ|बताओ|list|show)|(?:दिखाओ|बताओ)\s*(?:मेरे\s*)?(?:नोट्स|notes)", low):
         return "notes", {"action":"list"}
-    if re.search(r"(?:नोट|note)\\s*(?:बनाओ|लिखो|सेव करो|save|add)|(?:save|add)\\s+(?:a\\s+)?note", low):
-        title = re.sub(r"(?i)^.*?(?:नोट|note)\\s*(?:बनाओ|लिखो|सेव करो|save|add)?\\s*", "", text).strip(" :?-")
+    if re.search(r"(?:नोट|note)\s*(?:बनाओ|लिखो|सेव करो|save|add)|(?:save|add)\s+(?:a\s+)?note", low):
+        title = re.sub(r"(?i)^.*?(?:नोट|note)\s*(?:बनाओ|लिखो|सेव करो|save|add)?\s*", "", text).strip(" :?-")
         return "notes", {"action":"create","title":(title or "नया नोट")[:160],"body":""}
-    if re.search(r"(?:मेरे\\s*)?(?:रिमाइंडर|reminders|todo|to-do|काम)\\s*(?:दिखाओ|बताओ|list|show)|(?:दिखाओ|बताओ)\\s*(?:मेरे\\s*)?(?:रिमाइंडर|reminders|काम)", low):
+    if re.search(r"(?:मेरे\s*)?(?:रिमाइंडर|reminders|todo|to-do|काम)\s*(?:दिखाओ|बताओ|list|show)|(?:दिखाओ|बताओ)\s*(?:मेरे\s*)?(?:रिमाइंडर|reminders|काम)", low):
         return "reminders", {"action":"list"}
-    if re.search(r"(?:रिमाइंडर|reminder|याद\\s*दिलाना|याद\\s*दिला देना|to-?do)\\s*(?:लगाओ|बनाओ|सेट करो|add|create|set)?", low):
-        title = re.sub(r"(?i)^.*?(?:रिमाइंडर|reminder|याद\\s*दिलाना|याद\\s*दिला देना|to-?do)\\s*(?:लगाओ|बनाओ|सेट करो|add|create|set)?\\s*", "", text).strip(" :?-")
+    if re.search(r"(?:रिमाइंडर|reminder|याद\s*दिलाना|याद\s*दिला देना|to-?do)\s*(?:लगाओ|बनाओ|सेट करो|add|create|set)?", low):
+        title = re.sub(r"(?i)^.*?(?:रिमाइंडर|reminder|याद\s*दिलाना|याद\s*दिला देना|to-?do)\s*(?:लगाओ|बनाओ|सेट करो|add|create|set)?\s*", "", text).strip(" :?-")
         return "reminders", {"action":"create","title":(title or text)[:160],"due_at":None,"notes":""}
-    if re.search(r"(?:नोट|note|रिमाइंडर|reminder)\\s*(?:हटाओ|डिलीट|delete|remove)", low):
+    if re.search(r"(?:नोट|note|रिमाइंडर|reminder)\s*(?:हटाओ|डिलीट|delete|remove)", low):
         match = re.search(r"([0-9a-f-]{20,})", text, re.I)
         target = "reminders" if re.search(r"रिमाइंडर|reminder", low) else "notes"
-        confirmed = bool(re.search(r"(?:^|\\s)(?:हाँ|हां|yes|confirm|पुष्टि)(?:[,:\\s]|$)", low))
+        confirmed = bool(re.search(r"(?:^|\s)(?:हाँ|हां|yes|confirm|पुष्टि)(?:[,:\s]|$)", low))
         return target, {"action":"delete","id":match.group(1) if match else "", "confirmed":confirmed}
     return None
 
