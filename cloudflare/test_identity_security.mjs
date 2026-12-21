@@ -93,20 +93,44 @@ async function apiGetGraph(cookie, query = "") {
 }
 
 const [accountA, accountB] = await Promise.all([register("a"), register("b")]);
+const ownerA = ownerHash(`rg-account-${accountA.id}`);
+const ownerB = ownerHash(`rg-account-${accountB.id}`);
+const chatSession = `rg-ci-chat-${run}-${attempt}`;
+const chatUserId = `rg-account-${accountA.id}`;
 
 console.log("TEST 0b/5 authenticated /api/chat passes usage gate and returns a free-provider reply");
 const liveChat = await apiPost("/api/chat", accountA.cookie, {
   message: `For unique staging probe ${run}-${attempt}, explain in one short sentence what causes a rainbow.`,
-  session_id: `rg-ci-chat-${run}-${attempt}`,
-  user_id: accountA.id
+  session_id: chatSession,
+  user_id: chatUserId
 });
 assert.equal(liveChat.status, 200, `authenticated /api/chat: ${JSON.stringify(liveChat.body)}`);
 assert.equal(typeof liveChat.body.reply, "string");
 assert.ok(liveChat.body.reply.trim().length > 0, "AI reply must be non-empty");
 assert.ok(["groq", "gemini", "local"].includes(liveChat.body.provider), `expected a real free-first provider (Groq/Gemini/local fallback), got ${liveChat.body.provider}`);
 console.log(`PASS: authenticated /api/chat returned a real ${liveChat.body.provider} reply after usage reservation`);
-const ownerA = ownerHash(`rg-account-${accountA.id}`);
-const ownerB = ownerHash(`rg-account-${accountB.id}`);
+
+console.log("TEST 0c/5 name stop-list, name upsert/overwrite, and family-name recall");
+const nameOne = await apiPost("/api/chat", accountA.cookie, { message: "मेरा नाम बंदना है", session_id: chatSession, user_id: chatUserId });
+assert.equal(nameOne.status, 200, `first name save: ${JSON.stringify(nameOne.body)}`);
+const nameTwo = await apiPost("/api/chat", accountA.cookie, { message: "मेरा नाम वंदना कंवर है", session_id: chatSession, user_id: chatUserId });
+assert.equal(nameTwo.status, 200, `name overwrite: ${JSON.stringify(nameTwo.body)}`);
+const nameRecall = await apiPost("/api/chat", accountA.cookie, { message: "मेरा नाम क्या है", session_id: chatSession, user_id: chatUserId });
+assert.equal(nameRecall.status, 200, `name recall: ${JSON.stringify(nameRecall.body)}`);
+assert.match(nameRecall.body.reply || "", /वंदना कंवर/);
+assert.doesNotMatch(nameRecall.body.reply || "", /क्या/);
+const brotherSave = await apiPost("/api/chat", accountA.cookie, { message: "मेरे बड़े भाई का नाम गौरव है", session_id: chatSession, user_id: chatUserId });
+assert.equal(brotherSave.status, 200, `elder brother save: ${JSON.stringify(brotherSave.body)}`);
+const brotherRecall = await apiPost("/api/chat", accountA.cookie, { message: "मेरे बड़े भाई का नाम क्या है", session_id: chatSession, user_id: chatUserId });
+assert.equal(brotherRecall.status, 200, `elder brother recall: ${JSON.stringify(brotherRecall.body)}`);
+assert.match(brotherRecall.body.reply || "", /गौरव/);
+const storedNames = await workerCall("/memory", ownerA);
+assert.equal(storedNames.status, 200);
+const nameRecords = storedNames.body.memories.filter(item => /^User's name is /i.test(item.memory || ""));
+assert.equal(nameRecords.length, 1, "account must contain exactly one canonical user-name memory");
+assert.equal(nameRecords[0].memory, "User's name is वंदना कंवर");
+console.log("PASS: question-word query did not save; name overwrite kept one latest record; elder-brother name recalled");
+
 
 console.log("TEST 0/5 usage meter route and D1 schema initialization");
 const usage = await workerCall("/usage/reserve", ownerA, "POST", {});
