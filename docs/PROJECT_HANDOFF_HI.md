@@ -1005,3 +1005,11 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - Backend CI run `50855762409` was queued at the last check. Do not mark the regression tests PASS until this run completes and its staging identity-security job is green.
 - Follow-up live request verification is still required using the private Staging service key; never expose or commit the key. A successful route response is expected to be 400 for deliberately malformed email, 429 if rate-limited, 503 if Resend config is absent, or 200 for a valid request; the key guard must reject missing/incorrect keys and protected routes must continue to require a session.
 - Guardrails: no `main` or Production changes; no secret values changed; no change to `ALLOW_PAID_API=false`.
+
+
+### CI result addendum — 2026-12-21 (run 50855762409)
+- Backend unit tests: PASS. Staging account E2E: PASS. Staging account tools: PASS.
+- Staging identity-security job: FAIL before the newly added password-reset assertions completed; existing authenticated Worker call received HTTP 401 at the earlier name/identity test. Staging memory CRUD and D1 Auto-Cache jobs also received HTTP 401 `{"error":"Unauthorized"}` from the Worker service-key guard.
+- This indicates the GitHub Actions repository secret `RG_MEMORY_API_KEY` used by CI does not match the currently deployed Worker `RG_MEMORY_API_KEY` binding (or the CI secret is otherwise stale). It is separate from the account-session guard and is not fixed by changing route order. No secret values were read, printed, or changed.
+- The new regression test is committed but cannot yet be marked PASS until the Staging service-key value is synchronized with the GitHub Actions repository secret and the identity-security workflow is rerun.
+- The Worker upload itself succeeded and the new version is deployed at 100%; main/Production remain untouched.
