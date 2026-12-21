@@ -54,7 +54,10 @@ def _safe_math(expression: str):
     if not re.fullmatch(r"[0-9A-Za-z_+*/().,%\s-]+", expr):
         raise ValueError("Unsupported character in expression")
     expr = expr.replace("%", "/100")
-    tree = ast.parse(expr, mode="eval")
+    try:
+        tree = ast.parse(expr, mode="eval")
+    except (SyntaxError, ValueError, MemoryError) as exc:
+        raise ValueError("Invalid math expression") from exc
     if sum(1 for _ in ast.walk(tree)) > 80:
         raise ValueError("Expression is too complex")
 
@@ -84,9 +87,12 @@ def _safe_math(expression: str):
             return _FUNCTIONS[node.func.id](*args)
         raise ValueError("Unsupported expression")
 
-    value = visit(tree)
-    if isinstance(value, complex) or not math.isfinite(float(value)) or abs(value) > MAX_RESULT:
-        raise ValueError("Invalid or oversized result")
+    try:
+        value = visit(tree)
+        if isinstance(value, complex) or not math.isfinite(float(value)) or abs(value) > MAX_RESULT:
+            raise ValueError("Invalid or oversized result")
+    except (ArithmeticError, TypeError, OverflowError) as exc:
+        raise ValueError("Math expression is outside supported limits") from exc
     return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
