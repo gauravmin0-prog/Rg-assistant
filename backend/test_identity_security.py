@@ -58,3 +58,21 @@ class IdentitySessionSecurityTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PasswordResetProxyTests(unittest.IsolatedAsyncioTestCase):
+    async def test_password_reset_request_is_forwarded_without_session(self):
+        from starlette.requests import Request
+        request = Request({"type":"http","method":"POST","path":"/api/auth/password-reset/request","headers":[(b"origin",b"https://rg-assistant-web-staging.onrender.com")]})
+        body = main.PasswordResetRequestIn(email="gauravmin0@gmail.com")
+        expected = {"ok":True,"message":"If account exists, reset link sent"}
+        with patch.object(main,"_account_worker",new=AsyncMock(return_value=expected)) as worker:
+            result = await main.account_password_reset_request(body,request)
+        worker.assert_awaited_once_with("/account/password-reset/request","POST",payload={"email":"gauravmin0@gmail.com"})
+        self.assertEqual(result,expected)
+
+    async def test_password_reset_confirm_requires_strong_password_and_token(self):
+        from starlette.requests import Request
+        request = Request({"type":"http","method":"POST","path":"/api/auth/password-reset/confirm","headers":[(b"origin",b"https://rg-assistant-web-staging.onrender.com")]})
+        with self.assertRaises(HTTPException):
+            await main.account_password_reset_confirm(main.PasswordResetConfirmIn(token="bad",password="short"),request)
