@@ -74,6 +74,15 @@ class ToolRegistryTests(unittest.TestCase):
         second = detect_tool_request("हाँ, पुष्टि नोट हटाओ " + item_id)
         self.assertTrue(second[1]["confirmed"])
 
+    def test_reminder_delete_and_complete_intents(self):
+        item_id = "12345678-1234-1234-1234-123456789012"
+        delete = detect_tool_request("रिमाइंडर हटाओ " + item_id)
+        self.assertEqual(delete[0], "reminders")
+        self.assertEqual(delete[1]["action"], "delete")
+        complete = detect_tool_request("रिमाइंडर पूरा करो " + item_id)
+        self.assertEqual(complete[1]["action"], "complete")
+        self.assertEqual(complete[1]["id"], item_id)
+
     def test_tomorrow_date_intent(self):
         result = detect_tool_request("कल क्या date है")
         self.assertEqual(result[0], "datetime")
