@@ -165,8 +165,10 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
     if re.search(r"(कल\s*(कौन.?सा\s*दिन|की\s*तारीख)|परसों\s*(कौन.?सा\s*दिन|की\s*तारीख))", low):
         offset = 2 if "परसों" in low else 1
         return "datetime", {"action":"add_days","days":offset}
-    if re.search(r"(search\s+(?:the\s+)?web|विकिपीडिया|wikipedia|quick\s+info|जानकारी\s+खोज|सर्च\s+करो)", low):
-        query = re.sub(r"(?i)^(?:.*?(?:विकिपीडिया|wikipedia|search(?:\s+the)?\s+web|quick\s+info|जानकारी\s+खोज|सर्च\s+करो)\s*)", "", text).strip(" :?-")
+    if re.search(r"(search\\s+(?:the\\s+)?web|विकिपीडिया|wikipedia|quick\\s+info|जानकारी\\s+खोज|सर्च\\s+करो)", low):
+        query = re.sub(r"(?i)^.*?(?:विकिपीडिया|wikipedia)\\s*(?:पर|में)?\\s*", "", text).strip(" :?-")
+        query = re.sub(r"(?i)\\s*(?:की\\s+जानकारी\\s+)?(?:खोजो|खोजिए|बताओ|बताइए|search|find)\\s*$", "", query).strip(" :?-")
+        query = re.sub(r"(?i)^जानकारी\\s+(?:खोजो|खोजिए)\\s*", "", query).strip(" :?-")
         return ("wikipedia", {"query":query or text})
     return None
 
