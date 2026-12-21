@@ -57,6 +57,15 @@ class ToolRegistryTests(unittest.TestCase):
         self.assertEqual(reminder[1]["action"], "create")
         self.assertEqual(detect_tool_request("मेरे रिमाइंडर दिखाओ"), ("reminders", {"action": "list"}))
 
+    def test_reminder_understands_tomorrow_due_date(self):
+        from datetime import datetime, timedelta
+        from zoneinfo import ZoneInfo
+        result = detect_tool_request("कल रिमाइंडर लगाओ बिजली का बिल भरना")
+        expected = (datetime.now(ZoneInfo("Asia/Kolkata")).date() + timedelta(days=1)).isoformat()
+        self.assertEqual(result[0], "reminders")
+        self.assertEqual(result[1]["due_at"], expected)
+        self.assertIn("बिजली का बिल भरना", result[1]["title"])
+
     def test_delete_intent_requires_explicit_second_confirmation(self):
         item_id = "12345678-1234-1234-1234-123456789012"
         first = detect_tool_request("नोट हटाओ " + item_id)
