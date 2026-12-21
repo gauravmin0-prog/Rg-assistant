@@ -16,7 +16,7 @@ async function register(suffix) {
 const [cookieA,cookieB]=await Promise.all([register("a"),register("b")]);
 const catalog=await request("/api/tools");
 const ids=(catalog.data.tools||[]).filter(x=>x.enabled).map(x=>x.id);
-if(catalog.status!==200 || !["datetime","calculator","wikipedia"].every(x=>ids.includes(x)) || catalog.data.paid_api_allowed!==false)
+if(catalog.status!==200 || !["datetime","calculator","wikipedia","notes","reminders"].every(x=>ids.includes(x)) || catalog.data.paid_api_allowed!==false)
   throw new Error("free tool catalog mismatch: "+JSON.stringify(catalog.data));
 const clock=await request("/api/tools/execute","POST",cookieA,{tool_id:"datetime",arguments:{action:"now"}});
 if(clock.status!==200 || clock.data.result?.timezone!=="Asia/Kolkata") throw new Error("IST tool failed: "+JSON.stringify(clock.data));
@@ -28,6 +28,22 @@ if(chatDate.status!==200 || chatDate.data.tool!=="datetime" || !chatDate.data.re
 const chatMath=await request("/api/chat","POST",cookieA,{message:"sqrt(81)",session_id:"phase06-ci",user_id:"phase06-ci-user"});
 if(chatMath.status!==200 || chatMath.data.tool!=="calculator" || !chatMath.data.reply?.includes("9"))
   throw new Error("chat scientific dispatch failed: "+chatMath.status+" "+JSON.stringify(chatMath.data));
+const toolNote=await request("/api/tools/execute","POST",cookieA,{tool_id:"notes",arguments:{action:"create",title:"Phase06 registry note",body:"saved through tool registry"}});
+if(toolNote.status!==200 || toolNote.data.label!=="Tool: Notes" || !toolNote.data.result?.note?.id) throw new Error("notes registry action failed: "+JSON.stringify(toolNote.data));
+const toolNoteList=await request("/api/tools/execute","POST",cookieA,{tool_id:"notes",arguments:{action:"list"}});
+if(toolNoteList.status!==200 || !toolNoteList.data.result?.notes?.some(x=>x.id===toolNote.data.result.note.id)) throw new Error("notes registry list failed");
+const toolNoteDenied=await request("/api/tools/execute","POST",cookieA,{tool_id:"notes",arguments:{action:"delete",id:toolNote.data.result.note.id,confirmed:false}});
+if(toolNoteDenied.status!==409) throw new Error("notes registry delete confirmation missing");
+const toolNoteRemoved=await request("/api/tools/execute","POST",cookieA,{tool_id:"notes",arguments:{action:"delete",id:toolNote.data.result.note.id,confirmed:true}});
+if(toolNoteRemoved.status!==200 || toolNoteRemoved.data.result?.deleted!==true) throw new Error("confirmed notes registry delete failed");
+const toolReminder=await request("/api/tools/execute","POST",cookieA,{tool_id:"reminders",arguments:{action:"create",title:"Phase06 registry reminder",due_at:"2026-12-25",notes:"tool registry"}});
+if(toolReminder.status!==200 || toolReminder.data.label!=="Tool: Reminders & To-do" || !toolReminder.data.result?.reminder?.id) throw new Error("reminders registry create failed: "+JSON.stringify(toolReminder.data));
+const toolReminderDone=await request("/api/tools/execute","POST",cookieA,{tool_id:"reminders",arguments:{action:"complete",id:toolReminder.data.result.reminder.id}});
+if(toolReminderDone.status!==200 || toolReminderDone.data.result?.completed!==true) throw new Error("reminders registry complete failed");
+const toolReminderDeleteDenied=await request("/api/tools/execute","POST",cookieA,{tool_id:"reminders",arguments:{action:"delete",id:toolReminder.data.result.reminder.id,confirmed:false}});
+if(toolReminderDeleteDenied.status!==409) throw new Error("reminders registry delete confirmation missing");
+const toolReminderRemoved=await request("/api/tools/execute","POST",cookieA,{tool_id:"reminders",arguments:{action:"delete",id:toolReminder.data.result.reminder.id,confirmed:true}});
+if(toolReminderRemoved.status!==200 || toolReminderRemoved.data.result?.deleted!==true) throw new Error("confirmed reminders registry delete failed");
 const note=await request("/api/notes","POST",cookieA,{title:"Phase06 private note",body:"owner A only"});
 if(note.status!==200 || note.data.verified!==true) throw new Error("note save failed: "+note.status+" "+JSON.stringify(note.data));
 const notesA=await request("/api/notes","GET",cookieA), notesB=await request("/api/notes","GET",cookieB);
