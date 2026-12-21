@@ -59,6 +59,27 @@ def filter_saved_items(items: list[dict], query: str) -> list[dict]:
     return matches
 
 
+
+def format_saved_items_reply(items: list[dict], tool_id: str = "notes", action: str = "list") -> str:
+    """Render the actual saved note/reminder content for list and search actions."""
+    is_search = action == "search"
+    if not items:
+        return "इससे मिलता-जुलता कोई सेव नोट नहीं मिला।" if is_search else (
+            "अभी कोई आइटम सेव नहीं है।"
+        )
+    lines = []
+    for item in items:
+        title = str(item.get("title") or "(बिना शीर्षक)")
+        body = str(item.get("body") or item.get("notes") or "").strip()
+        lines.append(f"• {title}" + (f" — {body}" if body else ""))
+    if is_search:
+        if tool_id == "reminders":
+            return "आपके सेव रिमाइंडर के अनुसार:\\n" + "\\n".join(lines)
+        return "आपके सेव नोट के अनुसार:\\n" + "\\n".join(lines)
+    heading = "आपके नोट्स" if tool_id == "notes" else "आपके रिमाइंडर / To-do"
+    return heading + ":\\n" + "\\n".join(lines)
+
+
 def _enabled(tool_id: str) -> bool:
     raw = os.getenv("RG_TOOL_" + tool_id.upper() + "_ENABLED", "true").strip().lower()
     return raw in {"1", "true", "yes", "on"}
