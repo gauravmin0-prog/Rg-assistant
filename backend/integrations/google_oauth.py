@@ -38,13 +38,22 @@ class GoogleOAuthService:
             con.execute("""CREATE TABLE IF NOT EXISTS rg_external_tokens (
                 owner_id TEXT NOT NULL, provider TEXT NOT NULL, encrypted_payload BLOB NOT NULL,
                 updated_at INTEGER NOT NULL, PRIMARY KEY(owner_id, provider))""")
+            con.execute("""CREATE TABLE IF NOT EXISTS rg_oauth_states (
+                state_hash TEXT PRIMARY KEY, owner_id TEXT NOT NULL, code_verifier TEXT NOT NULL,
+                created_at INTEGER NOT NULL)""")
             con.commit()
 
     def make_state(self, owner_id: str, now: int | None = None) -> str:
-        _,_,_,secret,_=self._config(); payload=json.dumps({"o":owner_id,"iat":int(now or time.time())},separators=(",",":")).encode()
+        _,_,_,secret,_=self._config(); issued=int(now or time.time())
+        payload=json.dumps({"o":owner_id,"iat":issued},separators=(",",":")).encode()
         body=base64.urlsafe_b64encode(payload).decode().rstrip("=")
         sig=base64.urlsafe_b64encode(hmac.new(secret,body.encode(),hashlib.sha256).digest()).decode().rstrip("=")
-        return body+"."+sig
+        state=body+"."+sig; verifier=base64.urlsafe_b64encode(os.urandom(48)).decode().rstrip("=")
+        self.init_db()
+        with closing(sqlite3.connect(self.db_path)) as con:
+            con.execute("INSERT OR REPLACE INTO rg_oauth_states(state_hash,owner_id,code_verifier,created_at) VALUES(?,?,?,?)",
+                        (hashlib.sha256(state.encode()).hexdigest(),owner_id,verifier,issued)); con.commit()
+        return state
 
     def read_state(self, state: str, now: int | None = None) -> str:
         _,_,_,secret,_=self._config()
@@ -54,14 +63,27 @@ class GoogleOAuthService:
             payload=json.loads(base64.urlsafe_b64decode(body+"="*((4-len(body)%4)%4)))
             age=int(now or time.time())-int(payload["iat"]); owner=str(payload["o"])
             if age < 0 or age > 600 or not owner: raise OAuthStateError("Expired OAuth state")
-            return owner
+            self.init_db()
+            state_hash=hashlib.sha256(state.encode()).hexdigest()
+            with closing(sqlite3.connect(self.db_path)) as con:
+                row=con.execute("SELECT owner_id,code_verifier,created_at FROM rg_oauth_states WHERE state_hash=?",(state_hash,)).fetchone()
+                if not row or row[0] != owner or int(row[2]) != int(payload["iat"]):
+                    raise OAuthStateError("OAuth state was already used or is invalid")
+                con.execute("DELETE FROM rg_oauth_states WHERE state_hash=?",(state_hash,)); con.commit()
+            return owner, row[1]
         except OAuthStateError: raise
         except Exception as exc: raise OAuthStateError("Invalid OAuth state") from exc
 
     def authorization_url(self, owner_id: str) -> str:
         client_id,_,redirect,_,_=self._config()
+        state=self.make_state(owner_id)
+        with closing(sqlite3.connect(self.db_path)) as con:
+            row=con.execute("SELECT code_verifier FROM rg_oauth_states WHERE state_hash=?",(hashlib.sha256(state.encode()).hexdigest(),)).fetchone()
+        verifier=row[0]
+        challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
         params={"client_id":client_id,"redirect_uri":redirect,"response_type":"code","scope":" ".join(SCOPES),
-                "access_type":"offline","prompt":"consent","include_granted_scopes":"true","state":self.make_state(owner_id)}
+                "access_type":"offline","prompt":"consent","include_granted_scopes":"true","state":state,
+                "code_challenge":challenge,"code_challenge_method":"S256"}
         return GOOGLE_AUTH+"?"+urlencode(params)
 
     def save_tokens(self, owner_id: str, tokens: dict, now: int | None = None):
@@ -88,10 +110,10 @@ class GoogleOAuthService:
         with closing(sqlite3.connect(self.db_path)) as con:
             con.execute("DELETE FROM rg_external_tokens WHERE owner_id=? AND provider='google'",(owner_id,)); con.commit()
 
-    async def exchange_code(self, code: str, owner_id: str):
+    async def exchange_code(self, code: str, owner_id: str, code_verifier: str):
         client_id,client_secret,redirect,_,_=self._config()
         async with httpx.AsyncClient(timeout=20) as client:
-            response=await client.post(GOOGLE_TOKEN,data={"code":code,"client_id":client_id,"client_secret":client_secret,"redirect_uri":redirect,"grant_type":"authorization_code"})
+            response=await client.post(GOOGLE_TOKEN,data={"code":code,"client_id":client_id,"client_secret":client_secret,"code_verifier":code_verifier,"redirect_uri":redirect,"grant_type":"authorization_code"})
             response.raise_for_status(); tokens=response.json()
         self.save_tokens(owner_id,tokens); return {"connected":True,"provider":"google"}
 
