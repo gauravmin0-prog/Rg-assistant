@@ -120,16 +120,17 @@ console.log("PASS: /usage/reserve and /usage/cancel create and use rg_usage_mete
 
 console.log("TEST 1/5 two-account cross-account claim rejects Account B");
 const cross = await makeCode(accountA, "cross");
-const crossMemory = `RG_CI_${run}_cross_account_memory`;
-await saveSourceMemory(cross.sourceOwner, crossMemory);
-const graphMarker = `RG_CI_${run}_migrated_graph`;
-const sourceGraph = await saveSourceGraph(cross.sourceOwner, graphMarker);
 const wrongClaim = await apiPost("/api/identity/claim", accountB.cookie, { code: cross.code });
 assert.equal(wrongClaim.status, 403, `Account B must be rejected: ${JSON.stringify(wrongClaim.body)}`);
 console.log("PASS: Account B cannot claim a code issued for Account A");
 
 console.log("TEST 2/5 authorized claim migrates memory and Account B remains isolated");
-const rightClaim = await apiPost("/api/identity/claim", accountA.cookie, { code: cross.code });
+const migration = await makeCode(accountA, "migration");
+const crossMemory = `RG_CI_${run}_cross_account_memory`;
+await saveSourceMemory(migration.sourceOwner, crossMemory);
+const graphMarker = `RG_CI_${run}_migrated_graph`;
+const sourceGraph = await saveSourceGraph(migration.sourceOwner, graphMarker);
+const rightClaim = await apiPost("/api/identity/claim", accountA.cookie, { code: migration.code });
 assert.equal(rightClaim.status, 200, `Account A claim: ${JSON.stringify(rightClaim.body)}`);
 // Distinct account cookies represent separate browser/device sessions.
 // The graph created under the browser-local identity must migrate to Account A.
@@ -154,7 +155,7 @@ console.log("PASS: Account A Save→Claim/Migrate→Read succeeds; Account B iso
 console.log("PASS: authenticated Graph E2E, cross-owner entity/relation isolation, and separate-session graph migration verified");
 
 console.log("TEST 3/5 double-claim prevention");
-const double = await apiPost("/api/identity/claim", accountA.cookie, { code: cross.code });
+const double = await apiPost("/api/identity/claim", accountA.cookie, { code: migration.code });
 assert.ok([400, 409].includes(double.status), `second claim must reject as consumed/invalid: ${JSON.stringify(double.body)}`);
 console.log("PASS: consumed link code cannot be reused");
 
