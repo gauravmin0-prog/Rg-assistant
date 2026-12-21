@@ -1190,7 +1190,8 @@ async def chat(body: ChatIn, request: Request):
     except HTTPException:
         raise
     except (httpx.HTTPError, ValueError) as exc:
-        print(f"RG usage reservation failed: {type(exc).__name__}", flush=True)
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        print("RG usage reservation failed: " + type(exc).__name__ + "; status=" + str(status or "n/a") + "; route=/usage/reserve", flush=True)
         raise HTTPException(503, "Usage meter unavailable; AI request was not sent")
     # Keep the configured free-first chain deterministic: Groq -> Gemini ->
     # Cerebras -> OpenRouter (:free only) -> local/offline. The router itself

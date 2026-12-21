@@ -1,6 +1,10 @@
 (function(root){
 "use strict";
 const MOODS={sad:{rate:.84,pitch:.94},urgent:{rate:.92,pitch:.98},frustrated:{rate:.88,pitch:.98},technical:{rate:.96,pitch:1},playful:{rate:1.04,pitch:1.13},affectionate:{rate:.92,pitch:1.1},happy:{rate:1.03,pitch:1.12},general:{rate:1,pitch:1.1}};
+function normalizeTranscript(value){
+ const text=String(value||"").trim();
+ return text.replace(/(^|[\\s,])(?:आईजी|आइजी)(?=$|[\\s,.!?])/giu,"$1RG").replace(/(^|[\\s,])हेलो\\s+आंटी(?=$|[\\s,.!?])/giu,"$1हेलो RG");
+}
 function createVoiceController(options={}){
  const win=options.windowRef||root, onState=options.onState||(()=>{}), onTranscript=options.onTranscript||(()=>{}), onError=options.onError||(()=>{});
  let recognition=null,listening=false,enabled=true,utterance=null,remoteEnabled=false,remoteAudio=null,speechSeq=0;
@@ -13,7 +17,7 @@ function createVoiceController(options={}){
   try{
    recognition=new SR();recognition.lang="hi-IN";recognition.interimResults=true;recognition.continuous=false;recognition.maxAlternatives=1;
    recognition.onstart=()=>{listening=true;state("listening");};
-   recognition.onresult=e=>{let finalText="",interim="";for(let i=e.resultIndex||0;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)finalText+=r[0].transcript;else interim+=r[0].transcript;}const value=(finalText||interim).trim();if(value)onTranscript(value);};
+   recognition.onresult=e=>{let finalText="",interim="";for(let i=e.resultIndex||0;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)finalText+=r[0].transcript;else interim+=r[0].transcript;}const value=normalizeTranscript(finalText||interim);if(value)onTranscript(value);};
    recognition.onerror=e=>{listening=false;state("idle");const messages={"not-allowed":"Mic permission बंद है। Browser Settings में RG के लिए Microphone Allow करें।", "service-not-allowed":"Browser की speech service उपलब्ध नहीं है। Chrome में दोबारा कोशिश करें।", "audio-capture":"Microphone नहीं मिला या किसी दूसरी app में इस्तेमाल हो रहा है।","no-speech":"आवाज़ सुनाई नहीं दी। Mic दबाकर फिर बोलें।","network":"Speech recognition service से connection नहीं हुआ।"};onError(messages[e.error]||("Mic में समस्या हुई: "+(e.error||"unknown")));};
    recognition.onend=()=>{listening=false;state("idle");recognition=null;};
    recognition.start();return true;
@@ -47,5 +51,5 @@ function createVoiceController(options={}){
  function setEnabled(value){enabled=!!value;if(!enabled)stopSpeech();return enabled;}
  return {startListening,stopListening,isListening:()=>listening,speak,stopSpeech,setEnabled,isEnabled:()=>enabled,setRemoteEnabled};
 }
-root.RGVoice={createVoiceController};
+root.RGVoice={createVoiceController,normalizeTranscript};
 })(typeof window!=="undefined"?window:globalThis);

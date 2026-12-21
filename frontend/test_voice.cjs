@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict");const vm=require("node:vm");const fs=require("node:fs");const src=fs.readFileSync(require("node:path").join(__dirname,"voice.js"),"utf8");
 function load(win,opts={}){vm.runInNewContext(src,{window:win,globalThis:win});return win.RGVoice.createVoiceController({windowRef:win,...opts});}
 {
- const win={},errors=[];const c=load(win,{onError:m=>errors.push(m)});assert.equal(c.startListening(),false);assert.match(errors[0],/इस browser/);
+ const win={},errors=[];const c=load(win,{onError:m=>errors.push(m)});assert.equal(c.startListening(),false);assert.match(errors[0],/इस browser/);assert.equal(win.RGVoice.normalizeTranscript("हेलो आईजी कैसे हो"),"हेलो RG कैसे हो");assert.equal(win.RGVoice.normalizeTranscript("हेलो आंटी"),"हेलो RG");assert.equal(win.RGVoice.normalizeTranscript("मेरी आंटी आ रही हैं"),"मेरी आंटी आ रही हैं");
 }
 {
  class SR{start(){this.onstart?.()}stop(){this.onend?.()}}const win={SpeechRecognition:SR};let state="";const c=load(win,{onState:s=>state=s});assert.equal(c.startListening(),true);assert.equal(c.isListening(),true);assert.equal(state,"listening");c.stopListening();assert.equal(c.isListening(),false);assert.equal(state,"idle");
