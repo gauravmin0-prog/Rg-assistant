@@ -67,6 +67,8 @@ def extract_explicit_relation(message: str) -> tuple[str, str, str] | None:
 def extract_user_name(message: str) -> str | None:
     """Extract a plainly stated first-person name; never infer a name from questions."""
     value = str(message or "").strip()
+    if "?" in value or "？" in value:
+        return None
     patterns = (
         r"^(?:मेरा\s+नाम)\s+(.+?)(?:\s+है)?[.!।]*$",
         r"^(?:my\s+name\s+is|my\s+name's|i\s+am|i'm)\s+(.+?)[.!]*$",
@@ -83,7 +85,7 @@ def extract_user_name(message: str) -> str | None:
         return None
     if re.search(r"[\d@:/]|https?://", name, re.I):
         return None
-    if name.casefold() in {"fine", "good", "great", "happy", "sad", "tired", "ready", "okay", "ok", "a student", "an engineer"}:
+    if name.casefold() in {"fine", "good", "great", "happy", "sad", "tired", "ready", "okay", "ok", "a student", "an engineer", "क्या है", "कौन है"}:
         return None
     if any(not (char.isalpha() or unicodedata.category(char).startswith("M") or char.isspace() or char in ".-'’") for char in name):
         return None
