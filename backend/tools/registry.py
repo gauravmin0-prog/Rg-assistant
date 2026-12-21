@@ -35,6 +35,30 @@ def sanitize_reply_placeholders(text: str) -> str:
     return re.sub(r"\s+([,।!?])", r"\1", cleaned).strip()
 
 
+def filter_saved_items(items: list[dict], query: str) -> list[dict]:
+    """Match saved note/reminder content with Hindi and common Hinglish spelling variants."""
+    normalized = re.sub(r"[^a-z0-9\u0900-\u097f]+", " ", str(query or "").lower()).strip()
+    ignored = {"meri", "mere", "mera", "my", "notes", "note", "kab", "hai", "h", "when", "is",
+               "batao", "dikhao", "show", "find", "search", "ki", "ka", "ko", "kya", "kal", "schedule"}
+    terms = [term for term in normalized.split() if term not in ignored]
+    if not terms:
+        return list(items or [])
+    matches = []
+    for item in items or []:
+        raw = " ".join(str(item.get(key, "")) for key in ("title", "body", "notes")).lower()
+        content = re.sub(r"[^a-z0-9\u0900-\u097f]+", " ", raw)
+        content = content.replace("miting", "meeting").replace("meating", "meeting")
+        for term in terms:
+            if term in {"meeting", "miting", "meating"}:
+                found = bool(re.search(r"meeting|miting|meating|मीटिंग|मिटिंग|बैठक", content))
+            else:
+                found = term in content
+            if found:
+                matches.append(item)
+                break
+    return matches
+
+
 def _enabled(tool_id: str) -> bool:
     raw = os.getenv("RG_TOOL_" + tool_id.upper() + "_ENABLED", "true").strip().lower()
     return raw in {"1", "true", "yes", "on"}
