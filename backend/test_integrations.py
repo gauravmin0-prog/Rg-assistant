@@ -69,8 +69,8 @@ class GoogleOAuthTests(unittest.IsolatedAsyncioTestCase):
         self.service._persistent_tokens_request = AsyncMock(return_value={"ok":True,"verified":True})
         with patch("backend.integrations.google_oauth.httpx.AsyncClient",return_value=Client()):
             state=self.service.make_state("owner-a")
-        owner, verifier=self.service.read_state(state)
-        result=await self.service.exchange_code("mock-code",owner,verifier)
+            owner, verifier=self.service.read_state(state)
+            result=await self.service.exchange_code("mock-code",owner,verifier)
         self.assertEqual(result,{"connected":True,"provider":"google"})
         self.service._persistent_tokens_request.assert_awaited_with("PUT","owner-a",unittest.mock.ANY)
         self.assertNotIn("access_token",result)
@@ -137,7 +137,7 @@ class CalendarConfirmationTests(unittest.IsolatedAsyncioTestCase):
         service=GoogleOAuthService(":memory:")
         service._request=AsyncMock()
         with self.assertRaises(PermissionError):
-            await service.create_event(owner_id="owner",event={"summary":"Meeting","start":{},"end":{}},confirmed=False)
+            await service.create_event(owner_id="owner",event={"summary":"Meeting","start":{"dateTime":"2026-12-22T10:00:00+05:30"},"end":{"dateTime":"2026-12-22T11:00:00+05:30"}},confirmed=False)
         service._request.assert_not_awaited()
     async def test_confirmed_event_calls_google_api(self):
         service=GoogleOAuthService(":memory:"); service._request=AsyncMock(return_value={"id":"event-1"})
