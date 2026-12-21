@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: "20"
       - name: Check frontend JavaScript syntax
-        run: node --check frontend/app.js && node --check frontend/python-lab.js && node --check cloudflare/worker.js
+        run: node --check frontend/app.js && node --check frontend/voice.js && node frontend/test_voice.cjs && node --check frontend/python-lab.js && node --check cloudflare/worker.js
 
   staging-memory-crud:
     runs-on: ubuntu-latest

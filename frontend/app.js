@@ -14,6 +14,7 @@ let currentAudio=null;
 let imageMode=false;
 let accountUser=null;
 let accountSyncTimer=null;
+let voiceController=null;
 
 // Link this browser's anonymous memory owner to the signed-in account owner.
 // The account owner is the canonical source; existing browser memories are migrated
@@ -63,6 +64,16 @@ function setCoreState(state="idle"){
   if(state!=="idle")core.classList.add("is-"+state);
 }
 
+voiceController=window.RGVoice?.createVoiceController({
+  onState(state){
+    setCoreState(state==="listening"?"listening":state==="speaking"?"speaking":"idle");
+    const mic=document.querySelector("#mic");
+    if(mic){mic.classList.toggle("is-listening",state==="listening");mic.setAttribute("aria-pressed",String(state==="listening"));mic.title=state==="listening"?"सुनना बंद करें":"हिंदी में बोलने के लिए दबाएँ";}
+    const stop=document.querySelector("#voice-stop");if(stop)stop.hidden=state!=="speaking";
+  },
+  onTranscript(value){input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));},
+  onError(message){append("assistant",message);}
+});
 function finishLoadingScreen(){
   const screen=document.querySelector("#rg-loading-screen");
   if(!screen||screen.classList.contains("is-done"))return;
@@ -299,57 +310,10 @@ async function loadChat(){
   }catch(e){console.warn("History sync unavailable",e);}
   renderChat();
 }
-function getHindiVoice(){
-  if(!("speechSynthesis" in window)) return null;
-  const voices=window.speechSynthesis.getVoices()||[];
-  return voices.find(v=>/^hi(-|_)?in$/i.test(v.lang))
-    || voices.find(v=>/^hi/i.test(v.lang))
-    || voices.find(v=>/^en(-|_)?in$/i.test(v.lang))
-    || voices.find(v=>v.default)
-    || voices[0]
-    || null;
-}
 function speak(text,button,automatic=false,mood="general"){
-  if(!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)){
-    const inInstagram=/Instagram/i.test(navigator.userAgent||"");
-    const note=inInstagram
-      ? "Instagram के अंदर खुले ब्राउज़र में आवाज़ चलाने की सुविधा उपलब्ध नहीं है। ऊपर ⋮ मेन्यू से ‘Open in Chrome’ चुनें; RG की आवाज़ वहाँ चलनी चाहिए।"
-      : "इस ब्राउज़र में Text-to-Speech उपलब्ध नहीं है। RG को Chrome जैसे समर्थित ब्राउज़र में खोलकर कोशिश करें।";
-    if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";button.title=note;}
-    if(automatic) append("assistant",note);
-    return;
-  }
-  try{
-    const synth=window.speechSynthesis;
-    synth.cancel();
-    const speechText=String(text||"").replace(/\\n/g," ").replace(/\*\*/g,"").replace(/\*/g,"").replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u20E3\u{1F1E6}-\u{1F1FF}]/gu," ").replace(/\s+/g," ").trim();
-    if(!speechText){if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";}return;}
-    const utterance=new SpeechSynthesisUtterance(speechText);
-    setCoreState("speaking");
-    const voice=getHindiVoice();
-    if(voice) utterance.voice=voice;
-    utterance.lang=voice?.lang||"hi-IN";
-    const voiceStyle={sad:{rate:0.84,pitch:0.94},urgent:{rate:0.92,pitch:0.98},frustrated:{rate:0.88,pitch:0.98},technical:{rate:0.96,pitch:1.00},playful:{rate:1.04,pitch:1.13},affectionate:{rate:0.92,pitch:1.10},happy:{rate:1.03,pitch:1.12},general:{rate:1.00,pitch:1.10}}[mood]||{rate:1.00,pitch:1.08};
-    utterance.rate=voiceStyle.rate;
-    utterance.pitch=voiceStyle.pitch;
-    utterance.volume=1;
-    if(button){button.disabled=true;button.textContent="🔊 बोल रही हूँ…";button.title=voice?("फोन की आवाज़: "+voice.name):"फोन की डिफ़ॉल्ट आवाज़";}
-    utterance.onend=()=>{setCoreState("idle");if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";}};
-    utterance.onerror=(event)=>{
-      setCoreState("idle");
-      if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";button.title="आवाज़ चलाने में समस्या: "+(event.error||"unknown");}
-      console.warn("RG device speech error:",event.error);
-    };
-    synth.speak(utterance);
-    // Some Android browsers populate voices asynchronously.
-    if(!voice && synth.getVoices().length===0){
-      setTimeout(()=>{if(!synth.speaking){const retryVoice=getHindiVoice();if(retryVoice){utterance.voice=retryVoice; synth.speak(utterance);}}},300);
-    }
-  }catch(e){
-    setCoreState("idle");
-    if(button){button.disabled=false;button.textContent="🔊 फिर सुनें";button.title=String(e.message||e);}
-    console.error("RG device speech failed:",e);
-  }
+  if(!voiceController){if(automatic)append("assistant","इस browser में voice सुविधा अभी तैयार नहीं है।");return;}
+  if(automatic&&!voiceController.isEnabled())return;
+  voiceController.speak(text,mood,button);
 }
 function cleanGreeting(text){
   return text.replace(/^\s*(राधे\s*राधे|Radhe\s*Radhe|Hello!\s*Namaste\.?)(\s*🙏)?[\s,।!:-]*/i,"").trim();
@@ -403,6 +367,7 @@ async function requestWithRecovery(url,options){
   }
 }
 async function send(text){
+  voiceController?.stopListening();voiceController?.stopSpeech();
   if(imageMode){await sendImage(text);return;}
   append("user",text);input.value="";
   setCoreState("thinking");
@@ -433,7 +398,9 @@ window.rgSendToChat = (text) => { input.value = String(text || ""); send(input.v
 document.querySelector("#stop-generation").onclick=stopGeneration;
 input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,132)+"px";});
 input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});
-document.querySelector("#mic").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){append("assistant","इस browser में voice input उपलब्ध नहीं है।");return;}const s=new SR();s.lang="hi-IN";s.onstart=()=>setCoreState("listening");s.onresult=e=>{input.value=e.results[0][0].transcript;};s.onerror=()=>setCoreState("idle");s.onend=()=>setCoreState("idle");s.start();};
+document.querySelector("#mic").onclick=()=>{if(!voiceController)return;voiceController.isListening()?voiceController.stopListening():voiceController.startListening();};
+document.querySelector("#voice-toggle").onclick=()=>{if(!voiceController)return;const enabled=voiceController.setEnabled(!voiceController.isEnabled());const b=document.querySelector("#voice-toggle");b.textContent=enabled?"🔊":"🔇";b.title=enabled?"RG की आवाज़ चालू है":"RG की आवाज़ बंद है";b.setAttribute("aria-pressed",String(enabled));};
+document.querySelector("#voice-stop").onclick=()=>voiceController?.stopSpeech();
 document.querySelector("#new-chat").onclick=newSession;
 function renderRecentChats(){
  const host=document.querySelector("#rg-recent-chats");if(!host)return;

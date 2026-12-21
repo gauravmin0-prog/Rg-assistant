@@ -361,6 +361,10 @@ class SpeechIn(BaseModel):
     text: str
 
 
+def elevenlabs_is_enabled() -> bool:
+    return os.getenv("RG_ELEVENLABS_ENABLED", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _number_to_hindi_words(value: int) -> str:
     ones = ["शून्य", "एक", "दो", "तीन", "चार", "पाँच", "छह", "सात", "आठ", "नौ",
             "दस", "ग्यारह", "बारह", "तेरह", "चौदह", "पंद्रह", "सोलह", "सत्रह", "अठारह", "उन्नीस"]
@@ -1430,6 +1434,8 @@ async def generate_image(body: ImageIn):
 
 @app.post("/api/speech")
 async def speech(body: SpeechIn):
+    if not elevenlabs_is_enabled():
+        raise HTTPException(503, "ElevenLabs बंद है। इसे केवल स्पष्ट opt-in से चालू करें।")
     key = os.getenv("ELEVENLABS_API_KEY", "")
     voice = os.getenv("ELEVENLABS_VOICE_ID", "")
     if not key or not voice:
