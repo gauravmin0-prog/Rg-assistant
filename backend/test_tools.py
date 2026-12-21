@@ -155,7 +155,7 @@ class ToolRegistryTests(unittest.TestCase):
         for message in variants:
             with self.subTest(message=message):
                 self.assertEqual(detect_tool_request(message)[0], "google_calendar")
-        self.assertEqual(normalize_tool_input("\\\"'आज मेरा क्या schedule है?'\\\""), "आज मेरा क्या schedule है?")
+        self.assertEqual(normalize_tool_input("\"'आज मेरा क्या schedule है?'\""), "आज मेरा क्या schedule है?")
 
     def test_calendar_create_requires_confirmation_and_parses_tomorrow_10am(self):
         result = detect_tool_request("कल सुबह 10 बजे मीटिंग का event बनाओ।")
