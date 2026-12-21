@@ -1274,7 +1274,8 @@ async def chat(body: ChatIn, request: Request):
                 "tool_label": tool_meta.get("label", "Tool: " + tool_id.title()),
                 "fallback": False, "cached": False,
                 "sources": ([item["url"] for item in tool_result.get("results", [])] if tool_id == "wikipedia" else [])}
-    math_reply = _math_reply(msg)
+    calculator_enabled = next((item["enabled"] for item in list_tools() if item["id"] == "calculator"), False)
+    math_reply = _math_reply(msg) if calculator_enabled else None
     if math_reply:
         with closing(sqlite3.connect(DB)) as con:
             con.execute("INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)", ("user", msg, int(time.time()), body.session_id))
