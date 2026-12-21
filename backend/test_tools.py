@@ -165,6 +165,18 @@ class ToolRegistryTests(unittest.TestCase):
         self.assertEqual(result[1]["event"]["start"]["dateTime"][11:16], "10:00")
         self.assertEqual(result[1]["event"]["timeZone"], "Asia/Kolkata")
 
+    def test_calendar_duration_followup_updates_same_pending_preview(self):
+        from backend.tools.registry import parse_calendar_duration_followup, update_calendar_event_duration
+        self.assertEqual(parse_calendar_duration_followup("3 ghante chalegi miting"),3)
+        self.assertEqual(parse_calendar_duration_followup("मीटिंग 3 घंटे चलेगी"),3)
+        self.assertIsNone(parse_calendar_duration_followup("3 ghante kaam karna hai"))
+        event={"summary":"मीटिंग","start":{"dateTime":"2026-12-22T10:00:00+05:30"},"end":{"dateTime":"2026-12-22T11:00:00+05:30"},"timeZone":"Asia/Kolkata"}
+        updated=update_calendar_event_duration(event,3)
+        self.assertEqual(updated["start"]["dateTime"],"2026-12-22T10:00:00+05:30")
+        self.assertEqual(updated["end"]["dateTime"],"2026-12-22T13:00:00+05:30")
+        self.assertEqual(event["end"]["dateTime"],"2026-12-22T11:00:00+05:30")
+        self.assertEqual(detect_tool_request("3 ghante chalegi miting")[1],{"action":"update_pending","duration_hours":3})
+
     def test_notes_remain_notes_when_explicitly_requested(self):
         self.assertEqual(detect_tool_request("मेरे नोट्स दिखाओ"), ("notes", {"action": "list"}))
         self.assertEqual(detect_tool_request("Mere notes dikhao"), ("notes", {"action": "list"}))

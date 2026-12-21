@@ -70,6 +70,33 @@ class GoogleOAuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["subject"], "Actual body test")
         self.assertEqual(service._request.await_args.kwargs["params"]["format"], "full")
 
+    def test_gmail_decodes_nested_plain_and_html_mime_parts(self):
+        import base64
+        enc=lambda value: base64.urlsafe_b64encode(value.encode()).decode().rstrip("=")
+        payload={"mimeType":"multipart/alternative","parts":[
+            {"mimeType":"text/html","body":{"data":enc("<html><head><style>hidden</style></head><body><p>नमस्ते &amp; स्वागत</p></body></html>")}},
+            {"mimeType":"multipart/related","parts":[{"mimeType":"text/plain","headers":[{"name":"Content-Type","value":"text/plain; charset=UTF-8"}],"body":{"data":enc("साफ़ plain text ईमेल।")}}]}
+        ]}
+        self.assertEqual(GoogleOAuthService._extract_message_body(payload),"साफ़ plain text ईमेल।")
+
+    def test_gmail_html_fallback_strips_markup_and_decodes_entities(self):
+        import base64
+        encoded=base64.urlsafe_b64encode("<html><body><h2>नमस्ते</h2><p>आपका &amp; हमारा अपडेट</p></body></html>".encode()).decode().rstrip("=")
+        result=GoogleOAuthService._extract_message_body({"mimeType":"text/html","body":{"data":encoded}})
+        self.assertIn("नमस्ते",result); self.assertIn("आपका & हमारा अपडेट",result); self.assertNotIn("<p>",result)
+
+    async def test_gmail_fetches_large_text_attachment_body(self):
+        import base64
+        encoded=base64.urlsafe_b64encode("यह attachment में रखा पूरा मेल है।".encode()).decode().rstrip("=")
+        service=GoogleOAuthService(":memory:")
+        service._request=AsyncMock(side_effect=[
+            {"id":"msg-attach","payload":{"mimeType":"text/plain","body":{"attachmentId":"att-1"},"headers":[{"name":"Subject","value":"Attachment body"}]}},
+            {"data":encoded}
+        ])
+        result=await service.get_message(owner_id="owner-a",message_id="msg-attach")
+        self.assertIn("यह attachment में रखा पूरा मेल है।",result["body"])
+        self.assertIn("/attachments/att-1",service._request.await_args_list[1].args[2])
+
     async def test_gmail_reply_creates_draft_endpoint_only(self):
         service=GoogleOAuthService(":memory:")
         service._request=AsyncMock(side_effect=[

@@ -241,6 +241,30 @@ def normalize_tool_input(message: str) -> str:
     return text
 
 
+def parse_calendar_duration_followup(message: str) -> int | None:
+    """Return a bounded whole-hour duration for an explicit meeting follow-up."""
+    text = normalize_tool_input(message).casefold()
+    if not re.search(r"(?:meeting|miting|me[e]?ting|मीटिंग|मिटिंग|बैठक)", text): return None
+    match = re.search(r"(\d{1,2})\s*(?:घंटे|घंटा|घंटों|ghante|ghanta|hours?|hrs?)", text)
+    if not match: return None
+    hours=int(match.group(1))
+    return hours if 1 <= hours <= 24 else None
+
+
+def update_calendar_event_duration(event: dict, duration_hours: int) -> dict:
+    """Return a copy of a pending event with its end recalculated from its original start."""
+    from copy import deepcopy
+    updated=deepcopy(event or {}); start=(updated.get("start") or {}).get("dateTime")
+    if not start or not 1 <= int(duration_hours) <= 24:
+        raise ValueError("Pending event start and a duration from 1 to 24 hours are required")
+    start_at=dt.datetime.fromisoformat(str(start).replace("Z","+00:00"))
+    end_at=start_at+dt.timedelta(hours=int(duration_hours))
+    tz=(updated.get("start") or {}).get("timeZone") or updated.get("timeZone") or "Asia/Kolkata"
+    updated.setdefault("start",{}).setdefault("timeZone",tz)
+    updated["end"]={"dateTime":end_at.isoformat(),"timeZone":tz}; updated["timeZone"]=tz
+    return updated
+
+
 def detect_tool_request(message: str) -> tuple[str, dict] | None:
     text = normalize_tool_input(message)
     low = text.casefold()
@@ -263,6 +287,11 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
         query = re.sub(r"(?i)\s*(?:की\s+जानकारी\s+)?(?:खोजो|खोजिए|बताओ|बताइए|search|find)\s*$", "", query).strip(" :?-")
         query = re.sub(r"(?i)^जानकारी\s+(?:खोजो|खोजिए)\s*", "", query).strip(" :?-")
         return "wikipedia", {"query": query or text}
+
+    # Route meeting-duration follow-ups to the existing pending preview, not event search.
+    duration_hours = parse_calendar_duration_followup(text)
+    if duration_hours is not None:
+        return "google_calendar", {"action": "update_pending", "duration_hours": duration_hours}
 
     # Priority 2: Google Calendar. Meetings/schedules are calendar intent, not note search.
     calendar_terms = r"(?:calendar|कैलेंडर|schedule|शेड्यूल|event|इवेंट|कार्यक्रम|meeting|miting|me[e]?ting|मीटिंग|मिटिंग|बैठक|appointment|अपॉइंटमेंट)"

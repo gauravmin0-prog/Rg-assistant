@@ -19,7 +19,7 @@ try:
     from .ai_router import get_ai_response, provider_status, ALLOW_PAID_API
     from .rg_skills import select_skills, public_skill_catalog
     from .rg_workflows import build_workflow
-    from .tools.registry import execute_tool, list_tools, detect_tool_request, sanitize_reply_placeholders, filter_saved_items, format_saved_items_reply, normalize_tool_input
+    from .tools.registry import execute_tool, list_tools, detect_tool_request, sanitize_reply_placeholders, filter_saved_items, format_saved_items_reply, normalize_tool_input, update_calendar_event_duration
     from .rg_memory import extract_memory_candidates, extract_user_name, is_user_name_question, latest_valid_user_name_memory, filter_user_name_memories, extract_relationship_name, recall_relationship_name, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, classify_conversation_context, extract_explicit_relation, extract_relationship_name
 except ImportError:
     from dharmik_kb import lookup_dharmik_answer
@@ -27,7 +27,7 @@ except ImportError:
     from ai_router import get_ai_response, provider_status, ALLOW_PAID_API
     from rg_skills import select_skills, public_skill_catalog
     from rg_workflows import build_workflow
-    from tools.registry import execute_tool, list_tools, detect_tool_request, sanitize_reply_placeholders, filter_saved_items, format_saved_items_reply, normalize_tool_input
+    from tools.registry import execute_tool, list_tools, detect_tool_request, sanitize_reply_placeholders, filter_saved_items, format_saved_items_reply, normalize_tool_input, update_calendar_event_duration
     from rg_memory import extract_memory_candidates, extract_user_name, is_user_name_question, latest_valid_user_name_memory, filter_user_name_memories, extract_relationship_name, recall_relationship_name, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, classify_conversation_context, extract_explicit_relation, extract_relationship_name
 
 load_dotenv()
@@ -1392,7 +1392,39 @@ async def chat(body: ChatIn, request: Request):
                 if not google_owner_id:
                     raise HTTPException(401, "Google account authentication is required.")
                 action = tool_args.get("action", "list")
-                if action == "list":
+                if action == "update_pending":
+                    pending_key = (google_owner_id, body.session_id)
+                    with closing(sqlite3.connect(DB)) as pending_con:
+                        pending = pending_con.execute(
+                            "SELECT event_json, created_at FROM rg_pending_google_events WHERE owner_id=? AND session_id=?",
+                            pending_key,
+                        ).fetchone()
+                        if pending and int(time.time()) - int(pending[1]) <= 600:
+                            event = update_calendar_event_duration(json.loads(pending[0]), int(tool_args.get("duration_hours") or 0))
+                            pending_con.execute(
+                                "UPDATE rg_pending_google_events SET event_json=?, created_at=? WHERE owner_id=? AND session_id=?",
+                                (json.dumps(event, ensure_ascii=False), int(time.time()), *pending_key),
+                            )
+                            pending_con.commit()
+                        else:
+                            if pending:
+                                pending_con.execute("DELETE FROM rg_pending_google_events WHERE owner_id=? AND session_id=?", pending_key)
+                                pending_con.commit()
+                            event = None
+                    if event:
+                        tool_result = {"event": event, "confirmation_required": True, "updated_pending": True}
+                        tool_reply = (
+                            "आपकी pending Calendar meeting का समय अपडेट कर दिया है:\n"
+                            f"**{event.get('summary', 'Meeting')}**\n"
+                            f"**शुरुआत:** {(event.get('start') or {}).get('dateTime', '')}\n"
+                            f"**समाप्ति:** {(event.get('end') or {}).get('dateTime', '')}\n"
+                            f"**अवधि:** {int(tool_args.get('duration_hours') or 0)} घंटे\n\n"
+                            "इसे बनाने के लिए 10 मिनट के भीतर इसी chat में **हाँ, confirm** लिखें। अभी कोई event create नहीं हुआ है।"
+                        )
+                    else:
+                        tool_result = {"confirmation_required": True, "pending_found": False}
+                        tool_reply = "इस chat में 10 मिनट के भीतर का कोई pending Calendar preview नहीं मिला। पहले meeting event बनाने को कहें।"
+                elif action == "list":
                     from datetime import datetime, timedelta
                     from zoneinfo import ZoneInfo
                     now = datetime.now(ZoneInfo("Asia/Kolkata"))

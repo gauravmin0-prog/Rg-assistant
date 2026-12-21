@@ -136,43 +136,83 @@ class GoogleOAuthService:
             response.raise_for_status(); return response.json() if response.content else {}
 
     @staticmethod
-    def _decode_body_data(data: str) -> str:
-        if not data:
-            return ""
-        padded = data + "=" * ((4 - len(data) % 4) % 4)
+    def _decode_body_data(data: str, charset: str = "utf-8") -> str:
+        """Decode Gmail's unpadded base64url payload using its declared MIME charset."""
+        if not data: return ""
         try:
-            return base64.urlsafe_b64decode(padded.encode()).decode("utf-8", errors="replace")
-        except (ValueError, TypeError):
-            return ""
+            raw = base64.urlsafe_b64decode((str(data) + "=" * ((4 - len(str(data)) % 4) % 4)).encode("ascii"))
+        except (ValueError, TypeError, UnicodeEncodeError):
+            try: raw = base64.b64decode(str(data) + "=" * ((4 - len(str(data)) % 4) % 4))
+            except Exception: return ""
+        for encoding in (charset, "utf-8", "windows-1252"):
+            try: return raw.decode(encoding or "utf-8")
+            except (LookupError, UnicodeDecodeError): continue
+        return raw.decode("utf-8", errors="replace")
+
+    @staticmethod
+    def _mime_charset(part: dict) -> str:
+        import re
+        for header in part.get("headers") or []:
+            if str(header.get("name") or "").lower() == "content-type":
+                match = re.search(r'charset\s*=\s*["]?([^;"\s]+)', str(header.get("value") or ""), re.I)
+                if match: return match.group(1).strip()
+        return "utf-8"
+
+    @staticmethod
+    def _html_to_text(source: str) -> str:
+        from html import unescape
+        from html.parser import HTMLParser
+        class TextExtractor(HTMLParser):
+            def __init__(self):
+                super().__init__(convert_charrefs=True); self.parts=[]; self.hidden=0
+            def handle_starttag(self, tag, attrs):
+                if tag in {"script","style","head"}: self.hidden += 1
+                elif not self.hidden and tag in {"p","div","br","li","tr","h1","h2","h3"}: self.parts.append("\n")
+            def handle_endtag(self, tag):
+                if tag in {"script","style","head"} and self.hidden: self.hidden -= 1
+                elif not self.hidden and tag in {"p","div","li","tr"}: self.parts.append("\n")
+            def handle_data(self, data):
+                if not self.hidden: self.parts.append(data)
+        parser=TextExtractor()
+        try:
+            parser.feed(source or ""); parser.close()
+            import re
+            return re.sub(r"[ \t]+"," ",re.sub(r"\n[ \t]*","\n",unescape("".join(parser.parts)))).strip()[:20000]
+        except Exception:
+            import re
+            return re.sub(r"\s+"," ",unescape(re.sub(r"<[^>]+>"," ",source or ""))).strip()[:20000]
 
     @classmethod
     def _extract_message_body(cls, payload: dict) -> str:
-        """Prefer text/plain parts and safely fall back to stripped HTML."""
-        plain, html = [], []
+        """Decode inline Gmail MIME parts; async retrieval also handles attachment IDs."""
+        plain, html_parts = [], []
         def walk(part):
-            mime = str(part.get("mimeType") or "").lower()
-            data = ((part.get("body") or {}).get("data") or "")
-            if data:
-                decoded = cls._decode_body_data(data)
-                if mime == "text/plain":
-                    plain.append(decoded)
-                elif mime == "text/html":
-                    html.append(decoded)
+            mime=str(part.get("mimeType") or "").lower()
+            data=((part.get("body") or {}).get("data") or "")
+            decoded=cls._decode_body_data(data,cls._mime_charset(part)) if data else ""
+            if decoded and mime=="text/plain": plain.append(decoded)
+            elif decoded and mime=="text/html": html_parts.append(decoded)
             for child in part.get("parts") or []:
-                if isinstance(child, dict):
-                    walk(child)
-        if isinstance(payload, dict):
-            walk(payload)
-        if plain:
-            return "\n\n".join(x.strip() for x in plain if x.strip())[:20000]
-        if html:
-            import re
-            value = re.sub(r"(?is)<(script|style).*?>.*?</\1>", " ", "\n".join(html))
-            value = re.sub(r"(?s)<[^>]+>", " ", value)
-            value = re.sub(r"&nbsp;", " ", value, flags=re.I)
-            value = re.sub(r"&amp;", "&", value)
-            return re.sub(r"\s+", " ", value).strip()[:20000]
-        return ""
+                if isinstance(child,dict): walk(child)
+        if isinstance(payload,dict): walk(payload)
+        if plain: return "\n\n".join(x.strip() for x in plain if x.strip())[:20000]
+        return cls._html_to_text("\n".join(html_parts)) if html_parts else ""
+
+    async def _extract_message_body_async(self, owner_id: str, message_id: str, payload: dict) -> str:
+        plain, html_parts = [], []
+        async def walk(part):
+            mime=str(part.get("mimeType") or "").lower(); body=part.get("body") or {}; data=body.get("data") or ""
+            if not data and body.get("attachmentId") and mime in {"text/plain","text/html"}:
+                attachment=await self._request(owner_id,"GET",GMAIL_API+"/users/me/messages/"+message_id+"/attachments/"+str(body["attachmentId"]))
+                data=attachment.get("data") or ""
+            if data and mime in {"text/plain","text/html"}:
+                decoded=self._decode_body_data(data,self._mime_charset(part))
+                if decoded.strip(): (plain if mime=="text/plain" else html_parts).append(decoded)
+            for child in part.get("parts") or []:
+                if isinstance(child,dict): await walk(child)
+        if isinstance(payload,dict): await walk(payload)
+        if plain: return "\n\n".join(x.strip() for x in plain if x.strip())[:20000]
+        return self._html_to_text("\n".join(html_parts)) if html_parts else ""
 
     async def get_message(self, *, owner_id: str, message_id: str) -> dict:
         if not message_id or len(message_id) > 256:
@@ -185,7 +225,7 @@ class GoogleOAuthService:
                 "from": headers.get("from", ""), "to": headers.get("to", ""),
                 "subject": headers.get("subject", ""), "date": headers.get("date", ""),
                 "snippet": msg.get("snippet", ""),
-                "body": self._extract_message_body(msg.get("payload") or {})}
+                "body": await self._extract_message_body_async(owner_id, message_id, msg.get("payload") or {})}
 
     async def list_messages(self, *, owner_id: str, unread_only: bool = False, limit: int = 10) -> list[dict]:
         q = "is:unread" if unread_only else "in:inbox"
