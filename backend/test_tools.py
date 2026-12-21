@@ -39,5 +39,37 @@ class ToolRegistryTests(unittest.TestCase):
         self.assertTrue({"datetime","calculator","wikipedia"}.issubset(ids))
 
 
+    def test_registry_exposes_all_free_tools_with_ui_labels(self):
+        tools = {tool["id"]: tool for tool in list_tools()}
+        self.assertTrue({"datetime", "calculator", "wikipedia", "notes", "reminders"}.issubset(tools))
+        self.assertEqual(tools["datetime"]["label"], "Tool: Date & Time (IST)")
+        self.assertEqual(tools["calculator"]["label"], "Tool: Calculator")
+        self.assertEqual(tools["notes"]["mode"], "account-d1")
+        self.assertEqual(tools["reminders"]["mode"], "account-d1")
+
+    def test_note_and_reminder_intents(self):
+        self.assertEqual(detect_tool_request("मेरे नोट्स दिखाओ"), ("notes", {"action": "list"}))
+        note = detect_tool_request("नोट लिखो किराने का सामान लेना")
+        self.assertEqual(note[0], "notes")
+        self.assertIn("किराने का सामान लेना", note[1]["title"])
+        reminder = detect_tool_request("रिमाइंडर लगाओ बिजली का बिल भरना")
+        self.assertEqual(reminder[0], "reminders")
+        self.assertEqual(reminder[1]["action"], "create")
+        self.assertEqual(detect_tool_request("मेरे रिमाइंडर दिखाओ"), ("reminders", {"action": "list"}))
+
+    def test_delete_intent_requires_explicit_second_confirmation(self):
+        item_id = "12345678-1234-1234-1234-123456789012"
+        first = detect_tool_request("नोट हटाओ " + item_id)
+        self.assertEqual(first[1]["action"], "delete")
+        self.assertFalse(first[1]["confirmed"])
+        second = detect_tool_request("हाँ, पुष्टि नोट हटाओ " + item_id)
+        self.assertTrue(second[1]["confirmed"])
+
+    def test_tomorrow_date_intent(self):
+        result = detect_tool_request("कल क्या date है")
+        self.assertEqual(result[0], "datetime")
+        self.assertEqual(result[1]["days"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
