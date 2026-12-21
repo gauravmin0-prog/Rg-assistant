@@ -14,6 +14,7 @@ try:
     from .ai_router import get_ai_response, provider_status
     from .rg_skills import select_skills, public_skill_catalog
     from .rg_workflows import build_workflow
+    from .tools.registry import execute_tool, list_tools, detect_tool_request
     from .rg_memory import extract_memory_candidates, extract_user_name, is_user_name_question, latest_valid_user_name_memory, filter_user_name_memories, extract_relationship_name, recall_relationship_name, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, classify_conversation_context, extract_explicit_relation, extract_relationship_name
 except ImportError:
     from dharmik_kb import lookup_dharmik_answer
@@ -21,6 +22,7 @@ except ImportError:
     from ai_router import get_ai_response, provider_status
     from rg_skills import select_skills, public_skill_catalog
     from rg_workflows import build_workflow
+    from tools.registry import execute_tool, list_tools, detect_tool_request
     from rg_memory import extract_memory_candidates, extract_user_name, is_user_name_question, latest_valid_user_name_memory, filter_user_name_memories, extract_relationship_name, recall_relationship_name, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, classify_conversation_context, extract_explicit_relation, extract_relationship_name
 
 load_dotenv()
@@ -635,6 +637,23 @@ class AccountHistoryIn(BaseModel):
     session_id: str
     messages: list[dict]
 
+class ToolExecuteIn(BaseModel):
+    tool_id: str
+    arguments: dict = {}
+
+class NoteCreateIn(BaseModel):
+    title: str
+    body: str = ""
+
+class ConfirmDeleteIn(BaseModel):
+    confirmed: bool = False
+
+class ReminderCreateIn(BaseModel):
+    title: str
+    due_at: str | None = None
+    notes: str = ""
+
+
 def _account_worker_config():
     base=os.getenv("RG_MEMORY_API_URL","").strip().rstrip("/")
     key=os.getenv("RG_MEMORY_API_KEY","").strip()
@@ -704,6 +723,80 @@ async def account_logout(request: Request, response: Response):
 @app.get("/api/auth/me")
 async def account_me(request: Request):
     return await _account_worker("/account/me","GET",session_token=_cookie_token(request))
+
+
+@app.get("/api/tools")
+async def get_tool_catalog():
+    return {"tools": list_tools(), "paid_api_allowed": False}
+
+@app.post("/api/tools/execute")
+async def run_registered_tool(body: ToolExecuteIn, request: Request):
+    # Tool invocation is deliberately explicit and registry-controlled.
+    _account_origin_check(request)
+    await _verified_identity_account_owner(request)
+    try:
+        result = await execute_tool(body.tool_id, body.arguments)
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(400, str(exc))
+    return {"tool": body.tool_id, "result": result}
+
+@app.get("/api/notes")
+async def list_account_notes(request: Request):
+    _account_origin_check(request)
+    _verified_identity_account_owner(request)
+    return await _account_worker("/account/notes", "GET", session_token=_cookie_token(request))
+
+@app.post("/api/notes")
+async def create_account_note(body: NoteCreateIn, request: Request):
+    _account_origin_check(request)
+    _verified_identity_account_owner(request)
+    title, content = body.title.strip(), body.body.strip()
+    if not title or len(title) > 160 or len(content) > 5000:
+        raise HTTPException(400, "Note title (1–160 chars) and body (up to 5000 chars) are required")
+    return await _account_worker("/account/notes", "POST",
+        payload={"title": title, "body": content}, session_token=_cookie_token(request))
+
+@app.delete("/api/notes/{note_id}")
+async def delete_account_note(note_id: str, body: ConfirmDeleteIn, request: Request):
+    _account_origin_check(request)
+    _verified_identity_account_owner(request)
+    if not body.confirmed:
+        raise HTTPException(409, "Explicit confirmation is required before deleting a note")
+    return await _account_worker("/account/notes/" + quote(note_id, safe=""), "DELETE",
+        payload={"confirmed": True}, session_token=_cookie_token(request))
+
+@app.get("/api/reminders")
+async def list_account_reminders(request: Request):
+    _account_origin_check(request)
+    _verified_identity_account_owner(request)
+    return await _account_worker("/account/reminders", "GET", session_token=_cookie_token(request))
+
+@app.post("/api/reminders")
+async def create_account_reminder(body: ReminderCreateIn, request: Request):
+    _account_origin_check(request)
+    _verified_identity_account_owner(request)
+    title, notes = body.title.strip(), body.notes.strip()
+    if not title or len(title) > 160 or len(notes) > 1000:
+        raise HTTPException(400, "Reminder title (1–160 chars) and notes (up to 1000 chars) are required")
+    return await _account_worker("/account/reminders", "POST",
+        payload={"title": title, "due_at": body.due_at, "notes": notes},
+        session_token=_cookie_token(request))
+
+@app.post("/api/reminders/{reminder_id}/complete")
+async def complete_account_reminder(reminder_id: str, request: Request):
+    _account_origin_check(request)
+    _verified_identity_account_owner(request)
+    return await _account_worker("/account/reminders/" + quote(reminder_id, safe="") + "/complete",
+        "POST", payload={}, session_token=_cookie_token(request))
+
+@app.delete("/api/reminders/{reminder_id}")
+async def delete_account_reminder(reminder_id: str, body: ConfirmDeleteIn, request: Request):
+    _account_origin_check(request)
+    _verified_identity_account_owner(request)
+    if not body.confirmed:
+        raise HTTPException(409, "Explicit confirmation is required before deleting a reminder")
+    return await _account_worker("/account/reminders/" + quote(reminder_id, safe=""), "DELETE",
+        payload={"confirmed": True}, session_token=_cookie_token(request))
 
 @app.get("/api/account/history")
 async def account_history_list(request: Request):
@@ -1047,6 +1140,46 @@ async def chat(body: ChatIn, request: Request):
             "cache_source": "auto_cache",
             "token_usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
         }
+    # Phase 06 deterministic free-first tools. No model/provider call is needed.
+    tool_request = detect_tool_request(msg)
+    scientific = re.fullmatch(r"\s*(?:calculate\s+)?(?:sqrt|sin|cos|tan|asin|acos|atan|log|log10|ln|exp|abs|round|floor|ceil|factorial)\s*\(.*\)\s*", msg, re.I)
+    if scientific:
+        try:
+            tool_result = await execute_tool("calculator", {"expression": msg})
+            tool_reply = f"गणना का सही उत्तर: **{tool_result['result']}**।"
+        except Exception as exc:
+            tool_reply = "यह गणना सुरक्षित रूप से पूरी नहीं हो सकी: " + str(exc)
+        tool_id = "calculator"
+    elif tool_request:
+        tool_id, tool_args = tool_request
+        try:
+            tool_result = await execute_tool(tool_id, tool_args)
+            if tool_id == "datetime":
+                tool_reply = (f"अभी भारत में {tool_result['date']} है और दिन {tool_result['hindi_day']} है। "
+                              f"समय {tool_result['time']} (IST) है।")
+                if tool_args.get("action") == "add_days":
+                    tool_reply = f"उस दिन तारीख {tool_result['date']} होगी और दिन {tool_result['day']} होगा।"
+            else:
+                items = tool_result.get("results") or []
+                tool_reply = "Wikipedia पर यह जानकारी मिली:\n\n" + "\n\n".join(
+                    f"**{item['title']}**\n{item['snippet']}\nस्रोत: {item['url']}" for item in items
+                ) if items else "Wikipedia पर इस विषय के लिए कोई परिणाम नहीं मिला।"
+        except Exception as exc:
+            tool_reply = "मुफ़्त जानकारी सेवा अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें।"
+            print("RG free tool error:", type(exc).__name__, flush=True)
+    else:
+        tool_id = None
+    if tool_id:
+        with closing(sqlite3.connect(DB)) as tool_con:
+            tool_con.execute("INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)",
+                             ("user", msg, now_ts, body.session_id))
+            tool_con.execute("INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)",
+                             ("assistant", tool_reply, now_ts, body.session_id))
+            tool_con.commit()
+        return {"reply": tool_reply, "provider": "local" if tool_id != "wikipedia" else "free-web",
+                "model": "RG " + tool_id.title() + " Tool", "tool": tool_id,
+                "fallback": False, "cached": False,
+                "sources": ([item["url"] for item in tool_result.get("results", [])] if tool_id == "wikipedia" else [])}
     math_reply = _math_reply(msg)
     if math_reply:
         with closing(sqlite3.connect(DB)) as con:
