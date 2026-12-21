@@ -251,9 +251,16 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
         unread = bool(re.search(r"(?:unread|अपठित|unread\s+mail)", low))
         return "gmail", {"action": "list", "unread_only": unread, "limit": 5}
 
+    # Date-only questions stay with the local date/time tool, not Calendar.
+    if re.search(r"(आज.{0,12}(?:तारीख|date|दिन)|aaj.{0,12}date|आज\\s*कौन.?सा\\s*दिन|अभी\\s*(कितने|क्या)\\s*बजे|current\\s*time|what\\s+time\\s+is\\s+it|today.?s?\\s+date|आज\\s*का\\s*दिन)", low):
+        return "datetime", {"action": "now"}
+    if re.search(r"(कल\\s*(कौन.?सा\\s*दिन|की\\s*तारीख|क्या\\s*date)|परसों\\s*(कौन.?सा\\s*दिन|की\\s*तारीख|क्या\\s*date)|tomorrow.?s?\\s+date)", low):
+        offset = 2 if "परसों" in low else 1
+        return "datetime", {"action": "add_days", "days": offset}
+
     # Priority 2: Google Calendar. Meetings/schedules are calendar intent, not note search.
     calendar_terms = r"(?:calendar|कैलेंडर|schedule|शेड्यूल|event|इवेंट|कार्यक्रम|meeting|miting|me[e]?ting|मीटिंग|मिटिंग|बैठक|appointment|अपॉइंटमेंट)"
-    create_terms = r"(?:बनाओ|बना दो|जोड़ो|add|create|schedule|लगाओ|रखो|बुक करो)"
+    create_terms = r"(?:बनाओ|बना दो|जोड़ो|add|create|लगाओ|रखो|बुक करो)"
     if re.search(calendar_terms, low) and re.search(create_terms, low):
         now = dt.datetime.now(IST)
         day = now.date()
