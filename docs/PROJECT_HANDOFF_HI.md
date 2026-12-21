@@ -920,3 +920,21 @@ The owner has approved proceeding with the next RG product work, including secur
 - GitHub Actions Backend Tests run 50830309795 (commit c1a6e207...): backend unit tests PASS; Staging Memory CRUD, Auto-Cache D1, Account E2E and Account Tools PASS. Staging Identity Security (includes new Google token D1 test) was still running at handoff update; refresh before claiming complete full-workflow PASS.
 - After deployment, the previous Google token row in ephemeral Render SQLite is not migrated automatically. User must reconnect Google one final time so the callback writes the encrypted token into D1. After that, phone screen lock / Render sleep/restart should not remove the Google connection. Verify by connect once, confirm status connected, wait/screen-lock and reopen; check Gmail and Calendar. Do not ask user to reconnect repeatedly if the D1 test and status check pass.
 - main, Production and ALLOW_PAID_API=false remain untouched.
+
+## 2026-12-21 — RG Account Forgot Password (Staging; implementation pending mail-provider secret)
+
+- User requested password reset for existing RG account email, explicitly preserving the existing account ID, chats, memories, notes, reminders, and Google integration. No account/user record was deleted or modified.
+- Added authenticated-origin-protected backend proxy routes: POST /api/auth/password-reset/request and POST /api/auth/password-reset/confirm.
+- Added Cloudflare Worker D1 reset flow. Table rg_password_resets stores only SHA-256 token hashes, account owner ID, expiry and used timestamp.
+- Reset token is 32 random bytes; expiry is 30 minutes; older pending tokens for the same account are invalidated.
+- Resend email carries a reset link to the Staging frontend; account existence is not disclosed in the response.
+- Confirmation validates token and new password (10–256 chars), rehashes using existing scrypt parameters, verifies read-back, marks token used, and revokes all old sessions. It does not delete or recreate the user, so user ID and account-owned data remain.
+- Frontend RG Account panel now has “पासवर्ड भूल गए?”; it asks for email and shows status. Opening the emailed reset URL prompts for a new password.
+- Code committed on feature/rg-smart-auto-memory:
+  - 052f5308b37ba712cf1bec78109d3ca22c84e38a — initial worker/backend/UI flow
+  - 4fc363311da1f66b987781b50af8468dacf64ff2 — UI polish and backend proxy tests
+  - e7c4f37e3554664c6ef66aaed1cec9d2b9dfa12e — prevent account-existence disclosure if email provider config is missing
+- Required Cloudflare Worker secrets/config are not yet present: RESEND_API_KEY (secret) and RG_AUTH_FROM_EMAIL (verified Resend sender address). Worker settings were checked and currently show only MEMORIES_DB, RG_MEMORY_API_KEY and request limit vars. Do not claim password reset can send email until these are configured.
+- Current GitHub Actions Backend Tests run for final commit: 50837928155 (queued at handoff update); previous commit 4fc363311da1f66b987781b50af8468dacf64ff2 policy workflow passed, backend workflow still running. Refresh exact final-commit run before claiming PASS.
+- Render staging backend auto-deploy is in progress/queued from branch pushes. Do not deploy the Worker until the two Resend settings are supplied/configured. After user configures them, upload updated cloudflare/worker.js to rg-assistant-memory-staging while preserving MEMORIES_DB, RG_MEMORY_API_KEY and request limit bindings, then run staging tests and verify live.
+- Keep main, Production and ALLOW_PAID_API=false untouched.
