@@ -112,6 +112,12 @@ class AutomaticMemoryExtractionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, [])
         ai.assert_not_awaited()
 
+    async def test_ai_extractor_rejects_question_word_as_name(self):
+        ai = AsyncMock(return_value={"reply": """{"memories":[{"memory":"User's name is what","category":"user"}]}""", "fallback": False})
+        result = await extract_memory_candidates("Please remember my name is what", [], ai)
+        self.assertEqual(result, [])
+        ai.assert_awaited_once()
+
     async def test_returns_empty_for_casual_chat_when_model_says_no_memory(self):
         ai = AsyncMock(return_value={"reply": '{"memories":[]}', "fallback": False})
         result = await extract_memory_candidates("I lost ten rupees", [], ai)
