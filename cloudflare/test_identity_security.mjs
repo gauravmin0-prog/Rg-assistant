@@ -96,7 +96,17 @@ const [accountA, accountB] = await Promise.all([register("a"), register("b")]);
 const ownerA = ownerHash(`rg-account-${accountA.id}`);
 const ownerB = ownerHash(`rg-account-${accountB.id}`);
 
-console.log("TEST 1/4 two-account cross-account claim rejects Account B");
+console.log("TEST 0/5 usage meter route and D1 schema initialization");
+const usage = await workerCall("/usage/reserve", ownerA, "POST", {});
+assert.equal(usage.status, 200, `usage reserve route: ${JSON.stringify(usage.body)}`);
+assert.equal(usage.body.allowed, true, "usage reservation must be allowed");
+assert.ok(usage.body.reservation_id, "usage reservation id must be returned");
+const cancelled = await workerCall("/usage/cancel", ownerA, "POST", { reservation_id: usage.body.reservation_id });
+assert.equal(cancelled.status, 200, `usage cancellation: ${JSON.stringify(cancelled.body)}`);
+assert.equal(cancelled.body.finalized, true);
+console.log("PASS: /usage/reserve and /usage/cancel create and use rg_usage_meter in Staging D1");
+
+console.log("TEST 1/5 two-account cross-account claim rejects Account B");
 const cross = await makeCode(accountA, "cross");
 const crossMemory = `RG_CI_${run}_cross_account_memory`;
 await saveSourceMemory(cross.sourceOwner, crossMemory);
@@ -106,7 +116,7 @@ const wrongClaim = await apiPost("/api/identity/claim", accountB.cookie, { code:
 assert.equal(wrongClaim.status, 403, `Account B must be rejected: ${JSON.stringify(wrongClaim.body)}`);
 console.log("PASS: Account B cannot claim a code issued for Account A");
 
-console.log("TEST 2/4 authorized claim migrates memory and Account B remains isolated");
+console.log("TEST 2/5 authorized claim migrates memory and Account B remains isolated");
 const rightClaim = await apiPost("/api/identity/claim", accountA.cookie, { code: cross.code });
 assert.equal(rightClaim.status, 200, `Account A claim: ${JSON.stringify(rightClaim.body)}`);
 // Distinct account cookies represent separate browser/device sessions.
@@ -131,12 +141,12 @@ assert.ok(!readB.body.memories.some(item => item.memory === crossMemory), "Accou
 console.log("PASS: Account A Save→Claim/Migrate→Read succeeds; Account B isolation holds");
 console.log("PASS: authenticated Graph E2E, cross-owner entity/relation isolation, and separate-session graph migration verified");
 
-console.log("TEST 3/4 double-claim prevention");
+console.log("TEST 3/5 double-claim prevention");
 const double = await apiPost("/api/identity/claim", accountA.cookie, { code: cross.code });
 assert.equal(double.status, 409, `second claim must reject: ${JSON.stringify(double.body)}`);
 console.log("PASS: consumed link code cannot be reused");
 
-console.log("TEST 4/4 concurrent-claim permits exactly one winner");
+console.log("TEST 4/5 concurrent-claim permits exactly one winner");
 const concurrent = await makeCode(accountA, "concurrent");
 const claims = await Promise.all([
   apiPost("/api/identity/claim", accountA.cookie, { code: concurrent.code }),
@@ -147,4 +157,4 @@ const rejected = claims.filter(item => item.status === 409).length;
 assert.equal(successes, 1, `exactly one claim must succeed: ${JSON.stringify(claims)}`);
 assert.equal(rejected, 1, `exactly one claim must be rejected: ${JSON.stringify(claims)}`);
 console.log("PASS: concurrent claims produced exactly one success and one 409 rejection");
-console.log("ALL FOUR STAGING IDENTITY/MEMORY SECURITY TESTS PASSED");
+console.log("ALL FIVE STAGING USAGE/IDENTITY/MEMORY SECURITY TESTS PASSED");
