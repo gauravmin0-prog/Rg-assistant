@@ -4,7 +4,7 @@ const MOODS={sad:{rate:.84,pitch:.94},urgent:{rate:.92,pitch:.98},frustrated:{ra
 function normalizeTranscript(value){
   const text=String(value||"").trim();
   if(/^आरती$/u.test(text))return "RG";
-  return text.replace(/(^|[\\s,])(?:आईजी|आइजी)(?=$|[\\s,.!?])/giu,"$1RG").replace(/(^|[\\s,])हेलो\\s+(?:आंटी|आरती)(?=$|[\\s,.!?])/giu,"$1हेलो RG");
+  return text.replace(/(^|[\s,])(?:आईजी|आइजी)(?=$|[\s,.!?])/giu,"$1RG").replace(/(^|[\s,])हेलो\s+(?:आंटी|आरती)(?=$|[\s,.!?])/giu,"$1हेलो RG");
 }
 function createVoiceController(options={}){
  const win=options.windowRef||root, onState=options.onState||(()=>{}), onTranscript=options.onTranscript||(()=>{}), onError=options.onError||(()=>{});

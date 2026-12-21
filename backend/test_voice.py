@@ -6,7 +6,7 @@ from starlette.requests import Request
 from backend.main import SpeechIn, allow_elevenlabs_request, elevenlabs_is_enabled, speech, _elevenlabs_request_times
 
 
-class ElevenLabsOptInTests(unittest.TestCase):
+class ElevenLabsOptInTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         _elevenlabs_request_times.clear()
 
