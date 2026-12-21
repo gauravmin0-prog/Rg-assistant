@@ -32,6 +32,7 @@ class ToolRegistryTests(unittest.TestCase):
         self.assertEqual(detect_tool_request("आज क्या date है")[0], "datetime")
         self.assertEqual(detect_tool_request("aaj kya date hai")[0], "datetime")
         self.assertEqual(detect_tool_request("कल कौन सा दिन होगा")[1]["days"], 1)
+        self.assertEqual(detect_tool_request("Wikipedia पर चंद्रयान 3 की जानकारी खोजो")[1]["query"], "चंद्रयान 3")
 
     def test_registry_is_toggleable(self):
         ids = {tool["id"] for tool in list_tools()}
