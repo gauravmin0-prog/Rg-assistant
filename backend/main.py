@@ -731,16 +731,66 @@ async def account_me(request: Request):
 async def get_tool_catalog():
     return {"tools": list_tools(), "paid_api_allowed": False}
 
+async def _execute_account_action(tool_id: str, arguments: dict, request: Request):
+    action = str(arguments.get("action") or "list").lower()
+    token = _cookie_token(request)
+    if tool_id == "notes":
+        if action == "list":
+            return await _account_worker("/account/notes", "GET", session_token=token)
+        if action == "create":
+            title, body_text = str(arguments.get("title") or "").strip(), str(arguments.get("body") or "").strip()
+            if not title or len(title) > 160 or len(body_text) > 5000:
+                raise HTTPException(400, "Note title/body is invalid")
+            return await _account_worker("/account/notes", "POST",
+                payload={"title": title, "body": body_text}, session_token=token)
+        if action == "delete":
+            if not arguments.get("confirmed"):
+                raise HTTPException(409, "Explicit confirmation is required before deleting a note")
+            note_id = str(arguments.get("id") or "").strip()
+            if not note_id: raise HTTPException(400, "Note ID is required")
+            return await _account_worker("/account/notes/" + quote(note_id, safe=""), "DELETE",
+                payload={"confirmed": True}, session_token=token)
+    if tool_id == "reminders":
+        if action == "list":
+            return await _account_worker("/account/reminders", "GET", session_token=token)
+        if action == "create":
+            title, notes = str(arguments.get("title") or "").strip(), str(arguments.get("notes") or "").strip()
+            if not title or len(title) > 160 or len(notes) > 1000:
+                raise HTTPException(400, "Reminder title/notes are invalid")
+            return await _account_worker("/account/reminders", "POST",
+                payload={"title": title, "due_at": arguments.get("due_at"), "notes": notes},
+                session_token=token)
+        if action == "complete":
+            reminder_id = str(arguments.get("id") or "").strip()
+            if not reminder_id: raise HTTPException(400, "Reminder ID is required")
+            return await _account_worker("/account/reminders/" + quote(reminder_id, safe="") + "/complete",
+                "POST", payload={}, session_token=token)
+        if action == "delete":
+            if not arguments.get("confirmed"):
+                raise HTTPException(409, "Explicit confirmation is required before deleting a reminder")
+            reminder_id = str(arguments.get("id") or "").strip()
+            if not reminder_id: raise HTTPException(400, "Reminder ID is required")
+            return await _account_worker("/account/reminders/" + quote(reminder_id, safe=""), "DELETE",
+                payload={"confirmed": True}, session_token=token)
+    raise HTTPException(400, "Unsupported account tool action")
+
+
 @app.post("/api/tools/execute")
 async def run_registered_tool(body: ToolExecuteIn, request: Request):
-    # Tool invocation is deliberately explicit and registry-controlled.
+    # Tool invocation is deliberately explicit, account-authenticated and registry-controlled.
     _account_origin_check(request)
     await _verified_identity_account_owner(request)
     try:
-        result = await execute_tool(body.tool_id, body.arguments)
+        if body.tool_id in {"notes", "reminders"}:
+            result = await _execute_account_action(body.tool_id, body.arguments, request)
+        else:
+            result = await execute_tool(body.tool_id, body.arguments)
+    except HTTPException:
+        raise
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(400, str(exc))
-    return {"tool": body.tool_id, "result": result}
+    tool_meta = next((item for item in list_tools() if item["id"] == body.tool_id), {})
+    return {"tool": body.tool_id, "label": tool_meta.get("label", "Tool: " + body.tool_id.title()), "result": result}
 
 @app.get("/api/notes")
 async def list_account_notes(request: Request):
@@ -1158,7 +1208,25 @@ async def chat(body: ChatIn, request: Request):
         tool_id, tool_args = tool_request
         tool_result = {}
         try:
-            tool_result = await execute_tool(tool_id, tool_args)
+            if tool_id in {"notes", "reminders"}:
+                tool_result = await _execute_account_action(tool_id, tool_args, request)
+                if tool_args.get("action") == "list":
+                    key = "notes" if tool_id == "notes" else "reminders"
+                    entries = tool_result.get(key, []) if isinstance(tool_result, dict) else []
+                    tool_reply = (("आपके नोट्स" if tool_id == "notes" else "आपके रिमाइंडर / To-do") +
+                        ":\\n" + ("\\n".join(
+                            f"• {item.get('title','(बिना शीर्षक)')} — ID: {item.get('id','')}" for item in entries
+                        ) if entries else "अभी कोई आइटम सेव नहीं है।"))
+                elif tool_args.get("action") == "create":
+                    item = tool_result.get("note") or tool_result.get("reminder") or tool_result
+                    tool_reply = ("नोट सेव हो गया।" if tool_id == "notes" else "रिमाइंडर सेव हो गया।") + (
+                        " ID: " + str(item.get("id")) if isinstance(item, dict) and item.get("id") else "")
+                elif tool_args.get("action") == "delete":
+                    tool_reply = "आपका आइटम हटा दिया गया है।"
+                else:
+                    tool_reply = "आपका काम अपडेट कर दिया गया है।"
+            else:
+                tool_result = await execute_tool(tool_id, tool_args)
             if tool_id == "datetime":
                 if tool_args.get("action") == "add_days":
                     day_hi = {
@@ -1174,8 +1242,16 @@ async def chat(body: ChatIn, request: Request):
                 tool_reply = "Wikipedia पर यह जानकारी मिली:\n\n" + "\n\n".join(
                     f"**{item['title']}**\n{item['snippet']}\nस्रोत: {item['url']}" for item in items
                 ) if items else "Wikipedia पर इस विषय के लिए कोई परिणाम नहीं मिला।"
+        except HTTPException as exc:
+            if exc.status_code == 409 and tool_args.get("action") == "delete":
+                tool_reply = "यह हटाने वाला काम सुरक्षित रखने के लिए पुष्टि माँगता है। कृपया आइटम ID के साथ 'हाँ, पुष्टि करता/करती हूँ' लिखकर दोबारा भेजें।"
+            elif exc.status_code in {401, 403}:
+                tool_reply = "नोट्स और रिमाइंडर इस्तेमाल करने के लिए कृपया अपने RG अकाउंट में साइन इन करें।"
+            else:
+                tool_reply = "यह Account Tool अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें।"
+            print("RG account tool error:", exc.status_code, str(exc.detail)[:160], flush=True)
         except Exception as exc:
-            tool_reply = "मुफ़्त जानकारी सेवा अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें।"
+            tool_reply = "मुफ़्त टूल अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें।"
             status = getattr(getattr(exc, "response", None), "status_code", None)
             print("RG free tool error:", type(exc).__name__, "status=" + str(status or "n/a"), flush=True)
     else:
@@ -1187,8 +1263,10 @@ async def chat(body: ChatIn, request: Request):
             tool_con.execute("INSERT INTO messages(role,content,created_at,session_id) VALUES(?,?,?,?)",
                              ("assistant", tool_reply, now_ts, body.session_id))
             tool_con.commit()
+        tool_meta = next((item for item in list_tools() if item["id"] == tool_id), {})
         return {"reply": tool_reply, "provider": "local" if tool_id != "wikipedia" else "free-web",
                 "model": "RG " + tool_id.title() + " Tool", "tool": tool_id,
+                "tool_label": tool_meta.get("label", "Tool: " + tool_id.title()),
                 "fallback": False, "cached": False,
                 "sources": ([item["url"] for item in tool_result.get("results", [])] if tool_id == "wikipedia" else [])}
     math_reply = _math_reply(msg)
