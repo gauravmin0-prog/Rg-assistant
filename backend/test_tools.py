@@ -46,6 +46,20 @@ class ToolRegistryTests(unittest.TestCase):
         self.assertEqual([x["id"] for x in filter_saved_items(saved, "Meri miting kab h")], ["note-1"])
         self.assertEqual([x["id"] for x in filter_saved_items(saved, "meri meeting kab hai")], ["note-1"])
 
+    def test_search_action_formats_matching_saved_note_not_generic_update(self):
+        from backend.tools.registry import filter_saved_items, format_saved_items_reply
+        saved = [
+            {"title": "सुबह की मीटिंग", "body": "कल सुबह 9 बजे मीटिंग है", "id": "note-1"},
+            {"title": "किराना", "body": "दूध लेना", "id": "note-2"},
+        ]
+        for query in ("Meri miting kab h", "1. Meri miting kab h", "meri meeting kab hai"):
+            matches = filter_saved_items(saved, query)
+            reply = format_saved_items_reply(matches, "notes", "search")
+            self.assertIn("आपके सेव नोट के अनुसार", reply)
+            self.assertIn("कल सुबह 9 बजे मीटिंग है", reply)
+            self.assertNotIn("आपका काम अपडेट कर दिया गया है", reply)
+            self.assertNotIn("दूध लेना", reply)
+
     def test_reply_placeholder_sanitizer(self):
         from backend.tools.registry import sanitize_reply_placeholders
         self.assertEqual(sanitize_reply_placeholders("Arre [user_name] ji"), "Arre  ji")
