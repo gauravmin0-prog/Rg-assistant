@@ -2,8 +2,9 @@
 "use strict";
 const MOODS={sad:{rate:.84,pitch:.94},urgent:{rate:.92,pitch:.98},frustrated:{rate:.88,pitch:.98},technical:{rate:.96,pitch:1},playful:{rate:1.04,pitch:1.13},affectionate:{rate:.92,pitch:1.1},happy:{rate:1.03,pitch:1.12},general:{rate:1,pitch:1.1}};
 function normalizeTranscript(value){
- const text=String(value||"").trim();
- return text.replace(/(^|[\s,])(?:आईजी|आइजी)(?=$|[\s,.!?])/giu,"$1RG").replace(/(^|[\s,])हेलो\s+आंटी(?=$|[\s,.!?])/giu,"$1हेलो RG");
+  const text=String(value||"").trim();
+  if(/^आरती$/u.test(text))return "RG";
+  return text.replace(/(^|[\\s,])(?:आईजी|आइजी)(?=$|[\\s,.!?])/giu,"$1RG").replace(/(^|[\\s,])हेलो\\s+(?:आंटी|आरती)(?=$|[\\s,.!?])/giu,"$1हेलो RG");
 }
 function createVoiceController(options={}){
  const win=options.windowRef||root, onState=options.onState||(()=>{}), onTranscript=options.onTranscript||(()=>{}), onError=options.onError||(()=>{});

@@ -137,7 +137,7 @@ export default {
           if(url.pathname==="/usage/cancel") result=await env.MEMORIES_DB.prepare("UPDATE rg_usage_meter SET status='cancelled' WHERE id=? AND owner_id=? AND status='reserved'").bind(id,usageOwner).run();
           else {
             const provider=String(body.provider||"unknown").toLowerCase();
-            if(!["groq","gemini"].includes(provider)) return Response.json({error:"Unsupported provider"},{status:400,headers});
+            if(!["groq","gemini","cerebras","openrouter","local"].includes(provider)) return Response.json({error:"Unsupported provider"},{status:400,headers});
             const prompt=Math.max(0,Number(body.prompt_tokens)||0), completion=Math.max(0,Number(body.completion_tokens)||0);
             const total=Math.max(0,Number(body.total_tokens)||prompt+completion);
             result=await env.MEMORIES_DB.prepare("UPDATE rg_usage_meter SET status='completed',provider=?,prompt_tokens=?,completion_tokens=?,total_tokens=? WHERE id=? AND owner_id=? AND status='reserved'").bind(provider,prompt,completion,total,id,usageOwner).run();

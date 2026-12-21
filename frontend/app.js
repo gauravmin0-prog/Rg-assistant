@@ -228,7 +228,8 @@ function appendInlineMarkdown(parent,text){const pattern=/(\x60[^\x60]+\x60|\*\*
 function renderMarkdown(target,source){const lines=String(source||'').replace(/\\n/g,'\n').replace(/\r\n?/g,'\n').split('\n');let i=0;while(i<lines.length){const line=lines[i];if(!line.trim()){i++;continue;}if(line.startsWith('```')){const lang=line.slice(3).trim();i++;const code=[];while(i<lines.length&&!lines[i].startsWith('```'))code.push(lines[i++]);if(i<lines.length)i++;const wrap=document.createElement('section');wrap.className='code-block';const head=document.createElement('div');head.className='code-block-head';const label=document.createElement('span');label.textContent=lang||'Code';const copy=document.createElement('button');copy.type='button';copy.className='copy-code';copy.textContent='Copy code';const pre=document.createElement('pre');const el=document.createElement('code');el.textContent=code.join('\n');pre.appendChild(el);copy.onclick=async()=>{try{await copyText(code.join('\n'));copy.textContent='Copied ✓';}catch(_){copy.textContent='Copy failed';}setTimeout(()=>copy.textContent='Copy code',1500);};head.append(label,copy);wrap.append(head,pre);target.appendChild(wrap);continue;}if(/^#{1,6}\s/.test(line)){const level=line.match(/^#+/)[0].length;const h=document.createElement('h'+Math.min(level,4));appendInlineMarkdown(h,line.replace(/^#{1,6}\s+/,''));target.appendChild(h);i++;continue;}if(/^\s*\|/.test(line)&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1])){const parse=s=>s.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(x=>x.trim());const wrap=document.createElement('div');wrap.className='markdown-table-wrap';const table=document.createElement('table');const head=document.createElement('thead');const row=document.createElement('tr');parse(line).forEach(v=>{const th=document.createElement('th');appendInlineMarkdown(th,v);row.appendChild(th);});head.appendChild(row);table.appendChild(head);i+=2;const body=document.createElement('tbody');while(i<lines.length&&/^\s*\|/.test(lines[i])){const tr=document.createElement('tr');parse(lines[i++]).forEach(v=>{const td=document.createElement('td');appendInlineMarkdown(td,v);tr.appendChild(td);});body.appendChild(tr);}table.appendChild(body);wrap.appendChild(table);target.appendChild(wrap);continue;}if(/^\s*[-*+]\s+/.test(line)||/^\s*\d+[.)]\s+/.test(line)){const ordered=/^\s*\d+[.)]\s+/.test(line);const list=document.createElement(ordered?'ol':'ul');while(i<lines.length&&(/^\s*[-*+]\s+/.test(lines[i])||/^\s*\d+[.)]\s+/.test(lines[i]))){const li=document.createElement('li');appendInlineMarkdown(li,lines[i++].replace(/^\s*(?:[-*+]|\d+[.)])\s+/,''));list.appendChild(li);}target.appendChild(list);continue;}const p=document.createElement('p');appendInlineMarkdown(p,line);target.appendChild(p);i++;}}
 async function copyText(value){if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(String(value));return;}const area=document.createElement('textarea');area.value=String(value);area.setAttribute('readonly','');area.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';document.body.appendChild(area);area.select();const ok=document.execCommand('copy');area.remove();if(!ok)throw Error('Copy failed');}
 let activeChatController=null;
-function renderMessage(item,index=chatMessages.indexOf(item)){const d=document.createElement('article');d.className='bubble '+item.role;d.dataset.messageIndex=String(index);const content=document.createElement('div');content.className='message-content';renderMarkdown(content,item.text);d.appendChild(content);if(item.role==='assistant'&&(item.provider||item.model||item.fallback)){const meta=document.createElement('small');meta.className='provider-meta';meta.textContent=item.fallback?'AI Provider: Fallback':'AI Provider: '+(item.provider==='groq'?'Groq':item.provider==='gemini'?'Gemini':item.provider==='local'?'RG Local':'Unknown')+(item.model?' • '+item.model:'');d.appendChild(meta);}if(item.text){const actions=document.createElement('div');actions.className='message-actions';const add=(symbol,label,fn)=>{const b=document.createElement('button');b.type='button';b.className='message-action-icon';b.textContent=symbol;b.title=label;b.setAttribute('aria-label',label);b.onclick=async()=>{try{await fn(b);}catch(e){console.warn(label+' failed',e);b.title=label+' असफल';}};actions.appendChild(b);};add('⧉','Copy',async b=>{await copyText(item.text);b.textContent='✓';setTimeout(()=>b.textContent='⧉',1200);});add('⌗','Select Text',()=>{const range=document.createRange();range.selectNodeContents(content);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);});if(item.role==='assistant'){add('♫','Read Aloud / Stop',b=>{if(window.speechSynthesis?.speaking){window.speechSynthesis.cancel();setCoreState('idle');}else speak(item.text,b,false,item.mood||'general');});add('↻','Regenerate',()=>{const idx=chatMessages.findLastIndex(m=>m.role==='user');if(idx<0)return;const text=chatMessages[idx].text;chatMessages=chatMessages.slice(0,idx+1);saveChat();renderChat();send(text);});add('↗','Share',async b=>{if(navigator.share)await navigator.share({title:'RG Assistant',text:item.text});else{await copyText(item.text);b.textContent='✓';setTimeout(()=>b.textContent='↗',1200);}});}else{add('✎','Edit & Resend',()=>{const edited=window.prompt('अपना संदेश बदलें:',item.text);if(edited===null||!edited.trim())return;chatMessages=chatMessages.slice(0,index);saveChat();renderChat();send(edited.trim());});}d.appendChild(actions);}box.appendChild(d);}
+let chatPending=false;
+function renderMessage(item,index=chatMessages.indexOf(item)){const d=document.createElement('article');d.className='bubble '+item.role;d.dataset.messageIndex=String(index);const content=document.createElement('div');content.className='message-content';renderMarkdown(content,item.text);d.appendChild(content);if(item.role==='assistant'&&(item.provider||item.model||item.fallback)){const meta=document.createElement('small');meta.className='provider-meta';const source=item.cache_source||(item.model?.includes('Dharmik Local Knowledge Base')?'dharmik_kb':item.model?.includes('RG Auto-Cache')?'auto_cache':item.model?.includes('Fixed Reply Cache')?'fixed_reply_cache':null);const label=source==='auto_cache'?'RG Auto-Cache':source==='dharmik_kb'?'Dharmik KB':source==='fixed_reply_cache'?'RG Fixed Reply Cache':item.provider==='groq'?'Groq':item.provider==='gemini'?'Gemini':item.provider==='cerebras'?'Cerebras':item.provider==='openrouter'?'OpenRouter Free':item.provider==='local'?'RG Local':'Unknown';meta.textContent=item.fallback?'AI Provider: Fallback':'AI Provider: '+label+(item.provider==='cache'?' • 0 tokens':(item.model?' • '+item.model:''));d.appendChild(meta);}if(item.text){const actions=document.createElement('div');actions.className='message-actions';const add=(symbol,label,fn)=>{const b=document.createElement('button');b.type='button';b.className='message-action-icon';b.textContent=symbol;b.title=label;b.setAttribute('aria-label',label);b.onclick=async()=>{try{await fn(b);}catch(e){console.warn(label+' failed',e);b.title=label+' असफल';}};actions.appendChild(b);};add('⧉','Copy',async b=>{await copyText(item.text);b.textContent='✓';setTimeout(()=>b.textContent='⧉',1200);});add('⌗','Select Text',()=>{const range=document.createRange();range.selectNodeContents(content);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);});if(item.role==='assistant'){add('♫','Read Aloud / Stop',b=>{if(window.speechSynthesis?.speaking){window.speechSynthesis.cancel();setCoreState('idle');}else speak(item.text,b,false,item.mood||'general');});add('↻','Regenerate',()=>{const idx=chatMessages.findLastIndex(m=>m.role==='user');if(idx<0)return;const text=chatMessages[idx].text;chatMessages=chatMessages.slice(0,idx+1);saveChat();renderChat();send(text);});add('↗','Share',async b=>{if(navigator.share)await navigator.share({title:'RG Assistant',text:item.text});else{await copyText(item.text);b.textContent='✓';setTimeout(()=>b.textContent='↗',1200);}});}else{add('✎','Edit & Resend',()=>{const edited=window.prompt('अपना संदेश बदलें:',item.text);if(edited===null||!edited.trim())return;chatMessages=chatMessages.slice(0,index);saveChat();renderChat();send(edited.trim());});}d.appendChild(actions);}box.appendChild(d);}
 function renderChat(){
   box.innerHTML="";
   if(!chatMessages.length){showWelcome();return;}
@@ -351,50 +352,43 @@ async function sendImage(prompt){
   }
 }
 async function requestWithRecovery(url,options){
-  // Retry once only after a browser-level network failure and a successful health check.
+  // A failed POST may already have reached the server. Never replay it automatically.
   try{return await fetch(url,options);}
   catch(firstError){
     if(!(firstError instanceof TypeError))throw firstError;
-    await new Promise(resolve=>setTimeout(resolve,1200));
-    try{
-      const health=await fetch(API+"/api/health",{cache:"no-store"});
-      if(!health.ok)throw new Error("Backend health HTTP "+health.status);
-      await health.json();
-    }catch(healthError){
-      throw new Error("Backend health check असफल: "+healthError.message);
-    }
-    await new Promise(resolve=>setTimeout(resolve,700));
-    try{return await fetch(url,options);}
-    catch(secondError){throw new Error("Health OK, लेकिन chat request फिर भी connect नहीं हुई: "+secondError.message);}
+    try{const health=await fetch(API+"/api/health",{cache:"no-store"});if(!health.ok)throw new Error("Backend health HTTP "+health.status);await health.json();}
+    catch(healthError){throw new Error("Backend health check असफल: "+healthError.message);}
+    throw new Error("Network response खो गया। Duplicate AI request से बचने के लिए automatic retry रोका गया है; chat history जाँचकर ही दोबारा Send करें।");
   }
 }
 async function send(text){
+  if(chatPending)return false;
+  const message=String(text||"").trim();if(!message)return false;
+  chatPending=true;
   voiceController?.stopListening();voiceController?.stopSpeech();
-  if(imageMode){await sendImage(text);return;}
-  append("user",text);input.value="";
+  if(imageMode){try{await sendImage(message);}finally{chatPending=false;updateComposerState();}return true;}
+  append("user",message);input.value="";
   setCoreState("thinking");
   const waiting=document.createElement("div");waiting.className="bubble assistant";waiting.textContent="सोच रही हूँ…";box.appendChild(waiting);box.scrollTop=box.scrollHeight;
   try{
-    activeChatController=new AbortController();updateComposerState();const r=await requestWithRecovery(API+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},signal:activeChatController.signal,body:JSON.stringify({message:text,session_id:sessionId,user_id:userId})});
+    activeChatController=new AbortController();updateComposerState();const r=await requestWithRecovery(API+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},signal:activeChatController.signal,body:JSON.stringify({message,session_id:sessionId,user_id:userId})});
     let j={};try{j=await r.json();}catch(_){throw new Error("Backend ने valid JSON नहीं दिया (HTTP "+r.status+")");}
     if(!r.ok)throw Error(j.detail||("Server HTTP "+r.status));
-    let reply=String(j.reply||"").trim();
-    const isFirstAssistant=!chatMessages.some(m=>m.role==="assistant");
-    reply=cleanGreeting(reply);
+    let reply=String(j.reply||"").trim();const isFirstAssistant=!chatMessages.some(m=>m.role==="assistant");reply=cleanGreeting(reply);
     if(isFirstAssistant)reply="राधे राधे 🙏"+(reply?"\\n\\n"+reply:"");
     waiting.remove();
-    const item=append("assistant",reply,{provider:j.provider||null,model:j.model||null,fallback:!!j.fallback,mood:j.mood||"general"});
-    const b=box.lastElementChild?.querySelector(".speak");
-    speak(item.text,b,true,item.mood||"general");
+    const item=append("assistant",reply,{provider:j.provider||null,model:j.model||null,cache_source:j.cache_source||null,fallback:!!j.fallback,mood:j.mood||"general"});
+    const b=box.lastElementChild?.querySelector(".speak");speak(item.text,b,true,item.mood||"general");
   }catch(e){
     setCoreState("idle");
-    if(e.name==="AbortError"){waiting.textContent="Generation रोक दी गई।";return;}
-    waiting.textContent="RG कनेक्शन जाँच: "+String(e.message||e)+"। संदेश चैट में सुरक्षित है; फिर से भेजने के लिए Send दबाएँ।";
-    console.warn("RG chat connection diagnostic:",e);
-  }finally{activeChatController=null;setCoreState("idle");updateComposerState();}
+    if(e.name==="AbortError"){waiting.textContent="Generation रोक दी गई।";return false;}
+    waiting.textContent="RG कनेक्शन जाँच: "+String(e.message||e)+"। संदेश चैट में सुरक्षित है; दोबारा भेजने से पहले chat history जाँचें।";
+    console.warn("RG chat connection diagnostic:",e);return false;
+  }finally{activeChatController=null;chatPending=false;setCoreState("idle");updateComposerState();}
+  return true;
 }
-function updateComposerState(){const stop=document.querySelector("#stop-generation"),sendBtn=form.querySelector(".send"),running=!!activeChatController;if(stop)stop.hidden=!running;if(sendBtn)sendBtn.hidden=running;}
-function stopGeneration(){if(activeChatController){activeChatController.abort();activeChatController=null;updateComposerState();setCoreState("idle");}}
+function updateComposerState(){const stop=document.querySelector("#stop-generation"),sendBtn=form.querySelector(".send"),running=chatPending;if(stop)stop.hidden=!running;if(sendBtn)sendBtn.hidden=running;}
+function stopGeneration(){if(activeChatController){activeChatController.abort();setCoreState("idle");}}
 form.addEventListener("submit",e=>{e.preventDefault();if(input.value.trim())send(input.value.trim());});
 window.rgSendToChat = (text) => { input.value = String(text || ""); send(input.value.trim()); };
 document.querySelector("#stop-generation").onclick=stopGeneration;

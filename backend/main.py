@@ -362,6 +362,29 @@ class SpeechIn(BaseModel):
     mood: str = "general"
 
 
+MAX_ELEVENLABS_TEXT_CHARS = 2500
+ELEVENLABS_RATE_WINDOW_SECONDS = 60
+ELEVENLABS_RATE_LIMIT = 8
+_elevenlabs_request_times: dict[str, list[float]] = {}
+
+
+def allow_elevenlabs_request(owner_key: str, now: float | None = None) -> bool:
+    """Process-local per-account burst guard; remote TTS stays explicit opt-in."""
+    current = time.monotonic() if now is None else float(now)
+    cutoff = current - ELEVENLABS_RATE_WINDOW_SECONDS
+    recent = [stamp for stamp in _elevenlabs_request_times.get(owner_key, []) if stamp > cutoff]
+    if len(recent) >= ELEVENLABS_RATE_LIMIT:
+        _elevenlabs_request_times[owner_key] = recent
+        return False
+    recent.append(current)
+    _elevenlabs_request_times[owner_key] = recent
+    if len(_elevenlabs_request_times) > 2048:
+        for key in list(_elevenlabs_request_times)[:512]:
+            if not _elevenlabs_request_times[key] or _elevenlabs_request_times[key][-1] <= cutoff:
+                _elevenlabs_request_times.pop(key, None)
+    return True
+
+
 def elevenlabs_is_enabled() -> bool:
     return os.getenv("RG_ELEVENLABS_ENABLED", "").strip().lower() in {"1", "true", "yes", "on"}
 
@@ -1441,11 +1464,19 @@ def voice_status():
 
 
 @app.post("/api/speech")
-async def speech(body: SpeechIn):
+async def speech(body: SpeechIn, request: Request):
     if not elevenlabs_is_enabled():
         raise HTTPException(503, "ElevenLabs बंद है। इसे केवल स्पष्ट opt-in से चालू करें।")
-    key = os.getenv("ELEVENLABS_API_KEY", "")
-    voice = os.getenv("ELEVENLABS_VOICE_ID", "")
+    owner_key = await _verified_identity_account_owner(request)
+    text = str(body.text or "").strip()
+    if not text:
+        raise HTTPException(400, "Speech text खाली नहीं हो सकता।")
+    if len(text) > MAX_ELEVENLABS_TEXT_CHARS:
+        raise HTTPException(413, f"Speech text अधिकतम {MAX_ELEVENLABS_TEXT_CHARS} characters का हो सकता है।")
+    if not allow_elevenlabs_request(owner_key):
+        raise HTTPException(429, "Voice rate limit पूरी हो गई है। एक मिनट बाद फिर कोशिश करें।")
+    key = os.getenv("ELEVENLABS_API_KEY", "").strip()
+    voice = os.getenv("ELEVENLABS_VOICE_ID", "").strip()
     if not key or not voice:
         raise HTTPException(503, "ElevenLabs credentials server environment me set nahi hain")
     try:
