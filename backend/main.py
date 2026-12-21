@@ -1,5 +1,5 @@
 # RG Premium 2.1 frontend-compatible release marker (no backend behavior change)
-import os, sqlite3, time, base64, ast, operator, re, asyncio, secrets, hashlib, unicodedata
+import os, sqlite3, time, base64, ast, operator, re, asyncio, secrets, hashlib, unicodedata, json
 from contextlib import closing
 from urllib.parse import quote
 import httpx
@@ -19,7 +19,7 @@ try:
     from .ai_router import get_ai_response, provider_status, ALLOW_PAID_API
     from .rg_skills import select_skills, public_skill_catalog
     from .rg_workflows import build_workflow
-    from .tools.registry import execute_tool, list_tools, detect_tool_request, sanitize_reply_placeholders, filter_saved_items, format_saved_items_reply
+    from .tools.registry import execute_tool, list_tools, detect_tool_request, sanitize_reply_placeholders, filter_saved_items, format_saved_items_reply, normalize_tool_input, normalize_tool_input
     from .rg_memory import extract_memory_candidates, extract_user_name, is_user_name_question, latest_valid_user_name_memory, filter_user_name_memories, extract_relationship_name, recall_relationship_name, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, classify_conversation_context, extract_explicit_relation, extract_relationship_name
 except ImportError:
     from dharmik_kb import lookup_dharmik_answer
@@ -66,6 +66,9 @@ def init_db():
            prompt_tokens INTEGER NOT NULL DEFAULT 0,
            completion_tokens INTEGER NOT NULL DEFAULT 0,
            total_tokens INTEGER NOT NULL DEFAULT 0)""")
+        con.execute("""CREATE TABLE IF NOT EXISTS rg_pending_google_events
+          (owner_id TEXT NOT NULL, session_id TEXT NOT NULL, event_json TEXT NOT NULL,
+           created_at INTEGER NOT NULL, PRIMARY KEY(owner_id, session_id))""")
         con.execute("""CREATE TABLE IF NOT EXISTS rg_daily_usage
           (id INTEGER PRIMARY KEY AUTOINCREMENT, user_key TEXT NOT NULL, day TEXT NOT NULL,
            provider TEXT NOT NULL, created_at INTEGER NOT NULL)""")
@@ -1294,8 +1297,28 @@ async def chat(body: ChatIn, request: Request):
             'knowledge_id': dharmik_match["id"],
             'token_usage': {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0},
         }
-    tool_request = detect_tool_request(msg)
-    scientific_tool_request = bool(re.fullmatch(r"\s*(?:calculate\s+)?(?:sqrt|sin|cos|tan|asin|acos|atan|log|log10|ln|exp|abs|round|floor|ceil|factorial)\s*\(.*\)\s*", msg, re.I))
+    tool_request = detect_tool_request(normalize_tool_input(msg))
+    google_owner_id = None
+    pending_google_key = None
+    # A chat-created Calendar event is staged first and executed only after a
+    # separate explicit confirmation in the same authenticated account/session.
+    if tool_request and tool_request[0] in {"gmail", "google_calendar"}:
+        _account_origin_check(request)
+        google_owner_id = await _verified_identity_account_owner(request)
+    elif re.search(r"(?i)^(?:हाँ|हां|yes|confirm|पुष्टि)(?:\\s|[,!.।]|$)", normalize_tool_input(msg)):
+        _account_origin_check(request)
+        google_owner_id = await _verified_identity_account_owner(request)
+        with closing(sqlite3.connect(DB)) as pending_con:
+            pending = pending_con.execute(
+                "SELECT event_json, created_at FROM rg_pending_google_events WHERE owner_id=? AND session_id=?",
+                (google_owner_id, body.session_id),
+            ).fetchone()
+        if pending and int(time.time()) - int(pending[1]) <= 600:
+            tool_request = ("google_calendar", {
+                "action": "create", "event": json.loads(pending[0]), "confirmed": True
+            })
+            pending_google_key = (google_owner_id, body.session_id)
+        scientific_tool_request = bool(re.fullmatch(r"\s*(?:calculate\s+)?(?:sqrt|sin|cos|tan|asin|acos|atan|log|log10|ln|exp|abs|round|floor|ceil|factorial)\s*\(.*\)\s*", msg, re.I))
     # Dynamic date/time and live lookup results must never be served from global Auto-Cache.
     auto_cached_reply = None if tool_request or scientific_tool_request else await cloudflare_auto_cache_request("GET", msg)
     if auto_cached_reply:
@@ -1344,6 +1367,80 @@ async def chat(body: ChatIn, request: Request):
                     tool_reply = "आपका आइटम हटा दिया गया है।"
                 else:
                     tool_reply = "आपका काम अपडेट कर दिया गया है।"
+            elif tool_id == "gmail":
+                if not google_owner_id:
+                    raise HTTPException(401, "Google account authentication is required.")
+                messages = await google_integrations.list_messages(
+                    owner_id=google_owner_id,
+                    unread_only=bool(tool_args.get("unread_only")),
+                    limit=int(tool_args.get("limit") or 5),
+                )
+                if not messages:
+                    tool_reply = "आपके Gmail इनबॉक्स में कोई मेल नहीं मिला।"
+                else:
+                    latest = messages[0]
+                    body_text = str(latest.get("body") or latest.get("snippet") or "").strip()
+                    # Do not send email or create a draft from a read/summary request.
+                    excerpt = body_text[:5000] if body_text else "इस ईमेल का पढ़ने योग्य body उपलब्ध नहीं है।"
+                    tool_reply = (
+                        "**आपका सबसे नया ईमेल**\\n"
+                        f"**विषय:** {latest.get('subject') or '(बिना विषय)'}\\n"
+                        f"**भेजने वाला:** {latest.get('from') or 'अज्ञात'}\\n"
+                        f"**तारीख:** {latest.get('date') or 'उपलब्ध नहीं'}\\n\\n"
+                        "**ईमेल का मुख्य内容:**\\n" + excerpt
+                    )
+                tool_result = {"messages": messages}
+            elif tool_id == "google_calendar":
+                if not google_owner_id:
+                    raise HTTPException(401, "Google account authentication is required.")
+                action = tool_args.get("action", "list")
+                if action == "list":
+                    from datetime import datetime, timedelta
+                    from zoneinfo import ZoneInfo
+                    now = datetime.now(ZoneInfo("Asia/Kolkata"))
+                    days = max(1, min(int(tool_args.get("days") or 1), 30))
+                    events = await google_integrations.list_events(
+                        owner_id=google_owner_id, time_min=now.isoformat(),
+                        time_max=(now + timedelta(days=days)).isoformat(),
+                    )
+                    tool_result = {"events": events}
+                    if events:
+                        tool_reply = f"**आने वाले {days} दिनों के Calendar events:**\\n" + "\\n".join(
+                            f"• {item.get('summary')} — {item.get('start')}" for item in events
+                        )
+                    else:
+                        tool_reply = f"आने वाले {days} दिनों में कोई Calendar event नहीं मिला।"
+                elif action == "create" and tool_args.get("confirmed") is True:
+                    created = await google_integrations.create_event(
+                        owner_id=google_owner_id, event=tool_args.get("event") or {}, confirmed=True
+                    )
+                    tool_result = {"event": created, "created": True}
+                    tool_reply = "आपकी Google Calendar meeting सफलतापूर्वक बना दी गई है।"
+                    if pending_google_key:
+                        with closing(sqlite3.connect(DB)) as pending_con:
+                            pending_con.execute(
+                                "DELETE FROM rg_pending_google_events WHERE owner_id=? AND session_id=?",
+                                pending_google_key,
+                            )
+                            pending_con.commit()
+                elif action == "create":
+                    event = tool_args.get("event") or {}
+                    with closing(sqlite3.connect(DB)) as pending_con:
+                        pending_con.execute(
+                            "INSERT OR REPLACE INTO rg_pending_google_events(owner_id,session_id,event_json,created_at) VALUES(?,?,?,?)",
+                            (google_owner_id, body.session_id, json.dumps(event, ensure_ascii=False), int(time.time())),
+                        )
+                        pending_con.commit()
+                    tool_result = {"event": event, "confirmation_required": True}
+                    tool_reply = (
+                        "मैंने Calendar event का preview तैयार किया है:\\n"
+                        f"**{event.get('summary', 'Meeting')}**\\n"
+                        f"**शुरुआत:** {(event.get('start') or {}).get('dateTime', '')}\\n"
+                        f"**समाप्ति:** {(event.get('end') or {}).get('dateTime', '')}\\n\\n"
+                        "इसे बनाने के लिए 10 मिनट के भीतर इसी chat में **हाँ, confirm** लिखें। अभी कोई event create नहीं हुआ है।"
+                    )
+                else:
+                    raise ValueError("Unsupported Google Calendar action")
             else:
                 tool_result = await execute_tool(tool_id, tool_args)
             if tool_id == "datetime":
