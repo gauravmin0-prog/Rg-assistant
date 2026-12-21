@@ -133,6 +133,12 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ github.event_name != 'pull_request' }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
       - name: Verify account-scoped notes and reminders with confirmation safeguards
         env:
           RG_STAGING_API_URL: https://rg-assistant-api-staging.onrender.com
