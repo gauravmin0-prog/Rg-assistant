@@ -1023,3 +1023,19 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - The password-reset regression assertions are present in `cloudflare/test_identity_security.mjs` (blob SHA `40ed460d81ac053ed378362a0574b17313bfa079`): malformed email with service key must reach route and return 400 without an account session; missing service key must return 401 Unauthorized; protected notes without session must return 401 Authentication required. These assertions remain unverified in live CI because the earlier Worker calls fail with 401.
 - Next action: owner must align the GitHub Actions repository secret `RG_MEMORY_API_KEY` with the already-configured Worker secret, without exposing either value in chat. Then rerun failed Staging jobs (identity-security, memory-crud, auto-cache-d1) and confirm the password-reset assertions pass. Do not rotate or change Render/Worker secrets without explicit approval.
 - Guardrails: no `main` or Production changes; no secret values changed; `ALLOW_PAID_API=false` unchanged.
+
+
+## 2026-12-22 — GitHub Actions failed-jobs rerun after RG_MEMORY_API_KEY update
+
+- User reported updating GitHub Actions repository secret `RG_MEMORY_API_KEY` and requested rerun of failed jobs.
+- Re-ran only failed jobs in workflow run `50855762409` on `feature/rg-smart-auto-memory`, commit `4bfc618bb52faa6ddd7646a851e80fb62ec9a5df`.
+- Latest attempt completed; results:
+  - `staging-identity-security` job `156967977936`: FAIL. Initial authenticated `/api/chat` probe passed, but the subsequent direct Worker `GET /memory?owner_id=...` returned HTTP 401 at `cloudflare/test_identity_security.mjs:128` (expected 200).
+  - `staging-auto-cache-d1` job `156967978437`: FAIL. Direct Worker `POST /auto-cache` returned `401 Unauthorized` (expected 201) at `cloudflare/test_auto_cache.mjs:34`.
+  - `staging-memory-crud` job `156967978663`: FAIL. First direct Worker memory save request returned HTTP 401.
+  - `staging-account-tools` job `156967981407`: PASS.
+  - `staging-account-e2e` job `156967983081`: PASS.
+  - `backend-tests` job `156968039963`: PASS.
+- Diagnosis: the three remaining failures are direct Worker service-auth requests, consistently rejected with 401. This strongly indicates the Actions-provided bearer key still does not match the active Worker `RG_MEMORY_API_KEY` (or the Worker secret is unset/incorrect). The backend chat's initial pass does not validate the direct Worker bearer key, since that request goes through the backend/session path. Do not expose or request secret values in chat.
+- No Worker secret was changed and no deployment was performed. Earlier live Worker source was confirmed byte-for-byte identical to GitHub `cloudflare/worker.js` (blob SHA `3b12415e85f6d1033fb9e46c8fd850605ee56529`); therefore do not change code or redeploy merely to address this auth mismatch.
+- Next step: securely set the exact same newly generated high-entropy value as the Worker secret `RG_MEMORY_API_KEY` and GitHub Actions repository secret `RG_MEMORY_API_KEY`, checking the correct Cloudflare account/environment and that the secret is deployed to `rg-assistant-memory-staging`. Do not paste the key into chat. Then rerun only the three failed jobs. Keep `main`, Production, and `ALLOW_PAID_API=false` untouched.
