@@ -637,3 +637,42 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - `main` and Production were not changed or deployed.
 - `ALLOW_PAID_API=false` remains unchanged.
 - No Worker secret, API key, or Render environment variable was changed.
+
+
+## Phase 02 follow-up — Name stop-list, upsert, and live Staging regression closure (2026-12-21)
+
+### Implemented on `feature/rg-smart-auto-memory`
+- `backend/rg_memory.py`:
+  - Added a Hindi/English question-word and placeholder stop-list: `क्या`, `कौन`, `कैसे`, `कहाँ`, `कब`, `क्यों`, `कितना`, `kya`, `kaun`, `what`, `who`, `how`, `where`, `when`, `why`, `unknown`, plus existing non-name phrases.
+  - `is_user_name_question()` recognizes “मेरा नाम क्या है” with or without a question mark. Deterministic extraction rejects question words even without punctuation.
+  - AI memory extraction returns no candidates for a user-name question and validates AI-produced canonical user-name memories against the same stop-list.
+  - Added latest-valid-name selection and filtering so old/invalid user-name records cannot compete during recall.
+- `backend/main.py`:
+  - Direct user-name changes now use owner-scoped `PUT` on the existing user-name memory record instead of inserting a duplicate.
+  - Legacy duplicate name records are deleted after the canonical row is updated.
+  - Name recall is deterministic for “मेरा नाम क्या है” without punctuation and returns only the latest valid saved name.
+  - Existing relationship save/recall path remains in place.
+- `backend/test_rg_memory.py`: added regressions for no-punctuation question recognition, stop-word rejection, latest-valid name selection, AI-generated stop-word rejection, and preserving existing non-name safeguards.
+- `cloudflare/test_identity_security.mjs`: added live authenticated Staging chat regression covering:
+  1. “मेरा नाम बंदना है”
+  2. “मेरा नाम वंदना कंवर है”
+  3. “मेरा नाम क्या है” (without `?`) returns “वंदना कंवर”
+  4. D1 contains exactly one canonical user-name record
+  5. “मेरे बड़े भाई का नाम गौरव है” → “मेरे बड़े भाई का नाम क्या है” returns “गौरव”.
+- The identity E2E test now verifies a claim's migrated memory/graph after a possible committed-then-502 retry, rather than misclassifying the safe replay 409 as a failed migration.
+
+### Final verification
+- Backend CI run #561 (`50712432322`): **5/5 PASS** — backend-tests, staging-account-e2e, staging-identity-security, staging-memory-crud, staging-auto-cache-d1.
+- Backend unit suite: **80 tests PASS**.
+- Live Staging identity/security job output explicitly confirms: question-word query did not save; name overwrite kept one latest record; elder-brother name recalled. All five Staging usage/identity/memory security checks passed, including cross-account isolation and concurrent-claim prevention.
+- Policy CI run #342 (`50712191878`): **1/1 PASS**. The later commits changed the Staging test harness only; no policy-sensitive runtime or policy source was changed after this successful Policy run.
+- Previous requested Backend CI run #50710989864 also verified **5/5 PASS**.
+- Render API Staging service: `rg-assistant-api-staging`, configured branch `feature/rg-smart-auto-memory`. Latest backend runtime commit `c1a364f4fcdcfcd409f0032309b87d2517afc57d` deployment `dep-dck8kc8n74is739qtai0`: **LIVE**. The branch's later commit `e69142c5c6299371907f80cd1f0431e458c9c326` only extends the Staging regression test script outside Render's `backend` root directory; backend runtime code is the live `c1a364f` commit.
+- Relevant new commits include `55441ce` (name stop-list/filter base), `0db6eac` (name upsert and deterministic recall), `0bde72f` / `d88cacb` (regression tests/fixture), `7c2e09d` / `c045c83` (regex corrections), `5f8078e` (latest-record ordering), `0a1d8b6` / `3c33018` (complete stop-list and AI filtering), `c1a364f` (AI stop-word regex fix), `42a75bc` (safe identity replay verification), and `e69142c` (live Staging name/relationship regression).
+- The earlier open “NOT YET FIXED” items in the preceding handoff section are resolved by this section; this section is the current source of truth.
+
+### Guardrails confirmed
+- All implementation and handoff changes for this round remain on `feature/rg-smart-auto-memory`.
+- No merge; `main` and Production were not changed or deployed.
+- `ALLOW_PAID_API=false` remains unchanged.
+- No Render environment variables, Worker secrets, or API keys were changed.
