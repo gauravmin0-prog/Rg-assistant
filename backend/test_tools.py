@@ -85,9 +85,9 @@ class ToolRegistryTests(unittest.TestCase):
         self.assertEqual(detect_tool_request("notes dikhao"), ("notes", {"action": "list"}))
         self.assertEqual(detect_tool_request("notes batao"), ("notes", {"action": "list"}))
         self.assertEqual(detect_tool_request("show my notes"), ("notes", {"action": "list"}))
-        self.assertEqual(detect_tool_request("Meri miting kab h")[0], "notes")
-        self.assertEqual(detect_tool_request("Meri miting kab h")[1]["action"], "search")
-        self.assertEqual(detect_tool_request("meri meeting kab hai")[1]["action"], "search")
+        self.assertEqual(detect_tool_request("Meri miting kab h")[0], "google_calendar")
+        self.assertEqual(detect_tool_request("Meri miting kab h")[1]["action"], "list")
+        self.assertEqual(detect_tool_request("meri meeting kab hai")[0], "google_calendar")
         self.assertEqual(detect_tool_request("kal kya hai")[0], "reminders")
         self.assertEqual(detect_tool_request("find my notes")[1]["action"], "search")
         note = detect_tool_request("नोट लिखो किराने का सामान लेना")
@@ -155,7 +155,7 @@ class ToolRegistryTests(unittest.TestCase):
         for message in variants:
             with self.subTest(message=message):
                 self.assertEqual(detect_tool_request(message)[0], "google_calendar")
-        self.assertEqual(normalize_tool_input('"'आज मेरा क्या schedule है?'"'), "आज मेरा क्या schedule है?")
+        self.assertEqual(normalize_tool_input("\\\"'आज मेरा क्या schedule है?'\\\""), "आज मेरा क्या schedule है?")
 
     def test_calendar_create_requires_confirmation_and_parses_tomorrow_10am(self):
         result = detect_tool_request("कल सुबह 10 बजे मीटिंग का event बनाओ।")
