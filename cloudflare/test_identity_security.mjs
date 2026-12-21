@@ -232,4 +232,26 @@ console.log("PASS: concurrent claims produced exactly one success and one 409 re
   assert.equal(after.body.connected, false, "Google token disconnect must persist");
 }
 
+
+console.log("TEST 5/5 password-reset request is public behind service-key auth; protected account routes still require a session");
+const invalidReset = await fetch(`${worker}/account/password-reset/request`, {
+  method: "POST",
+  headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+  body: JSON.stringify({ email: "not-an-email" })
+});
+const invalidResetBody = await invalidReset.json();
+assert.equal(invalidReset.status, 400, `password-reset route must be reached without X-RG-Session: ${JSON.stringify(invalidResetBody)}`);
+assert.match(invalidResetBody.error || "", /Valid email required/);
+const noServiceKey = await fetch(`${worker}/account/password-reset/request`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ email: "not-an-email" })
+});
+assert.equal(noServiceKey.status, 401, "password-reset must still require the Worker service key");
+assert.equal((await noServiceKey.json()).error, "Unauthorized");
+const protectedNoSession = await workerCall("/account/notes", ownerA);
+assert.equal(protectedNoSession.status, 401, "protected account routes must still require X-RG-Session");
+assert.equal(protectedNoSession.body.error, "Authentication required");
+console.log("PASS: password-reset public route is reachable without account session; service-key and protected-session guards remain enforced");
+
 console.log("ALL FIVE STAGING USAGE/IDENTITY/MEMORY SECURITY TESTS PASSED");
