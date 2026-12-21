@@ -101,10 +101,9 @@ def recall_relationship_name(message: str, memories: list[dict[str, Any]]) -> st
         if not re.fullmatch(question_pattern + r"[?？.!। ]*", value, re.I):
             continue
         stored_pattern = re.compile(
-            r"^User's\s+" + re.escape(relation) + r"\s+name\s+is\s+(.+?)\s*$",
+            r"^User's\s+" + re.escape(relation) + r"(?:'s)?\s+name\s+is\s+(.+?)\s*$",
             re.I,
-        )
-        for item in memories if isinstance(memories, list) else []:
+        )        for item in memories if isinstance(memories, list) else []:
             if not isinstance(item, dict):
                 continue
             match = stored_pattern.fullmatch(str(item.get("memory") or "").strip())
