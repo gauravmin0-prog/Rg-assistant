@@ -14,8 +14,16 @@ async function register(suffix) {
   if(!match) throw new Error("HttpOnly account cookie was not issued"); return "rg_session="+match[1];
 }
 const [cookieA,cookieB]=await Promise.all([register("a"),register("b")]);
+const catalog=await request("/api/tools");
+const ids=(catalog.data.tools||[]).filter(x=>x.enabled).map(x=>x.id);
+if(catalog.status!==200 || !["datetime","calculator","wikipedia"].every(x=>ids.includes(x)) || catalog.data.paid_api_allowed!==false)
+  throw new Error("free tool catalog mismatch: "+JSON.stringify(catalog.data));
+const clock=await request("/api/tools/execute","POST",cookieA,{tool_id:"datetime",arguments:{action:"now"}});
+if(clock.status!==200 || clock.data.result?.timezone!=="Asia/Kolkata") throw new Error("IST tool failed: "+JSON.stringify(clock.data));
+const math=await request("/api/tools/execute","POST",cookieA,{tool_id:"calculator",arguments:{expression:"sqrt(81)+sin(pi/2)"}});
+if(math.status!==200 || math.data.result?.result!==10) throw new Error("scientific calculator failed: "+JSON.stringify(math.data));
 const note=await request("/api/notes","POST",cookieA,{title:"Phase06 private note",body:"owner A only"});
-if(note.status!==201 || note.data.verified!==true) throw new Error("note save failed");
+if(note.status!==201 || note.data.verified!==true) throw new Error("note save failed: "+note.status+" "+JSON.stringify(note.data));
 const notesA=await request("/api/notes","GET",cookieA), notesB=await request("/api/notes","GET",cookieB);
 if(!notesA.data.notes?.some(x=>x.id===note.data.note.id) || notesB.data.notes?.some(x=>x.id===note.data.note.id)) throw new Error("note owner isolation failed");
 const denied=await request("/api/notes/"+note.data.note.id,"DELETE",cookieA,{confirmed:false});
