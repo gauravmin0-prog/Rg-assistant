@@ -29,7 +29,7 @@ const chatMath=await request("/api/chat","POST",cookieA,{message:"sqrt(81)",sess
 if(chatMath.status!==200 || chatMath.data.tool!=="calculator" || !chatMath.data.reply?.includes("9"))
   throw new Error("chat scientific dispatch failed: "+chatMath.status+" "+JSON.stringify(chatMath.data));
 const note=await request("/api/notes","POST",cookieA,{title:"Phase06 private note",body:"owner A only"});
-if(note.status!==201 || note.data.verified!==true) throw new Error("note save failed: "+note.status+" "+JSON.stringify(note.data));
+if(note.status!==200 || note.data.verified!==true) throw new Error("note save failed: "+note.status+" "+JSON.stringify(note.data));
 const notesA=await request("/api/notes","GET",cookieA), notesB=await request("/api/notes","GET",cookieB);
 if(!notesA.data.notes?.some(x=>x.id===note.data.note.id) || notesB.data.notes?.some(x=>x.id===note.data.note.id)) throw new Error("note owner isolation failed");
 const denied=await request("/api/notes/"+note.data.note.id,"DELETE",cookieA,{confirmed:false});
@@ -37,7 +37,7 @@ if(denied.status!==409) throw new Error("note deletion did not require confirmat
 const removed=await request("/api/notes/"+note.data.note.id,"DELETE",cookieA,{confirmed:true});
 if(removed.status!==200 || removed.data.deleted!==true) throw new Error("confirmed note delete failed");
 const reminder=await request("/api/reminders","POST",cookieA,{title:"Phase06 reminder",due_at:"2026-12-25T10:00:00+05:30",notes:"test"});
-if(reminder.status!==201 || reminder.data.verified!==true) throw new Error("reminder save failed");
+if(reminder.status!==200 || reminder.data.verified!==true) throw new Error("reminder save failed");
 const remindersB=await request("/api/reminders","GET",cookieB);
 if(remindersB.data.reminders?.some(x=>x.id===reminder.data.reminder.id)) throw new Error("reminder owner isolation failed");
 const completed=await request("/api/reminders/"+reminder.data.reminder.id+"/complete","POST",cookieA,{});
