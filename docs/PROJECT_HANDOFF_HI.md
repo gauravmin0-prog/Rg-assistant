@@ -763,3 +763,12 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - Added Staging account-tools test coverage for the /api/chat natural-language IST date dispatch and scientific calculator dispatch.
 - Corrected the account-tools test to expect HTTP 200 from FastAPI proxy routes (the underlying D1 Worker creates rows with 201, but the proxy response defaults to 200).
 - Newest source/test commits: `55258b7`, `bf9f9d8`, `124b110`. Latest CI after these commits is pending; prior backend unit tests and D1 schema checks were successful, but the account-tools job had only exposed a test expectation mismatch, not a failed D1 save.
+
+
+### Phase 06 — latest Staging CI snapshot (2026-12-21)
+- Backend workflow run #584 (`50716680976`), head `7110307b`: **PASS** — backend unit tests (including test_tools), Staging account-tools E2E, account/auth E2E, memory CRUD, and D1 Auto-Cache.
+- Coding Engine Policy workflow run #353 (`50716608302`): **PASS**.
+- Staging account-tools E2E verified: tool catalog + paid_api_allowed=false, authenticated IST tool, scientific calculator, natural-language /api/chat date and calculator dispatch, D1 note create/list/delete, D1 reminder create/list/complete, and cross-account isolation.
+- Staging account E2E also passed on run #584. Identity-security job from the same workflow was still running at the time of this note; it is a pre-existing regression suite, not a Phase 06 feature failure.
+- Render Staging latest backend deployment observed Live at `dep-dck966ff3r2c739faupg` (commit `55258b7`). Cloudflare Worker Staging version remains `2782c282-72f4-4d16-ad43-36215ffd025a` at 100% traffic. D1 notes/reminders tables and both owner-scoped indexes were read-back verified.
+- Phase 06 is **not fully closed**: user-facing notes/reminders UI, natural-language notes/reminder actions, and scheduled reminder notifications still need implementation and live phone validation. Current chat tool dispatch for date/time and scientific calculator is automated-test verified; phone behavior still needs user confirmation.
