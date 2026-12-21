@@ -54,6 +54,15 @@ class ToolRegistryTests(unittest.TestCase):
 
     def test_note_and_reminder_intents(self):
         self.assertEqual(detect_tool_request("मेरे नोट्स दिखाओ"), ("notes", {"action": "list"}))
+        self.assertEqual(detect_tool_request("Mere notes dikhao"), ("notes", {"action": "list"}))
+        self.assertEqual(detect_tool_request("notes dikhao"), ("notes", {"action": "list"}))
+        self.assertEqual(detect_tool_request("notes batao"), ("notes", {"action": "list"}))
+        self.assertEqual(detect_tool_request("show my notes"), ("notes", {"action": "list"}))
+        self.assertEqual(detect_tool_request("Meri miting kab h")[0], "notes")
+        self.assertEqual(detect_tool_request("Meri miting kab h")[1]["action"], "search")
+        self.assertEqual(detect_tool_request("meri meeting kab hai")[1]["action"], "search")
+        self.assertEqual(detect_tool_request("kal kya hai")[0], "reminders")
+        self.assertEqual(detect_tool_request("find my notes")[1]["action"], "search")
         note = detect_tool_request("नोट लिखो किराने का सामान लेना")
         self.assertEqual(note[0], "notes")
         self.assertIn("किराने का सामान लेना", note[1]["title"])
