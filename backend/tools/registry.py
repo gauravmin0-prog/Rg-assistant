@@ -186,8 +186,14 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
         query = re.sub(r"(?i)\s*(?:की\s+जानकारी\s+)?(?:खोजो|खोजिए|बताओ|बताइए|search|find)\s*$", "", query).strip(" :?-")
         query = re.sub(r"(?i)^जानकारी\s+(?:खोजो|खोजिए)\s*", "", query).strip(" :?-")
         return ("wikipedia", {"query":query or text})
-    if re.search(r"(?:मेरे\s*)?(?:नोट्स|notes)\s*(?:दिखाओ|बताओ|list|show)|(?:दिखाओ|बताओ)\s*(?:मेरे\s*)?(?:नोट्स|notes)", low):
+    # Account-scoped notes: support Hindi + common Hinglish spellings and direct schedule recall.
+    if re.search(r"\b(?:mere|meri|my)\s+notes?\b.*\b(?:dikhao|batao|show|list)\b|\bnotes?\s+(?:dikhao|batao|show|list)\b|(?:मेरे|मेरी|मेरा)?\s*(?:नोट्स|नोट)\s*(?:दिखाओ|बताओ|सूची|लिस्ट|खोलो)|(?:दिखाओ|बताओ)\s*(?:मेरे|मेरी)?\s*(?:नोट्स|नोट)", low):
         return "notes", {"action":"list"}
+    schedule_query = re.search(r"(?:meeting|miting|me[e]?ting|मिटिंग|मीटिंग|बैठक|schedule|शेड्यूल|कब\s*(?:है|ह)|when\s+is|what\s+is\s+scheduled)", low)
+    generic_schedule = re.search(r"^(?:kal|कल)\s+(?:kya|क्या)\s+(?:hai|है|h)\??$", low)
+    if schedule_query or generic_schedule or re.search(r"\b(?:show|find|search)\s+my\s+notes\b", low):
+        target = "reminders" if generic_schedule else "notes"
+        return target, {"action":"search", "query":text[:160]}
     if re.search(r"(?:नोट|note)\s*(?:बनाओ|लिखो|सेव करो|save|add)|(?:save|add)\s+(?:a\s+)?note", low):
         title = re.sub(r"(?i)^.*?(?:नोट|note)\s*(?:बनाओ|लिखो|सेव करो|save|add)?\s*", "", text).strip(" :?-")
         return "notes", {"action":"create","title":(title or "नया नोट")[:160],"body":""}
