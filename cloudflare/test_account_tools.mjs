@@ -22,6 +22,12 @@ const clock=await request("/api/tools/execute","POST",cookieA,{tool_id:"datetime
 if(clock.status!==200 || clock.data.result?.timezone!=="Asia/Kolkata") throw new Error("IST tool failed: "+JSON.stringify(clock.data));
 const math=await request("/api/tools/execute","POST",cookieA,{tool_id:"calculator",arguments:{expression:"sqrt(81)+sin(pi/2)"}});
 if(math.status!==200 || math.data.result?.result!==10) throw new Error("scientific calculator failed: "+JSON.stringify(math.data));
+const chatDate=await request("/api/chat","POST",cookieA,{message:"आज क्या date है",session_id:"phase06-ci",user_id:"phase06-ci-user"});
+if(chatDate.status!==200 || chatDate.data.tool!=="datetime" || !chatDate.data.reply?.includes("IST"))
+  throw new Error("chat IST dispatch failed: "+chatDate.status+" "+JSON.stringify(chatDate.data));
+const chatMath=await request("/api/chat","POST",cookieA,{message:"sqrt(81)",session_id:"phase06-ci",user_id:"phase06-ci-user"});
+if(chatMath.status!==200 || chatMath.data.tool!=="calculator" || !chatMath.data.reply?.includes("9"))
+  throw new Error("chat scientific dispatch failed: "+chatMath.status+" "+JSON.stringify(chatMath.data));
 const note=await request("/api/notes","POST",cookieA,{title:"Phase06 private note",body:"owner A only"});
 if(note.status!==201 || note.data.verified!==true) throw new Error("note save failed: "+note.status+" "+JSON.stringify(note.data));
 const notesA=await request("/api/notes","GET",cookieA), notesB=await request("/api/notes","GET",cookieB);
