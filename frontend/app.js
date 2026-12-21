@@ -439,6 +439,30 @@ function openTool(name){
 }
 box.addEventListener("click",e=>{const tile=e.target.closest("[data-tool]");if(!tile)return;if(tile.dataset.tool==="image"){imageMode=true;input.placeholder="तस्वीर कैसी बनानी है? यहाँ लिखें...";input.value="";input.focus();const panel=document.querySelector("#tool-panel");if(panel)panel.hidden=true;return;}imageMode=false;openTool(tile.dataset.tool);});
 const menu=document.querySelector("#rg-menu"),menuBackdrop=document.querySelector("#rg-menu-backdrop");
+
+async function openGoogleIntegration(){
+ let layer=document.querySelector("#rg-google-integration");
+ if(!layer){
+  layer=document.createElement("div");layer.id="rg-google-integration";layer.className="rg-google-layer";
+  layer.innerHTML='<section class="rg-google-card" role="dialog" aria-modal="true" aria-label="Google Integration"><button type="button" class="rg-google-close" aria-label="Close">×</button><h2>Google Integration</h2><p>Gmail पढ़ना और reply draft बनाना • Calendar events देखना और confirmed event बनाना</p><p class="rg-google-status" aria-live="polite">कनेक्शन जाँच रहे हैं…</p><div class="rg-google-actions"><button type="button" class="rg-google-connect">Google Connect</button><button type="button" class="rg-google-disconnect">Disconnect</button></div><small>Email अपने-आप कभी send नहीं होगा। Calendar event बनाने से पहले confirmation आवश्यक है।</small></section>';
+  document.body.append(layer);
+  layer.querySelector(".rg-google-close").onclick=()=>layer.hidden=true;
+  layer.addEventListener("click",e=>{if(e.target===layer)layer.hidden=true;});
+  layer.querySelector(".rg-google-connect").onclick=async()=>{
+   const b=layer.querySelector(".rg-google-connect");b.disabled=true;
+   try{const r=await fetch(API+"/api/integrations/google/connect");const d=await r.json();if(!r.ok)throw new Error(d.detail||"Google connect unavailable");window.location.href=d.authorization_url;}
+   catch(e){layer.querySelector(".rg-google-status").textContent=e.message;b.disabled=false;}
+  };
+  layer.querySelector(".rg-google-disconnect").onclick=async()=>{
+   if(!window.confirm("Google account disconnect करें?"))return;
+   const r=await fetch(API+"/api/integrations/google",{method:"DELETE"});const d=await r.json();
+   layer.querySelector(".rg-google-status").textContent=r.ok?"Google account disconnected.":(d.detail||"Disconnect failed");
+  };
+ }
+ layer.hidden=false;
+ try{const r=await fetch(API+"/api/integrations/google/status");const d=await r.json();layer.querySelector(".rg-google-status").textContent=r.ok?(d.connected?"Google account connected.":"Google account not connected."):(d.detail||"Google OAuth अभी configure नहीं है।");}
+ catch(e){layer.querySelector(".rg-google-status").textContent="Connection status unavailable.";}
+}
 function closeRgMenu(){menu.hidden=true;menuBackdrop.hidden=true;}
 function openRgMenu(){menu.hidden=false;menuBackdrop.hidden=false;renderRecentChats();}
 document.querySelector(".menu-mark").onclick=openRgMenu;
@@ -455,6 +479,7 @@ menu.addEventListener("click",e=>{
   if(action==="user-dashboard"){window.location.href="user-dashboard.html";return;}
   if(action==="new-chat"){newSession();return;}
   if(action==="identity-link"){openIdentityLink();return;}
+  if(action==="google-integration"){openGoogleIntegration();return;}
   if(action==="python-lab"){window.RGPythonLab?.open();return;}
   if(action==="tools"){if(!chatMessages.length){openTool("tools");}else{append("assistant","AI टूल्स इस्तेमाल करने के लिए चैट स्क्रीन के ऊपर मेन्यू में AI टूल्स चुनें।");}return;}
 });
