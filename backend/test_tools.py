@@ -39,10 +39,17 @@ class ToolRegistryTests(unittest.TestCase):
         self.assertEqual(detect_tool_request("कल कौन सा दिन होगा")[1]["days"], 1)
         self.assertEqual(detect_tool_request("Wikipedia पर चंद्रयान 3 की जानकारी खोजो")[1]["query"], "चंद्रयान 3")
 
+    def test_hinglish_note_search_matches_hindi_meeting_note(self):
+        from backend.tools.registry import filter_saved_items
+        saved = [{"title": "सुबह की मीटिंग", "body": "कल सुबह 9 बजे मीटिंग है", "id": "note-1"},
+                 {"title": "किराना", "body": "दूध लेना", "id": "note-2"}]
+        self.assertEqual([x["id"] for x in filter_saved_items(saved, "Meri miting kab h")], ["note-1"])
+        self.assertEqual([x["id"] for x in filter_saved_items(saved, "meri meeting kab hai")], ["note-1"])
+
     def test_reply_placeholder_sanitizer(self):
         from backend.tools.registry import sanitize_reply_placeholders
         self.assertEqual(sanitize_reply_placeholders("Arre [user_name] ji"), "Arre  ji")
-        self.assertEqual(sanitize_reply_placeholders("Hello {name}!"), "Hello !")
+        self.assertEqual(sanitize_reply_placeholders("Hello {name}!"), "Hello!")
         self.assertNotIn("[user_name]", sanitize_reply_placeholders("जी [user_name] जी"))
 
     def test_registry_is_toggleable(self):
