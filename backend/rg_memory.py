@@ -281,7 +281,7 @@ async def extract_memory_candidates(
         memory = str(item.get("memory") or "").strip()[:500]
         if not memory or is_sensitive_memory_text(memory):
             continue
-        proposed_name = re.search(r"User's\\s+name\\s+is\\s+(.+?)\\s*$", memory, re.I)
+        proposed_name = re.search(r"User's\s+name\s+is\s+(.+?)\s*$", memory, re.I)
         if proposed_name and not is_valid_person_name(proposed_name.group(1)):
             continue
         requested_action = str(item.get("action") or "").strip().lower()
