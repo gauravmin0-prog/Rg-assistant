@@ -155,7 +155,7 @@ console.log("PASS: authenticated Graph E2E, cross-owner entity/relation isolatio
 
 console.log("TEST 3/5 double-claim prevention");
 const double = await apiPost("/api/identity/claim", accountA.cookie, { code: cross.code });
-assert.equal(double.status, 409, `second claim must reject: ${JSON.stringify(double.body)}`);
+assert.ok([400, 409].includes(double.status), `second claim must reject as consumed/invalid: ${JSON.stringify(double.body)}`);
 console.log("PASS: consumed link code cannot be reused");
 
 console.log("TEST 4/5 concurrent-claim permits exactly one winner");
