@@ -155,9 +155,9 @@ jobs:
           if [[ "$ready" != "1" ]]; then echo "Staging API did not become healthy after 24 polls."; cat /tmp/rg-health.json || true; exit 1; fi
           voice_status="$(curl --fail --silent --show-error "$base/api/voice/status")"
           jq -e '.browser_fallback == true and (.elevenlabs_enabled | type == "boolean")' <<<"$voice_status" >/dev/null
-          curl --fail --silent --show-error "$origin/" | grep -q 'id="voice-toggle"'
-          curl --fail --silent --show-error "$origin/voice.js?v=20261221-phase05" | grep -q 'createVoiceController'
-          curl --fail --silent --show-error "$origin/app.js?v=20261221-phase05-voice" | grep -q 'voiceController'
+          curl --fail --silent --show-error -o /tmp/rg-staging-index.html "$origin/" && grep -q 'id="voice-toggle"' /tmp/rg-staging-index.html
+          curl --fail --silent --show-error -o /tmp/rg-staging-voice.js "$origin/voice.js?v=20261221-phase05" && grep -q 'createVoiceController' /tmp/rg-staging-voice.js
+          curl --fail --silent --show-error -o /tmp/rg-staging-app.js "$origin/app.js?v=20261221-phase05-voice" && grep -q 'voiceController' /tmp/rg-staging-app.js
           echo "Staging voice status API and frontend assets verified."
 
           request_retry() {
