@@ -27,6 +27,8 @@ class ToolRegistryTests(unittest.TestCase):
 
     def test_intent_detection(self):
         self.assertEqual(detect_tool_request("आज की तारीख क्या है")[0], "datetime")
+        self.assertEqual(detect_tool_request("आज क्या date है")[0], "datetime")
+        self.assertEqual(detect_tool_request("aaj kya date hai")[0], "datetime")
         self.assertEqual(detect_tool_request("कल कौन सा दिन होगा")[1]["days"], 1)
 
     def test_registry_is_toggleable(self):
