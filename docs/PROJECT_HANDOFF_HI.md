@@ -831,3 +831,9 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - Fixed parser regex escaping in commit `3ab6c85009688ebaab0d40aad0d280ee92c3fc92`. The Chandrayaan-3 filter remains fail-open: use exact matching results if any, otherwise retain Wikipedia results.
 - Next: verify Backend CI including parser regression test, confirm Render staging deploy is live on this commit, then ask user to retry once. Do not claim resolved before phone retest.
 - All work remains on `feature/rg-smart-auto-memory`; no Production/main changes; paid APIs remain disabled.
+
+
+### Live Android Staging verification — Chandrayaan-3 Wikipedia search PASS (2026-12-21)
+- After deployment `dep-dck9gcc9v7es73bcqg90` went LIVE on backend commit `3ab6c85009688ebaab0d40aad0d280ee92c3fc92`, the user repeated the phone test: `Wikipedia पर चंद्रयान 3 की जानकारी खोजो`.
+- User shared the returned response, which correctly surfaced the Hindi Wikipedia `चंद्रयान-3` article and its source URL (`https://hi.wikipedia.org/wiki/चंद्रयान-3`). This confirms the end-to-end Hindi query parsing + Wikipedia retrieval + relevance filtering path works in the user's live Staging phone test.
+- Mark this specific Chandrayaan-3 Wikipedia search regression as user-verified PASS. Preserve branch-only guardrails; no Production/main changes and paid APIs remain disabled.
