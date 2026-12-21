@@ -814,3 +814,11 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 
 
 - Visual confirmation from user's marked screenshot: the failing control is specifically the `♫` music-note button in each assistant message's action row (`Read Aloud / Stop`), between Select Text (`⌗`) and Regenerate (`↻`). It is NOT the bottom composer microphone button. Focus the Android TTS playback investigation on this per-message click handler and browser SpeechSynthesis lifecycle.
+
+
+### Phase 06 — Chandrayaan-3 Wikipedia no-results regression (2026-12-21)
+- User's latest Android Staging screenshot showed the Wikipedia tool returned “इस विषय के लिए कोई परिणाम नहीं मिला” for `Wikipedia पर चंद्रयान 3 की जानकारी खोजो`.
+- Root cause: the Chandrayaan-3 relevance filter used double-escaped regex tokens (`\\b`, `\\s`) in Python raw strings, so intended word/whitespace matching did not work.
+- Fix committed on `feature/rg-smart-auto-memory`: `4ca8348e` — correct regex escapes and make filtering fail-open: exact Chandrayaan-3 matches are preferred, but if Wikipedia uses a different title spelling/language variant, retain original results instead of returning an empty list solely due to the filter.
+- Phone status: Wikipedia transport is working; Chandrayaan-3 relevance still needs retest after deployment. Do not call this fix verified until Backend CI and the phone retest pass.
+- Guardrails unchanged: no main/Production changes; `ALLOW_PAID_API=false`; free Wikipedia/Wikimedia only.
