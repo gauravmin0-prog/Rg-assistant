@@ -93,6 +93,18 @@ async function apiGetGraph(cookie, query = "") {
 }
 
 const [accountA, accountB] = await Promise.all([register("a"), register("b")]);
+
+console.log("TEST 0b/5 authenticated /api/chat passes usage gate and returns a free-provider reply");
+const liveChat = await apiPost("/api/chat", accountA.cookie, {
+  message: "In one short sentence, explain what a rainbow is.",
+  session_id: `rg-ci-chat-${run}-${attempt}`,
+  user_id: accountA.id
+});
+assert.equal(liveChat.status, 200, `authenticated /api/chat: ${JSON.stringify(liveChat.body)}`);
+assert.equal(typeof liveChat.body.reply, "string");
+assert.ok(liveChat.body.reply.trim().length > 0, "AI reply must be non-empty");
+assert.ok(["groq", "gemini"].includes(liveChat.body.provider), `expected Groq or Gemini, got ${liveChat.body.provider}`);
+console.log(`PASS: authenticated /api/chat returned a real ${liveChat.body.provider} reply after usage reservation`);
 const ownerA = ownerHash(`rg-account-${accountA.id}`);
 const ownerB = ownerHash(`rg-account-${accountB.id}`);
 
