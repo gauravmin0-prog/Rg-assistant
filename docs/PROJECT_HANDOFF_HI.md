@@ -756,3 +756,10 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - The first account-tools E2E attempt failed because the Worker had not yet been updated with the new D1 routes; the first job also lacked checkout and was corrected. The next account-tools script now additionally tests public tool catalog, IST tool, scientific calculator, notes/reminders and cross-account isolation. Rerun after the Worker deployment.
 - Staging Account E2E had a transient HTTP 502 during the Render rolling deployment; rerun after Render is stable.
 - Latest source commit before this handoff append: `6c54c65141e4290b9b697ce32935a1e0e6027a4a`. Do not treat Phase 06 as complete until the latest CI run and live account-tools test pass.
+
+
+### Phase 06 — dynamic-tool cache safety and chat test update
+- Chat now detects date/time, Wikipedia and scientific calculator intents before global Auto-Cache lookup. Dynamic date/time and live lookup results bypass Auto-Cache so stale values cannot be returned.
+- Added Staging account-tools test coverage for the /api/chat natural-language IST date dispatch and scientific calculator dispatch.
+- Corrected the account-tools test to expect HTTP 200 from FastAPI proxy routes (the underlying D1 Worker creates rows with 201, but the proxy response defaults to 200).
+- Newest source/test commits: `55258b7`, `bf9f9d8`, `124b110`. Latest CI after these commits is pending; prior backend unit tests and D1 schema checks were successful, but the account-tools job had only exposed a test expectation mismatch, not a failed D1 save.
