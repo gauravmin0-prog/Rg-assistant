@@ -987,3 +987,9 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 
 ### Verification
 - Automated mocked tests added in `backend/test_integrations.py`; Backend CI, Policy CI, and Render deployment for the Phase 07 commits are pending. Do not mark Phase 07 complete until all required CI jobs pass and Staging is LIVE.
+
+### Phase 07 current CI/deployment checkpoint (2026-12-21)
+- Policy workflow run `50762583300`: `policy-tests` **PASS**.
+- Backend workflow run `50762583290`: all six jobs were still queued at the last status check; no Backend CI PASS claim yet.
+- Render deployment `dep-dckect9j1cos73fk8r5g` for commit `0a3ef82d` was in `update_in_progress`; not yet LIVE at checkpoint.
+- Google Cloud Console setup and Staging OAuth environment variables are not configured by code changes and require the account owner to configure them securely. Real Google consent/API E2E remains pending even after deployment.
