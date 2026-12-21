@@ -187,6 +187,14 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
         return "notes", {"action":"create","title":(title or "नया नोट")[:160],"body":""}
     if re.search(r"(?:मेरे\s*)?(?:रिमाइंडर|reminders|todo|to-do|काम)\s*(?:दिखाओ|बताओ|list|show)|(?:दिखाओ|बताओ)\s*(?:मेरे\s*)?(?:रिमाइंडर|reminders|काम)", low):
         return "reminders", {"action":"list"}
+    if re.search(r"(?:नोट|note|रिमाइंडर|reminder)\s*(?:हटाओ|डिलीट|delete|remove)", low):
+        match = re.search(r"([0-9a-f-]{20,})", text, re.I)
+        target = "reminders" if re.search(r"रिमाइंडर|reminder", low) else "notes"
+        confirmed = bool(re.search(r"(?:^|\s)(?:हाँ|हां|yes|confirm|पुष्टि)(?:[,:\s]|$)", low))
+        return target, {"action":"delete","id":match.group(1) if match else "", "confirmed":confirmed}
+    if re.search(r"(?:रिमाइंडर|reminder|todo|काम).{0,40}(?:पूरा|हो गया|complete|done)|(?:complete|done)\\s+(?:reminder|todo)", low):
+        match = re.search(r"([0-9a-f-]{20,})", text, re.I)
+        return "reminders", {"action":"complete","id":match.group(1) if match else ""}
     if re.search(r"(?:रिमाइंडर|reminder|याद\s*दिलाना|याद\s*दिला देना|to-?do)\s*(?:लगाओ|बनाओ|सेट करो|add|create|set)?", low):
         title = re.sub(r"(?i)^.*?(?:रिमाइंडर|reminder|याद\s*दिलाना|याद\s*दिला देना|to-?do)\s*(?:लगाओ|बनाओ|सेट करो|add|create|set)?\s*", "", text).strip(" :?-")
         due_at = None
@@ -200,11 +208,6 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
             due_at = dt.datetime.now(IST).date().isoformat()
             title = re.sub(r"आज|today", "", title, flags=re.I).strip(" :,-")
         return "reminders", {"action":"create","title":(title or text)[:160],"due_at":due_at,"notes":""}
-    if re.search(r"(?:नोट|note|रिमाइंडर|reminder)\s*(?:हटाओ|डिलीट|delete|remove)", low):
-        match = re.search(r"([0-9a-f-]{20,})", text, re.I)
-        target = "reminders" if re.search(r"रिमाइंडर|reminder", low) else "notes"
-        confirmed = bool(re.search(r"(?:^|\s)(?:हाँ|हां|yes|confirm|पुष्टि)(?:[,:\s]|$)", low))
-        return target, {"action":"delete","id":match.group(1) if match else "", "confirmed":confirmed}
     return None
 
 
