@@ -1288,7 +1288,6 @@ async def chat(body: ChatIn, request: Request):
         "memory_deleted": bool(memory_deleted),
         "auto_memory_saved_count": len(auto_saved_memories),
         "cached": False,
-        "daily_requests_used": daily + 1,
         "preferred_provider": preferred_provider,
     }
 
