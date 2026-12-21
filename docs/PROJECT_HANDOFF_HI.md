@@ -955,3 +955,35 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - Policy workflow run `50759536608`: policy-tests PASS.
 - Commits: `a9754e39` fallback import fix; `d95a839a` documented root cause and initial pending verification. This entry records completed verification.
 - Guardrails remain unchanged: development branch only; no main/Production changes; `ALLOW_PAID_API=false` remains untouched; no secrets/API keys changed.
+
+## Phase 07 — Google Gmail + Calendar foundation (2026-12-21)
+
+### Architecture / Google Cloud Console checklist
+- Enable **Gmail API** and **Google Calendar API** in the same Google Cloud project.
+- Configure OAuth consent screen for the intended personal Google account and add that account as a test user while the app remains in Testing.
+- Create OAuth Client ID of type **Web application**.
+- Add authorized redirect URI exactly matching `GOOGLE_OAUTH_REDIRECT_URI`, expected Staging shape: `https://rg-assistant-api-staging.onrender.com/api/integrations/google/callback` (use the actual Render backend origin shown by the service; do not use the frontend origin).
+- Set Staging-only environment variables in Render: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `RG_OAUTH_STATE_SECRET`, and a valid Fernet key in `RG_OAUTH_ENCRYPTION_KEY`. Never commit values or return them to the browser. No real credentials were added to Git.
+- Required scopes: `openid`, `email`, `gmail.readonly`, `gmail.compose` (create drafts; backend intentionally has no send endpoint), and `calendar.events`.
+- Gmail read endpoints return metadata/snippets only. Reply creation calls Gmail drafts API only. There is no Gmail send route.
+- Calendar event creation rejects requests unless `confirmed=true`; no event write happens before explicit confirmation.
+
+### Implementation
+- Added provider-neutral `backend/integrations/base.py` contract so Microsoft/Outlook and future companion adapters can implement the same message/draft/event operations.
+- Added `backend/integrations/google_oauth.py`: Google Authorization Code + PKCE S256, signed 10-minute one-time state, server-held verifier, encrypted Fernet token storage in account-scoped SQLite table `rg_external_tokens`, refresh-token handling, Gmail inbox/unread metadata retrieval, reply draft creation, Calendar event listing and confirmed creation.
+- OAuth state verifier is kept server-side in `rg_oauth_states`; state is signed, expires after 10 minutes, and is one-time use.
+- Added account-authenticated endpoints under `/api/integrations/google/*` for connect, callback, status, disconnect, Gmail messages, Gmail drafts, Calendar events and confirmed event creation. Responses never include tokens.
+- Added minimal Google Connect/status/disconnect panel under RG menu (Google shortcut).
+- Registered `gmail` and `google_calendar` in tool catalog with labels and confirmation metadata.
+- Added `cryptography>=42.0.0` dependency and mocked OAuth/token encryption, owner isolation, disconnect, Gmail draft-only, and Calendar confirmation tests.
+- No Google credentials, client secret, encryption key, or state secret committed.
+
+### Safety / rollout notes
+- All changes are restricted to `feature/rg-smart-auto-memory`; no merge, main or Production change.
+- `ALLOW_PAID_API=false` was not changed; no paid APIs are used.
+- Until the five OAuth environment variables are configured on Render Staging and a real consent callback is tested, the UI reports Google OAuth as not configured. Do not claim live Google connection.
+- Gmail compose scope is needed to create drafts and technically includes provider capability to send; RG backend exposes no send operation or endpoint. A future send feature must be a separately reviewed, explicit-confirmation change.
+- OAuth app verification/testing-user limits and Google API quotas may apply even though the APIs are free to use within Google's published limits.
+
+### Verification
+- Automated mocked tests added in `backend/test_integrations.py`; Backend CI, Policy CI, and Render deployment for the Phase 07 commits are pending. Do not mark Phase 07 complete until all required CI jobs pass and Staging is LIVE.
