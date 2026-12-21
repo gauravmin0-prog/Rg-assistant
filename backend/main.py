@@ -1174,7 +1174,19 @@ Reply in simple Hindi/Hinglish. Answer the exact question first; be concise but 
     if persistent_memory_read_status == "read_ok":
         recalled_relationship_name = recall_relationship_name(msg, persistent_memories)
         if recalled_relationship_name:
-            direct_reply = f"आपके रिश्ते का नाम {recalled_relationship_name} है।"
+            if "बड़े भाई" in msg or "elder brother" in msg.lower() or "older brother" in msg.lower():
+                relation_hi = "बड़े भाई"
+            elif "छोटे भाई" in msg or "younger brother" in msg.lower():
+                relation_hi = "छोटे भाई"
+            elif "बहन" in msg or "sister" in msg.lower():
+                relation_hi = "बहन"
+            elif any(word in msg.lower() for word in ("father", "dad", "papa")) or any(word in msg for word in ("पापा", "पिताजी", "पिता")):
+                relation_hi = "पापा"
+            elif any(word in msg.lower() for word in ("mother", "mom", "mum", "mummy")) or any(word in msg for word in ("मम्मी", "माँ", "माता")):
+                relation_hi = "मम्मी"
+            else:
+                relation_hi = "दोस्त"
+            direct_reply = f"आपके {relation_hi} का नाम {recalled_relationship_name} है।"
             with closing(sqlite3.connect(DB)) as recall_con:
                 recall_now = int(time.time())
                 recall_con.execute(
