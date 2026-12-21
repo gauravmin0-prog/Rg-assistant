@@ -52,6 +52,24 @@ class GoogleOAuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.service.load_tokens("owner-a")["access_token"],"mock-access")
         self.assertNotIn("access_token",result)
 
+
+    async def test_gmail_full_message_body_is_retrieved_and_decoded(self):
+        import base64
+        body = base64.urlsafe_b64encode("यह वास्तविक ईमेल बॉडी है।".encode()).decode().rstrip("=")
+        service = GoogleOAuthService(":memory:")
+        service._request = AsyncMock(return_value={
+            "id": "msg-body-1", "threadId": "thread-1", "snippet": "snippet",
+            "payload": {"mimeType": "text/plain", "headers": [
+                {"name": "From", "value": "sender@example.com"},
+                {"name": "Subject", "value": "Actual body test"},
+                {"name": "Date", "value": "Mon, 21 Dec 2026 10:00:00 +0530"},
+            ], "body": {"data": body}}
+        })
+        result = await service.get_message(owner_id="owner-a", message_id="msg-body-1")
+        self.assertIn("यह वास्तविक ईमेल बॉडी है।", result["body"])
+        self.assertEqual(result["subject"], "Actual body test")
+        self.assertEqual(service._request.await_args.kwargs["params"]["format"], "full")
+
     async def test_gmail_reply_creates_draft_endpoint_only(self):
         service=GoogleOAuthService(":memory:")
         service._request=AsyncMock(side_effect=[
