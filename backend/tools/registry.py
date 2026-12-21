@@ -143,12 +143,14 @@ async def _wikipedia_search(query: str) -> dict:
                 results.append({"title":page.get("title",""),"snippet":snippet[:900],
                                 "url":f"https://{language}.wikipedia.org/wiki/{page.get('key') or page.get('title','').replace(' ','_')}"})
     normalized_query = query.translate(str.maketrans("०१२३४५६७८९", "0123456789")).casefold()
-    if ("चंद्रयान" in normalized_query or "चन्द्रयान" in normalized_query or "chandrayaan" in normalized_query) and re.search(r"\\b3\\b", normalized_query):
-        # Avoid broad matches (Chandrayaan-1/2, ISRO, Moon, unrelated pages)
-        # when the user explicitly asked for Chandrayaan-3.
-        results = [item for item in results
-                   if re.search(r"(?:चंद्रयान|चन्द्रयान|chandrayaan)[\\s-]*3", 
-                                item.get("title", "").translate(str.maketrans("०१२३४५६७८९", "0123456789")).casefold())]
+    if ("चंद्रयान" in normalized_query or "चन्द्रयान" in normalized_query or "chandrayaan" in normalized_query) and re.search(r"\b3\b", normalized_query):
+        # Prefer exact Chandrayaan-3 pages, but never erase all useful results
+        # if Wikipedia uses a different title spelling or language variant.
+        matching = [item for item in results
+                    if re.search(r"(?:चंद्रयान|चन्द्रयान|chandrayaan)[\s-]*3",
+                                 item.get("title", "").translate(str.maketrans("०१२३४५६७८९", "0123456789")).casefold())]
+        if matching:
+            results = matching
     return {"ok": True, "source": "Wikipedia", "results": results}
 
 
