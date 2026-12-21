@@ -1159,10 +1159,15 @@ async def chat(body: ChatIn, request: Request):
         try:
             tool_result = await execute_tool(tool_id, tool_args)
             if tool_id == "datetime":
-                tool_reply = (f"अभी भारत में {tool_result['date']} है और दिन {tool_result['hindi_day']} है। "
-                              f"समय {tool_result['time']} (IST) है।")
                 if tool_args.get("action") == "add_days":
-                    tool_reply = f"उस दिन तारीख {tool_result['date']} होगी और दिन {tool_result['day']} होगा।"
+                    day_hi = {
+                        "Monday":"सोमवार","Tuesday":"मंगलवार","Wednesday":"बुधवार",
+                        "Thursday":"गुरुवार","Friday":"शुक्रवार","Saturday":"शनिवार","Sunday":"रविवार"
+                    }.get(tool_result.get("day"), tool_result.get("day", ""))
+                    tool_reply = f"उस दिन तारीख {tool_result['date']} होगी और दिन {day_hi} होगा।"
+                else:
+                    tool_reply = (f"अभी भारत में {tool_result['date']} है और दिन {tool_result['hindi_day']} है। "
+                                  f"समय {tool_result['time']} (IST) है।")
             else:
                 items = tool_result.get("results") or []
                 tool_reply = "Wikipedia पर यह जानकारी मिली:\n\n" + "\n\n".join(
