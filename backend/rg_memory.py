@@ -77,7 +77,7 @@ def extract_user_name(message: str) -> str | None:
             break
     if not match:
         return None
-    name = match.group(1).strip(" \\"'“”‘’,.!?।")
+    name = match.group(1).strip(" '“”‘’,.!?।")
     if not (1 < len(name) <= 80) or len(name.split()) > 4:
         return None
     if re.search(r"[\d@:/]|https?://", name, re.I):
