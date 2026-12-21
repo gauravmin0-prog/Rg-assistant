@@ -40,6 +40,14 @@ class ExplicitMemorySaveIntentTests(unittest.TestCase):
         )
 
 
+    def test_chat_name_save_and_context_are_wired(self):
+        from pathlib import Path
+        source = Path(__file__).with_name("main.py").read_text(encoding="utf-8")
+        self.assertIn("stated_user_name = extract_user_name(msg)", source)
+        self.assertIn("explicit_save_text = f\"User's name is {stated_user_name}\"", source)
+        self.assertIn("ORDER BY id DESC LIMIT 8", source)
+
+
 class FixedReplyCacheTests(unittest.TestCase):
     def test_english_greetings_case_and_punctuation_are_normalized(self):
         for phrase in ("HI", "hii", "Hello!!!", " hello  ", "HeLLo,"):

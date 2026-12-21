@@ -63,6 +63,34 @@ def extract_explicit_relation(message: str) -> tuple[str, str, str] | None:
                 return ("मैं", relation, name)
     return None
 
+def extract_user_name(message: str) -> str | None:
+    """Extract a plainly stated first-person name; never infer a name from questions."""
+    value = str(message or "").strip()
+    patterns = (
+        r"^(?:मेरा\s+नाम)\s+(.+?)(?:\s+है)?[.!।]*$",
+        r"^(?:my\s+name\s+is|my\s+name's|i\s+am|i'm)\s+(.+?)[.!]*$",
+    )
+    match = None
+    for pattern in patterns:
+        match = re.fullmatch(pattern, value, re.I)
+        if match:
+            break
+    if not match:
+        return None
+    name = match.group(1).strip(" \\"'“”‘’,.!?।")
+    if not (1 < len(name) <= 80) or len(name.split()) > 4:
+        return None
+    if re.search(r"[\d@:/]|https?://", name, re.I):
+        return None
+    if name.casefold() in {"fine", "good", "great", "happy", "sad", "tired", "ready", "okay", "ok", "a student", "an engineer"}:
+        return None
+    if any(not (char.isalpha() or char.isspace() or char in ".-'’") for char in name):
+        return None
+    if name.split()[0].casefold() in {"a", "an", "the", "very"}:
+        return None
+    return re.sub(r"\s+", " ", name).strip()
+
+
 def is_sensitive_memory_text(text: str) -> bool:
     value = str(text or "")
     return bool(_SENSITIVE_TOPICS.search(value) or any(re.search(p, value, re.I) for p in _SECRET_PATTERNS))

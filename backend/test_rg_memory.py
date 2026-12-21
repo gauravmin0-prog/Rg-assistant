@@ -16,6 +16,26 @@ class AutomaticMemorySafetyTests(unittest.TestCase):
         existing = [{"memory": "Manish is the user's close friend"}]
         self.assertFalse(is_duplicate_memory("User has a Canon camera", existing))
 
+
+    def test_extracts_hindi_and_english_first_person_names(self):
+        from backend.rg_memory import extract_user_name
+        cases = {
+            "मेरा नाम वंदना है": "वंदना",
+            "मेरा नाम Vandana है।": "Vandana",
+            "I am Vandana": "Vandana",
+            "I'm Vandana.": "Vandana",
+            "My name is Vandana Sharma": "Vandana Sharma",
+        }
+        for phrase, expected in cases.items():
+            with self.subTest(phrase=phrase):
+                self.assertEqual(extract_user_name(phrase), expected)
+
+    def test_name_extractor_rejects_questions_and_non_name_statements(self):
+        from backend.rg_memory import extract_user_name
+        for phrase in ("मेरा नाम क्या है?", "I am fine", "I am a student", "आज मौसम अच्छा है", "My name is"):
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(extract_user_name(phrase))
+
 class AutomaticMemoryExtractionTests(unittest.IsolatedAsyncioTestCase):
     async def test_returns_empty_for_casual_chat_when_model_says_no_memory(self):
         ai = AsyncMock(return_value={"reply": '{"memories":[]}', "fallback": False})

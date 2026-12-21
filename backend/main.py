@@ -14,14 +14,14 @@ try:
     from .ai_router import get_ai_response, provider_status
     from .rg_skills import select_skills, public_skill_catalog
     from .rg_workflows import build_workflow
-    from .rg_memory import extract_memory_candidates, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, classify_conversation_context, extract_explicit_relation
+    from .rg_memory import extract_memory_candidates, extract_user_name, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, classify_conversation_context, extract_explicit_relation
 except ImportError:
     from dharmik_kb import lookup_dharmik_answer
     from universal_qa import init_auto_cache, lookup_auto_cache, save_auto_cache, normalize_universal_question, is_public_cache_eligible
     from ai_router import get_ai_response, provider_status
     from rg_skills import select_skills, public_skill_catalog
     from rg_workflows import build_workflow
-    from rg_memory import extract_memory_candidates, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, classify_conversation_context, extract_explicit_relation
+    from rg_memory import extract_memory_candidates, extract_user_name, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, classify_conversation_context, extract_explicit_relation
 
 load_dotenv()
 DB = os.getenv("DATABASE_PATH", "rg_memory.db")
@@ -915,6 +915,11 @@ async def chat(body: ChatIn, request: Request):
     # Timestamp is needed by every local zero-token cache path before provider routing.
     now_ts = int(time.time())
     explicit_save_text = _explicit_memory_save_text(msg)
+    stated_user_name = extract_user_name(msg)
+    # A direct first-person name statement is a durable, low-risk identity fact.
+    # Save it deterministically instead of relying on the model's memory selector.
+    if stated_user_name and not explicit_save_text:
+        explicit_save_text = f"User's name is {stated_user_name}"
     memory_saved = False
     explicit_memory_delete = bool(re.search(
         r"(?:\bdelete\b|\bremove\b|forget|डिलीट|हटा(?:ओ|ना| दो)|मिटा(?:ओ| दो)).{0,100}(?:memory|मेमोरी|याद|record|रिकॉर्ड)|"
@@ -1002,7 +1007,7 @@ async def chat(body: ChatIn, request: Request):
             con.commit()
         return {"reply": math_reply, "provider": "local", "model": "RG Calculator", "fallback": False}
     with closing(sqlite3.connect(DB)) as con:
-        rows = con.execute("SELECT role, content FROM messages WHERE session_id=? ORDER BY id DESC LIMIT 3", (body.session_id,)).fetchall()
+        rows = con.execute("SELECT role, content FROM messages WHERE session_id=? ORDER BY id DESC LIMIT 8", (body.session_id,)).fetchall()
         context = [{"role": r, "content": c} for r, c in reversed(rows)]
     # Do not persist the incoming user turn until a reply is ready. This prevents
     # failed provider requests from leaving orphaned/duplicated turns in history.
@@ -1164,7 +1169,7 @@ async def chat(body: ChatIn, request: Request):
     elif memory_intent:
         memory_operation_succeeded = memory_saved or bool(auto_saved_memories)
         model_messages.append({"role": "system", "content":
-            ("The user's explicit memory request was successfully written or updated in persistent storage during this request. You may confirm the operation, but do not invent IDs or API details."
+            ("The user-provided durable fact was successfully written to owner-scoped persistent storage and read back. Confirm naturally that you saved the stated name; do not invent IDs or API details."
              if memory_operation_succeeded else
              "The user's explicit memory request did not receive a confirmed persistent-storage success in this request. Do not claim it was saved or updated. State that confirmation is unavailable.")
         })
