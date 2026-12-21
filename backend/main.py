@@ -14,7 +14,7 @@ try:
     from .ai_router import get_ai_response, provider_status, ALLOW_PAID_API
     from .rg_skills import select_skills, public_skill_catalog
     from .rg_workflows import build_workflow
-    from .tools.registry import execute_tool, list_tools, detect_tool_request, sanitize_reply_placeholders
+    from .tools.registry import execute_tool, list_tools, detect_tool_request, sanitize_reply_placeholders, filter_saved_items
     from .rg_memory import extract_memory_candidates, extract_user_name, is_user_name_question, latest_valid_user_name_memory, filter_user_name_memories, extract_relationship_name, recall_relationship_name, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, classify_conversation_context, extract_explicit_relation, extract_relationship_name
 except ImportError:
     from dharmik_kb import lookup_dharmik_answer
@@ -1219,27 +1219,7 @@ async def chat(body: ChatIn, request: Request):
                     key = "notes" if tool_id == "notes" else "reminders"
                     entries = tool_result.get(key, []) if isinstance(tool_result, dict) else []
                     if tool_args.get("action") == "search":
-                        query_norm = re.sub(r"[^a-z0-9\u0900-\u097f]+", " ", str(tool_args.get("query") or "").lower()).strip()
-                        search_terms = [term for term in query_norm.split() if term not in {
-                            "meri", "mere", "mera", "my", "notes", "note", "kab", "hai", "h", "when", "is",
-                            "batao", "dikhao", "show", "find", "search", "ki", "ka", "ko", "kya", "kal",
-                            "schedule"
-                        }]
-                        def _note_text(item):
-                            return str(item.get("title", "")) + " " + str(item.get("body", "")) + " " + str(item.get("notes", ""))
-                        matched = []
-                        for item in entries:
-                            content = re.sub(r"[^a-z0-9\u0900-\u097f]+", " ", _note_text(item).lower())
-                            content = content.replace("miting", "meeting").replace("meating", "meeting")
-                            for term in search_terms:
-                                if term in {"meeting", "miting", "meating"}:
-                                    if re.search(r"meeting|miting|meating|मीटिंग|मिटिंग|बैठक", content):
-                                        matched.append(item)
-                                        break
-                                elif term in content:
-                                    matched.append(item)
-                                    break
-                        entries = matched if search_terms else entries
+                        entries = filter_saved_items(entries, str(tool_args.get("query") or ""))
                     tool_reply = (("आपके नोट्स" if tool_id == "notes" else "आपके रिमाइंडर / To-do") +
                         (" में यह मिला" if tool_args.get("action") == "search" else "") +
                         ":\\n" + ("\\n".join(
