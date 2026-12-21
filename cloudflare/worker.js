@@ -15,6 +15,10 @@ export default {
       await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_rg_chat_user_session ON rg_chat_messages(user_id, session_id, created_at)").run();
       await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS rg_auth_attempts (id TEXT PRIMARY KEY, ip_hash TEXT NOT NULL, created_at INTEGER NOT NULL)").run();
       await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_rg_auth_attempts_ip_time ON rg_auth_attempts(ip_hash, created_at)").run();
+      await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS rg_notes (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)").run();
+      await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_rg_notes_user_updated ON rg_notes(user_id, updated_at)").run();
+      await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS rg_reminders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL, due_at TEXT, notes TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)").run();
+      await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_rg_reminders_user_status_due ON rg_reminders(user_id, status, due_at)").run();
     };
     const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,"0")).join("");
     const digest = async value => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
@@ -81,6 +85,65 @@ export default {
         }
         const account=await accountSession(request);
         if(!account) return Response.json({error:"Authentication required"},{status:401,headers});
+        if(url.pathname === "/account/notes" && request.method === "GET") {
+          const rows=await env.MEMORIES_DB.prepare("SELECT id,title,body,created_at,updated_at FROM rg_notes WHERE user_id=? ORDER BY updated_at DESC LIMIT 200").bind(account.user_id).all();
+          return Response.json({notes:rows.results||[]},{headers});
+        }
+        if(url.pathname === "/account/notes" && request.method === "POST") {
+          const body=await request.json(), title=String(body.title||"").trim(), note=String(body.body||"");
+          if(!title || title.length>160 || note.length>5000) return Response.json({error:"Invalid note"},{status:400,headers});
+          const id=crypto.randomUUID();
+          const write=await env.MEMORIES_DB.prepare("INSERT INTO rg_notes(id,user_id,title,body,created_at,updated_at) VALUES(?,?,?,?,?,?)").bind(id,account.user_id,title,note,now,now).run();
+          if(!write?.success || write.meta?.changes!==1) return Response.json({error:"Note save not confirmed"},{status:500,headers});
+          const saved=await env.MEMORIES_DB.prepare("SELECT id,title,body,created_at,updated_at FROM rg_notes WHERE id=? AND user_id=?").bind(id,account.user_id).first();
+          if(!saved || saved.title!==title || saved.body!==note) return Response.json({error:"Note verification failed"},{status:500,headers});
+          return Response.json({ok:true,verified:true,note:saved},{status:201,headers});
+        }
+        const noteMatch=url.pathname.match(/^\/account\/notes\/([^/]+)$/);
+        if(noteMatch && request.method==="DELETE") {
+          const body=await request.json();
+          if(body.confirmed!==true) return Response.json({error:"Explicit confirmation required"},{status:409,headers});
+          const id=decodeURIComponent(noteMatch[1]);
+          const removed=await env.MEMORIES_DB.prepare("DELETE FROM rg_notes WHERE id=? AND user_id=?").bind(id,account.user_id).run();
+          if(!removed?.success || removed.meta?.changes!==1) return Response.json({error:"Note not found"},{status:404,headers});
+          const left=await env.MEMORIES_DB.prepare("SELECT id FROM rg_notes WHERE id=? AND user_id=?").bind(id,account.user_id).first();
+          if(left) return Response.json({error:"Note deletion could not be verified"},{status:500,headers});
+          return Response.json({ok:true,deleted:true,id},{headers});
+        }
+        if(url.pathname === "/account/reminders" && request.method === "GET") {
+          const rows=await env.MEMORIES_DB.prepare("SELECT id,title,due_at,notes,status,created_at,updated_at FROM rg_reminders WHERE user_id=? ORDER BY CASE WHEN status='open' THEN 0 ELSE 1 END,due_at ASC LIMIT 200").bind(account.user_id).all();
+          return Response.json({reminders:rows.results||[]},{headers});
+        }
+        if(url.pathname === "/account/reminders" && request.method === "POST") {
+          const body=await request.json(), title=String(body.title||"").trim(), notes=String(body.notes||"").trim(), dueAt=body.due_at?String(body.due_at).slice(0,64):null;
+          if(!title || title.length>160 || notes.length>1000) return Response.json({error:"Invalid reminder"},{status:400,headers});
+          const id=crypto.randomUUID();
+          const write=await env.MEMORIES_DB.prepare("INSERT INTO rg_reminders(id,user_id,title,due_at,notes,status,created_at,updated_at) VALUES(?,?,?,?,?,'open',?,?)").bind(id,account.user_id,title,dueAt,notes,now,now).run();
+          if(!write?.success || write.meta?.changes!==1) return Response.json({error:"Reminder save not confirmed"},{status:500,headers});
+          const saved=await env.MEMORIES_DB.prepare("SELECT id,title,due_at,notes,status,created_at,updated_at FROM rg_reminders WHERE id=? AND user_id=?").bind(id,account.user_id).first();
+          if(!saved || saved.title!==title || saved.status!=="open") return Response.json({error:"Reminder verification failed"},{status:500,headers});
+          return Response.json({ok:true,verified:true,reminder:saved},{status:201,headers});
+        }
+        const reminderComplete=url.pathname.match(/^\/account\/reminders\/([^/]+)\/complete$/);
+        if(reminderComplete && request.method==="POST") {
+          const id=decodeURIComponent(reminderComplete[1]);
+          const changed=await env.MEMORIES_DB.prepare("UPDATE rg_reminders SET status='completed',updated_at=? WHERE id=? AND user_id=? AND status='open'").bind(now,id,account.user_id).run();
+          if(!changed?.success || changed.meta?.changes!==1) return Response.json({error:"Open reminder not found"},{status:404,headers});
+          const saved=await env.MEMORIES_DB.prepare("SELECT id,status FROM rg_reminders WHERE id=? AND user_id=?").bind(id,account.user_id).first();
+          if(!saved || saved.status!=="completed") return Response.json({error:"Reminder completion not verified"},{status:500,headers});
+          return Response.json({ok:true,completed:true,id},{headers});
+        }
+        const reminderMatch=url.pathname.match(/^\/account\/reminders\/([^/]+)$/);
+        if(reminderMatch && request.method==="DELETE") {
+          const body=await request.json();
+          if(body.confirmed!==true) return Response.json({error:"Explicit confirmation required"},{status:409,headers});
+          const id=decodeURIComponent(reminderMatch[1]);
+          const removed=await env.MEMORIES_DB.prepare("DELETE FROM rg_reminders WHERE id=? AND user_id=?").bind(id,account.user_id).run();
+          if(!removed?.success || removed.meta?.changes!==1) return Response.json({error:"Reminder not found"},{status:404,headers});
+          const left=await env.MEMORIES_DB.prepare("SELECT id FROM rg_reminders WHERE id=? AND user_id=?").bind(id,account.user_id).first();
+          if(left) return Response.json({error:"Reminder deletion could not be verified"},{status:500,headers});
+          return Response.json({ok:true,deleted:true,id},{headers});
+        }
         if(url.pathname === "/account/me" && request.method === "GET") return Response.json({user:{id:account.user_id,email:account.email,role:account.role}},{headers});
         if(url.pathname === "/account/history" && request.method === "GET") {
           const rows=await env.MEMORIES_DB.prepare("SELECT session_id,MAX(created_at) AS updated_at,COUNT(*) AS message_count FROM rg_chat_messages WHERE user_id=? GROUP BY session_id ORDER BY updated_at DESC LIMIT 100").bind(account.user_id).all();
