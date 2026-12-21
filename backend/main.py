@@ -22,7 +22,7 @@ except ImportError:
     from ai_router import get_ai_response, provider_status, ALLOW_PAID_API
     from rg_skills import select_skills, public_skill_catalog
     from rg_workflows import build_workflow
-    from tools.registry import execute_tool, list_tools, detect_tool_request, sanitize_reply_placeholders
+    from tools.registry import execute_tool, list_tools, detect_tool_request, sanitize_reply_placeholders, filter_saved_items
     from rg_memory import extract_memory_candidates, extract_user_name, is_user_name_question, latest_valid_user_name_memory, filter_user_name_memories, extract_relationship_name, recall_relationship_name, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, classify_conversation_context, extract_explicit_relation, extract_relationship_name
 
 load_dotenv()
