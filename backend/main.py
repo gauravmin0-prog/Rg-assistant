@@ -1316,7 +1316,7 @@ async def chat(body: ChatIn, request: Request):
                 "action": "create", "event": json.loads(pending[0]), "confirmed": True
             })
             pending_google_key = (google_owner_id, body.session_id)
-        scientific_tool_request = bool(re.fullmatch(r"\s*(?:calculate\s+)?(?:sqrt|sin|cos|tan|asin|acos|atan|log|log10|ln|exp|abs|round|floor|ceil|factorial)\s*\(.*\)\s*", msg, re.I))
+    scientific_tool_request = bool(re.fullmatch(r"\s*(?:calculate\s+)?(?:sqrt|sin|cos|tan|asin|acos|atan|log|log10|ln|exp|abs|round|floor|ceil|factorial)\s*\(.*\)\s*", msg, re.I))
     # Dynamic date/time and live lookup results must never be served from global Auto-Cache.
     auto_cached_reply = None if tool_request or scientific_tool_request else await cloudflare_auto_cache_request("GET", msg)
     if auto_cached_reply:
