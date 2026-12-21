@@ -780,3 +780,14 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - Fixed the chat formatter to branch on `add_days` first and map weekday names to Hindi; added a reusable `format_datetime_reply` helper and unit regression assertion for 22-12-2026 / मंगलवार.
 - Wikipedia test screenshot shows a client-side “Network response खो गया” message; this does not prove Wikipedia API itself failed. The UI indicates a request/response transport interruption. Investigate with the next live Staging test and server logs; do not claim Wikipedia is fixed until verified.
 - Fix commits: `0b64534f` (tomorrow weekday response), `fabe220b` (shared formatter), `dcb7b2e4` (regression test). Backend and policy workflows for the latest changes are running; do not claim these new changes passed until those runs complete.
+
+
+### Phase 06 — Wikipedia Staging failure root cause and fix (2026-12-21)
+- User's latest phone screenshot reconfirmed tomorrow-date output is correct: 2026-12-22 / मंगलवार.
+- Render application logs for the Wikipedia request at 2026-12-21T02:57:05Z showed the legacy Wikipedia API returned an HTTP status error. The exception handler then hit a second bug: `tool_result` was uninitialized but the response builder still accessed `tool_result.get(...)`, producing `UnboundLocalError` and HTTP 500. This is the direct reason the frontend showed the generic lost-network-response message.
+- Fixes:
+  - `backend/main.py`: initialize `tool_result = {}` before the tool call; on provider failure, keep the controlled Hindi fallback and log the HTTP status without exposing response details; the error path can no longer crash while constructing source metadata.
+  - `backend/tools/registry.py`: add a free Wikimedia REST search fallback when the legacy MediaWiki API returns an HTTP status error. Both use public Wikipedia/Wikimedia endpoints; no paid API.
+- Commits: `a03f621b` (Wikimedia REST fallback), `2093e291` (prevent error-path crash).
+- Backend workflow run `50717859529` and Policy run `50717859539` were queued after the latest fix; no PASS claim until completed.
+- Next: wait for CI, verify Render Staging deployment of `2093e291`, then retest the same Chandrayaan-3 query from phone. Confirm response includes source URL and no HTTP 500. Keep branch-only guardrails unchanged.
