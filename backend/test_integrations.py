@@ -141,5 +141,5 @@ class CalendarConfirmationTests(unittest.IsolatedAsyncioTestCase):
         service._request.assert_not_awaited()
     async def test_confirmed_event_calls_google_api(self):
         service=GoogleOAuthService(":memory:"); service._request=AsyncMock(return_value={"id":"event-1"})
-        result=await service.create_event(owner_id="owner",event={"summary":"Meeting","start":{},"end":{}},confirmed=True)
+        result=await service.create_event(owner_id="owner",event={"summary":"Meeting","start":{"dateTime":"2026-12-22T10:00:00+05:30"},"end":{"dateTime":"2026-12-22T11:00:00+05:30"}},confirmed=True)
         self.assertEqual(result["id"],"event-1"); service._request.assert_awaited_once()
