@@ -433,3 +433,55 @@
 - No Render environment-variable or secret changes were made.
 - Phase 04 Multi-Provider Free Fallback implementation, API chat wiring, regression tests, 5/5 backend workflow, coding policy workflow, and Staging deployment verification are complete.
 - Next resume point: read this handoff and continue with the next user-approved RG phase. Do not merge PR #5 or deploy Production without explicit user approval.
+
+
+## Phase 05 — Voice & Hands-Free Experience (Free-First) — VERIFIED COMPLETE (2026-12-21)
+
+### Audit findings
+- Existing frontend already had browser Speech Synthesis with Hindi voice preference and mood-based rate/pitch, but it lacked a reusable voice controller, proper mic toggle/error UX, a global speak/mute control, and reliable stop-on-send behavior.
+- Existing STT was a one-shot SpeechRecognition handler with no start/stop toggle, no permission-specific error handling, and no robust unsupported-browser message.
+- Backend already contained POST /api/speech for ElevenLabs, but normal frontend Read Aloud did not use it and the endpoint was not protected by a separate explicit voice opt-in.
+- Existing .env.example contained ElevenLabs key/voice placeholders. No ElevenLabs credentials or opt-in were configured on Render Staging.
+
+### Implemented — feature branch only
+- Added frontend/voice.js with a reusable voice controller:
+  - Browser Web Speech API STT (SpeechRecognition / webkitSpeechRecognition) configured for hi-IN, interim/final transcript handling, start/stop toggle, and explicit permission/service/audio-capture/no-speech/network errors.
+  - Browser Speech Synthesis is the default free TTS fallback, with Hindi voice preference and mood-specific rate/pitch profiles (sad, urgent, frustrated, technical, playful, affectionate, happy, general).
+  - Global speak/mute toggle and global Stop playback control; listening indicator uses an active mic state and core listening animation.
+  - New chat message submission stops both active listening and speech before sending.
+  - Optional remote TTS uses the existing ElevenLabs route only after the backend reports explicit opt-in and credentials configured; remote playback failures fall back to browser TTS.
+- Updated frontend/index.html with accessible mic, voice toggle, and Stop controls; loaded the new voice module before app.js; updated cache-busting versions.
+- Updated frontend/style.css for mobile-sized controls, active mic indicator, and accessible states.
+- Backend /api/speech now requires RG_ELEVENLABS_ENABLED=true (or 1/yes/on) plus ELEVENLABS_API_KEY and ELEVENLABS_VOICE_ID; otherwise it returns 503 and the browser remains the default. Added GET /api/voice/status exposing only booleans, never credentials. Added mood-specific ElevenLabs style values.
+- Added backend/test_voice.py for opt-in defaults/values and frontend/test_voice.cjs for unsupported STT, mic permission errors, start/stop, mood TTS, mute, and optional remote TTS behavior.
+- Added CI execution for backend voice tests and browser voice tests. Staging account E2E now verifies the live voice status API and deployed frontend index/JS assets.
+- backend/ai_router.py was not changed; ALLOW_PAID_API = False remains intact. No Render environment values/secrets were changed. No paid voice service was enabled.
+
+### Commits
+- 6c9a482e28bd2b1cea82dc01039979286e41dd19 — initial STT/TTS/hands-free implementation.
+- b517fe3b9ec9aadc58ed7e586893834f3d5020ee — explicit ElevenLabs opt-in, status endpoint, remote TTS fallback and tests.
+- dd765842ef570462b3a07ee31e139b700ed178a5 — fixed SpeechRecognition error-map syntax and refreshed frontend asset versions.
+- 9a9616c90773137231f803c384f90c5d9d3f3357 — included backend voice opt-in tests in CI.
+- 6f8989d48b6753f2735d8f931578c6de2af1152a — added live Staging voice API and UI asset checks.
+- 26509bf816bed2fa81f94aa7e71682a18f8a29af — fixed curl/grep pipe handling in the Staging asset checks.
+
+### Tests and Staging verification
+- Final GitHub Actions RG Backend Tests run #519 (50701714140) on 26509bf816bed2fa81f94aa7e71682a18f8a29af: 5/5 PASS:
+  - backend-tests — PASS (63 Python unit tests; Dharmik KB validator PASS; JavaScript syntax checks PASS; 5 RG Voice JS tests PASS).
+  - staging-memory-crud — PASS.
+  - staging-identity-security — PASS.
+  - staging-auto-cache-d1 — PASS.
+  - staging-account-e2e — PASS, including live /api/voice/status and deployed frontend voice asset checks.
+- RG Coding Engine Policy Tests run #313 (50701305722): 1/1 PASS.
+- Render API Staging rg-assistant-api-staging is LIVE on feature/rg-smart-auto-memory, deployed backend code commit b517fe3b9ec9aadc58ed7e586893834f3d5020ee.
+- Render Web Staging rg-assistant-web-staging is LIVE on feature/rg-smart-auto-memory, deployed frontend commit dd765842ef570462b3a07ee31e139b700ed178a5.
+- Render logs confirmed GET /api/voice/status returned HTTP 200. CI confirmed the voice toggle exists in the live index and that voice.js and app.js are served with the expected Phase 05 code.
+- Render Staging currently has no ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, or RG_ELEVENLABS_ENABLED environment variable names configured. Therefore the live app uses free browser TTS; ElevenLabs remains disabled unless the user explicitly configures the key, voice ID, and opt-in.
+- Manual device check is still recommended for the actual Android/browser microphone permission prompt and voice recognition quality; CI uses mocked browser APIs and cannot exercise a physical microphone.
+
+### Guardrails and next step
+- All changes remain on feature/rg-smart-auto-memory. PR #5 remains open and unmerged.
+- No merge was performed; main and Production were not changed or deployed.
+- ALLOW_PAID_API = False remains unchanged.
+- No Render environment variables or secrets were modified.
+- Next step: open the RG Staging app on Android Chrome, allow microphone access, test mic start/stop with Hindi/Hinglish speech, test mute/Stop, and send a new message while listening/speaking to confirm auto-stop. Do not merge PR #5 or deploy Production without separate explicit approval.
