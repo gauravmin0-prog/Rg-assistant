@@ -1,0 +1,140 @@
+"""Google OAuth and Gmail/Calendar adapter. Secrets are environment-only; tokens are Fernet-encrypted at rest."""
+from __future__ import annotations
+import base64, hashlib, hmac, json, os, sqlite3, time
+from contextlib import closing
+from urllib.parse import urlencode
+import httpx
+from cryptography.fernet import Fernet, InvalidToken
+
+GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
+GMAIL_API = "https://gmail.googleapis.com/gmail/v1"
+CALENDAR_API = "https://www.googleapis.com/calendar/v3"
+SCOPES = ("openid", "email", "https://www.googleapis.com/auth/gmail.readonly",
+          "https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/calendar.events")
+
+class IntegrationNotConfigured(RuntimeError): pass
+class OAuthStateError(ValueError): pass
+
+class GoogleOAuthService:
+    provider_id = "google"
+    def __init__(self, db_path: str):
+        self.db_path = db_path
+
+    def _config(self):
+        client_id=os.getenv("GOOGLE_OAUTH_CLIENT_ID", "").strip()
+        client_secret=os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "").strip()
+        redirect=os.getenv("GOOGLE_OAUTH_REDIRECT_URI", "").strip()
+        state_secret=os.getenv("RG_OAUTH_STATE_SECRET", "").encode()
+        key=os.getenv("RG_OAUTH_ENCRYPTION_KEY", "").strip().encode()
+        if not all((client_id, client_secret, redirect, state_secret, key)):
+            raise IntegrationNotConfigured("Google OAuth is not configured on this Staging environment.")
+        try: Fernet(key)
+        except (ValueError, TypeError) as exc: raise IntegrationNotConfigured("OAuth encryption key is invalid.") from exc
+        return client_id, client_secret, redirect, state_secret, Fernet(key)
+
+    def init_db(self):
+        with closing(sqlite3.connect(self.db_path)) as con:
+            con.execute("""CREATE TABLE IF NOT EXISTS rg_external_tokens (
+                owner_id TEXT NOT NULL, provider TEXT NOT NULL, encrypted_payload BLOB NOT NULL,
+                updated_at INTEGER NOT NULL, PRIMARY KEY(owner_id, provider))""")
+            con.commit()
+
+    def make_state(self, owner_id: str, now: int | None = None) -> str:
+        _,_,_,secret,_=self._config(); payload=json.dumps({"o":owner_id,"iat":int(now or time.time())},separators=(",",":")).encode()
+        body=base64.urlsafe_b64encode(payload).decode().rstrip("=")
+        sig=base64.urlsafe_b64encode(hmac.new(secret,body.encode(),hashlib.sha256).digest()).decode().rstrip("=")
+        return body+"."+sig
+
+    def read_state(self, state: str, now: int | None = None) -> str:
+        _,_,_,secret,_=self._config()
+        try:
+            body,sig=state.split(".",1); expected=base64.urlsafe_b64encode(hmac.new(secret,body.encode(),hashlib.sha256).digest()).decode().rstrip("=")
+            if not hmac.compare_digest(sig,expected): raise OAuthStateError("Invalid OAuth state")
+            payload=json.loads(base64.urlsafe_b64decode(body+"="*((4-len(body)%4)%4)))
+            age=int(now or time.time())-int(payload["iat"]); owner=str(payload["o"])
+            if age < 0 or age > 600 or not owner: raise OAuthStateError("Expired OAuth state")
+            return owner
+        except OAuthStateError: raise
+        except Exception as exc: raise OAuthStateError("Invalid OAuth state") from exc
+
+    def authorization_url(self, owner_id: str) -> str:
+        client_id,_,redirect,_,_=self._config()
+        params={"client_id":client_id,"redirect_uri":redirect,"response_type":"code","scope":" ".join(SCOPES),
+                "access_type":"offline","prompt":"consent","include_granted_scopes":"true","state":self.make_state(owner_id)}
+        return GOOGLE_AUTH+"?"+urlencode(params)
+
+    def save_tokens(self, owner_id: str, tokens: dict, now: int | None = None):
+        *_,fernet=self._config()
+        safe={k:tokens[k] for k in ("access_token","refresh_token","token_type","scope","expires_in","expires_at") if k in tokens}
+        if not safe.get("access_token"): raise ValueError("Google did not return an access token")
+        if safe.get("expires_in") and not safe.get("expires_at"): safe["expires_at"]=int(now or time.time())+int(safe["expires_in"])
+        encrypted=fernet.encrypt(json.dumps(safe,separators=(",",":")).encode())
+        self.init_db()
+        with closing(sqlite3.connect(self.db_path)) as con:
+            con.execute("INSERT INTO rg_external_tokens(owner_id,provider,encrypted_payload,updated_at) VALUES(?,?,?,?) ON CONFLICT(owner_id,provider) DO UPDATE SET encrypted_payload=excluded.encrypted_payload,updated_at=excluded.updated_at",(owner_id,"google",encrypted,int(now or time.time())))
+            con.commit()
+
+    def load_tokens(self, owner_id: str) -> dict | None:
+        *_,fernet=self._config(); self.init_db()
+        with closing(sqlite3.connect(self.db_path)) as con:
+            row=con.execute("SELECT encrypted_payload FROM rg_external_tokens WHERE owner_id=? AND provider='google'",(owner_id,)).fetchone()
+        if not row: return None
+        try: return json.loads(fernet.decrypt(row[0]))
+        except (InvalidToken,ValueError,TypeError): raise RuntimeError("Stored Google credentials could not be decrypted")
+
+    def disconnect(self, owner_id: str):
+        self.init_db()
+        with closing(sqlite3.connect(self.db_path)) as con:
+            con.execute("DELETE FROM rg_external_tokens WHERE owner_id=? AND provider='google'",(owner_id,)); con.commit()
+
+    async def exchange_code(self, code: str, owner_id: str):
+        client_id,client_secret,redirect,_,_=self._config()
+        async with httpx.AsyncClient(timeout=20) as client:
+            response=await client.post(GOOGLE_TOKEN,data={"code":code,"client_id":client_id,"client_secret":client_secret,"redirect_uri":redirect,"grant_type":"authorization_code"})
+            response.raise_for_status(); tokens=response.json()
+        self.save_tokens(owner_id,tokens); return {"connected":True,"provider":"google"}
+
+    async def _access_token(self, owner_id: str) -> str:
+        tokens=self.load_tokens(owner_id)
+        if not tokens: raise IntegrationNotConfigured("Google account is not connected.")
+        if int(tokens.get("expires_at",0)) <= int(time.time())+60:
+            client_id,client_secret,redirect,_,_=self._config(); refresh=tokens.get("refresh_token")
+            if not refresh: raise IntegrationNotConfigured("Google connection needs to be re-authorized.")
+            async with httpx.AsyncClient(timeout=20) as client:
+                response=await client.post(GOOGLE_TOKEN,data={"client_id":client_id,"client_secret":client_secret,"refresh_token":refresh,"grant_type":"refresh_token"})
+                response.raise_for_status(); renewed=response.json()
+            renewed.setdefault("refresh_token",refresh); self.save_tokens(owner_id,renewed); tokens=self.load_tokens(owner_id)
+        return str(tokens["access_token"])
+
+    async def _request(self, owner_id: str, method: str, url: str, *, params=None, payload=None):
+        token=await self._access_token(owner_id)
+        async with httpx.AsyncClient(timeout=20) as client:
+            response=await client.request(method,url,params=params,json=payload,headers={"Authorization":"Bearer "+token})
+            response.raise_for_status(); return response.json() if response.content else {}
+
+    async def list_messages(self, *, owner_id: str, unread_only: bool = False, limit: int = 10) -> list[dict]:
+        q="is:unread" if unread_only else "in:inbox"; data=await self._request(owner_id,"GET",GMAIL_API+"/users/me/messages",params={"q":q,"maxResults":max(1,min(int(limit),25))})
+        result=[]
+        for row in data.get("messages",[])[:25]:
+            msg=await self._request(owner_id,"GET",GMAIL_API+"/users/me/messages/"+row["id"],params={"format":"metadata","metadataHeaders":["From","Subject","Date"]})
+            headers={h.get("name","").lower():h.get("value","") for h in msg.get("payload",{}).get("headers",[])}
+            result.append({"id":row["id"],"thread_id":msg.get("threadId"),"from":headers.get("from",""),"subject":headers.get("subject",""),"date":headers.get("date",""),"snippet":msg.get("snippet","")})
+        return result
+
+    async def create_reply_draft(self, *, owner_id: str, message_id: str, body: str) -> dict:
+        if not message_id or not body.strip(): raise ValueError("Message ID and reply body are required")
+        msg=await self._request(owner_id,"GET",GMAIL_API+"/users/me/messages/"+message_id,params={"format":"metadata","metadataHeaders":["From","Subject"]})
+        headers={h.get("name","").lower():h.get("value","") for h in msg.get("payload",{}).get("headers",[])}
+        raw=f"To: {headers.get('from','')}\r\nSubject: Re: {headers.get('subject','')}\r\nIn-Reply-To: {msg.get('id','')}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n{body}"
+        encoded=base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+        return await self._request(owner_id,"POST",GMAIL_API+"/users/me/drafts",payload={"message":{"raw":encoded,"threadId":msg.get("threadId")}})
+
+    async def list_events(self, *, owner_id: str, time_min: str, time_max: str) -> list[dict]:
+        data=await self._request(owner_id,"GET",CALENDAR_API+"/calendars/primary/events",params={"timeMin":time_min,"timeMax":time_max,"singleEvents":"true","orderBy":"startTime","maxResults":100})
+        return [{"id":x.get("id"),"summary":x.get("summary","(बिना शीर्षक)"),"start":x.get("start"),"end":x.get("end"),"html_link":x.get("htmlLink")} for x in data.get("items",[])]
+
+    async def create_event(self, *, owner_id: str, event: dict, confirmed: bool) -> dict:
+        if not confirmed: raise PermissionError("Explicit user confirmation is required before creating a Calendar event.")
+        if not str(event.get("summary","")).strip() or not event.get("start") or not event.get("end"): raise ValueError("Event summary, start and end are required")
+        return await self._request(owner_id,"POST",CALENDAR_API+"/calendars/primary/events",payload=event)
