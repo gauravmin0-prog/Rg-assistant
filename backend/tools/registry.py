@@ -189,7 +189,17 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
         return "reminders", {"action":"list"}
     if re.search(r"(?:रिमाइंडर|reminder|याद\s*दिलाना|याद\s*दिला देना|to-?do)\s*(?:लगाओ|बनाओ|सेट करो|add|create|set)?", low):
         title = re.sub(r"(?i)^.*?(?:रिमाइंडर|reminder|याद\s*दिलाना|याद\s*दिला देना|to-?do)\s*(?:लगाओ|बनाओ|सेट करो|add|create|set)?\s*", "", text).strip(" :?-")
-        return "reminders", {"action":"create","title":(title or text)[:160],"due_at":None,"notes":""}
+        due_at = None
+        if "परसों" in low:
+            due_at = (dt.datetime.now(IST).date() + dt.timedelta(days=2)).isoformat()
+            title = re.sub(r"परसों", "", title, flags=re.I).strip(" :,-")
+        elif "कल" in low or "tomorrow" in low:
+            due_at = (dt.datetime.now(IST).date() + dt.timedelta(days=1)).isoformat()
+            title = re.sub(r"कल|tomorrow", "", title, flags=re.I).strip(" :,-")
+        elif "आज" in low or "today" in low:
+            due_at = dt.datetime.now(IST).date().isoformat()
+            title = re.sub(r"आज|today", "", title, flags=re.I).strip(" :,-")
+        return "reminders", {"action":"create","title":(title or text)[:160],"due_at":due_at,"notes":""}
     if re.search(r"(?:नोट|note|रिमाइंडर|reminder)\s*(?:हटाओ|डिलीट|delete|remove)", low):
         match = re.search(r"([0-9a-f-]{20,})", text, re.I)
         target = "reminders" if re.search(r"रिमाइंडर|reminder", low) else "notes"
