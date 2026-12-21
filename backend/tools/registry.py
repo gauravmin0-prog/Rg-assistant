@@ -118,16 +118,30 @@ async def _wikipedia_search(query: str) -> dict:
     params = {"action":"query","generator":"search","gsrsearch":query,"gsrlimit":5,
               "prop":"extracts|info","exintro":1,"explaintext":1,"inprop":"url",
               "format":"json","utf8":1}
-    async with httpx.AsyncClient(timeout=12, follow_redirects=True,
-                                 headers={"User-Agent":"RG-Assistant/1.0 (free Wikipedia lookup)"}) as client:
-        response = await client.get(url, params=params)
-        response.raise_for_status()
-        data = response.json()
-    pages = (data.get("query") or {}).get("pages") or {}
+    headers = {"User-Agent":"RG-Assistant/1.0 (free Wikipedia lookup; contact: support@rg-assistant.local)",
+               "Accept":"application/json"}
     results = []
-    for page in sorted(pages.values(), key=lambda p: p.get("index", 999))[:5]:
-        results.append({"title":page.get("title",""),"snippet":str(page.get("extract",""))[:900],
-                        "url":page.get("fullurl") or f"https://{language}.wikipedia.org/?curid={page.get('pageid')}"})
+    async with httpx.AsyncClient(timeout=18, follow_redirects=True, headers=headers) as client:
+        try:
+            response = await client.get(url, params=params)
+            response.raise_for_status()
+            data = response.json()
+            pages = (data.get("query") or {}).get("pages") or {}
+            for page in sorted(pages.values(), key=lambda p: p.get("index", 999))[:5]:
+                results.append({"title":page.get("title",""),"snippet":str(page.get("extract",""))[:900],
+                                "url":page.get("fullurl") or f"https://{language}.wikipedia.org/?curid={page.get('pageid')}"})
+        except httpx.HTTPStatusError:
+            # Wikimedia REST search is a free fallback when the legacy API is rate-limited/blocked.
+            rest = await client.get(
+                f"https://{language}.wikipedia.org/w/rest.php/v1/search/page",
+                params={"q": query, "limit": 5},
+            )
+            rest.raise_for_status()
+            pages = (rest.json().get("pages") or [])
+            for page in pages[:5]:
+                snippet = re.sub(r"<[^>]+>", "", str(page.get("excerpt") or page.get("description") or ""))
+                results.append({"title":page.get("title",""),"snippet":snippet[:900],
+                                "url":f"https://{language}.wikipedia.org/wiki/{page.get('key') or page.get('title','').replace(' ','_')}"})
     return {"ok": True, "source": "Wikipedia", "results": results}
 
 
