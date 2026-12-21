@@ -638,7 +638,6 @@ async def tavily_search(query: str) -> str:
         return "LIVE WEB SEARCH UNAVAILABLE: Search request failed. Do not invent current information."
 
 
-
 # Secure account proxy: the browser receives only an HttpOnly cookie, never the Worker token.
 class AccountCredentials(BaseModel):
     email: str
@@ -1305,7 +1304,7 @@ async def chat(body: ChatIn, request: Request):
     if tool_request and tool_request[0] in {"gmail", "google_calendar"}:
         _account_origin_check(request)
         google_owner_id = await _verified_identity_account_owner(request)
-    elif re.search(r"(?i)^(?:हाँ|हां|yes|confirm|पुष्टि)(?:\\s|[,!.।]|$)", normalize_tool_input(msg)):
+    elif re.search(r"(?i)^(?:हाँ|हां|yes|confirm|पुष्टि)(?:\s|[,!.।]|$)", normalize_tool_input(msg)):
         _account_origin_check(request)
         google_owner_id = await _verified_identity_account_owner(request)
         with closing(sqlite3.connect(DB)) as pending_con:
@@ -1383,11 +1382,11 @@ async def chat(body: ChatIn, request: Request):
                     # Do not send email or create a draft from a read/summary request.
                     excerpt = body_text[:5000] if body_text else "इस ईमेल का पढ़ने योग्य body उपलब्ध नहीं है।"
                     tool_reply = (
-                        "**आपका सबसे नया ईमेल**\\n"
-                        f"**विषय:** {latest.get('subject') or '(बिना विषय)'}\\n"
-                        f"**भेजने वाला:** {latest.get('from') or 'अज्ञात'}\\n"
-                        f"**तारीख:** {latest.get('date') or 'उपलब्ध नहीं'}\\n\\n"
-                        "**ईमेल का मुख्य内容:**\\n" + excerpt
+                        "**आपका सबसे नया ईमेल**\n"
+                        f"**विषय:** {latest.get('subject') or '(बिना विषय)'}\n"
+                        f"**भेजने वाला:** {latest.get('from') or 'अज्ञात'}\n"
+                        f"**तारीख:** {latest.get('date') or 'उपलब्ध नहीं'}\n\n"
+                        "**ईमेल का ईमेल का सार:**\n" + excerpt
                     )
                 tool_result = {"messages": messages}
             elif tool_id == "google_calendar":
@@ -1405,7 +1404,7 @@ async def chat(body: ChatIn, request: Request):
                     )
                     tool_result = {"events": events}
                     if events:
-                        tool_reply = f"**आने वाले {days} दिनों के Calendar events:**\\n" + "\\n".join(
+                        tool_reply = f"**आने वाले {days} दिनों के Calendar events:**\n" + "\n".join(
                             f"• {item.get('summary')} — {item.get('start')}" for item in events
                         )
                     else:
@@ -1433,10 +1432,10 @@ async def chat(body: ChatIn, request: Request):
                         pending_con.commit()
                     tool_result = {"event": event, "confirmation_required": True}
                     tool_reply = (
-                        "मैंने Calendar event का preview तैयार किया है:\\n"
-                        f"**{event.get('summary', 'Meeting')}**\\n"
-                        f"**शुरुआत:** {(event.get('start') or {}).get('dateTime', '')}\\n"
-                        f"**समाप्ति:** {(event.get('end') or {}).get('dateTime', '')}\\n\\n"
+                        "मैंने Calendar event का preview तैयार किया है:\n"
+                        f"**{event.get('summary', 'Meeting')}**\n"
+                        f"**शुरुआत:** {(event.get('start') or {}).get('dateTime', '')}\n"
+                        f"**समाप्ति:** {(event.get('end') or {}).get('dateTime', '')}\n\n"
                         "इसे बनाने के लिए 10 मिनट के भीतर इसी chat में **हाँ, confirm** लिखें। अभी कोई event create नहीं हुआ है।"
                     )
                 else:
