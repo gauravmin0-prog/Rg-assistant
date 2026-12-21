@@ -917,3 +917,13 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 ### Guardrails
 - All changes remain on feature/rg-smart-auto-memory.
 - main, Production, secrets/API keys, and ALLOW_PAID_API=false were not changed.
+
+### Final verification addendum — 2026-12-21
+- Final Backend CI run **50757857690** completed **SUCCESS** with all 6 jobs PASS: backend-tests, staging-account-tools, staging-account-e2e, staging-identity-security, staging-memory-crud, staging-auto-cache-d1.
+- Final Policy CI run **50757448073** completed **SUCCESS** on backend implementation commit a18ae41148fe57d60a46da38364d1e4e5910fd50.
+- Render Staging deployment **dep-dckdtjnf3r2c739k7cs0** is **LIVE** on backend implementation commit a18ae41148fe57d60a46da38364d1e4e5910fd50.
+- The first account-tools retry exposed reused test email addresses; test email generation was made unique per run attempt using a timestamp. The final rerun then passed.
+- Final backend unit tests passed, including Hinglish Notes list/search, Hindi meeting-note matching, and placeholder sanitization.
+- Latest branch HEAD at this handoff update: 3c0b68bf01338d379658617ec86627039d8562ca. The latest commit 3c0b68bf only hardens unique test-account email generation; backend runtime code is the deployed a18ae411 commit.
+- Automated CI and Staging service verification are PASS. Physical Android phone retest of "Mere notes dikhao", "Meri miting kab h", and unknown-name greeting is still required.
+- All work remains on feature/rg-smart-auto-memory; main, Production, secrets/API keys, and ALLOW_PAID_API=false remain untouched.
