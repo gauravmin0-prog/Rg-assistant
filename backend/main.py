@@ -9,6 +9,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 try:
+    from .integrations.google_oauth import GoogleOAuthService, IntegrationNotConfigured, OAuthStateError
+except ImportError:
+    from integrations.google_oauth import GoogleOAuthService, IntegrationNotConfigured, OAuthStateError
+
+try:
     from .dharmik_kb import lookup_dharmik_answer
     from .universal_qa import init_auto_cache, lookup_auto_cache, save_auto_cache, normalize_universal_question, is_public_cache_eligible
     from .ai_router import get_ai_response, provider_status, ALLOW_PAID_API
@@ -45,6 +50,7 @@ def is_allowed_frontend_origin(origin: str) -> bool:
 
 
 app = FastAPI(title="RG Assistant API")
+google_integrations = GoogleOAuthService(DB)
 app.add_middleware(CORSMiddleware, allow_origins=list(get_allowed_frontend_origins()), allow_credentials=True,
                    allow_methods=["GET", "POST", "DELETE", "OPTIONS"], allow_headers=["Content-Type", "Authorization", "X-RG-Admin-Token"])
 
@@ -882,6 +888,115 @@ async def account_admin_users(authorization: str = Header(default="")):
     _require_memory_admin(token)
     return await _account_worker("/account/users","GET")
 
+
+
+class GoogleDraftIn(BaseModel):
+    message_id: str
+    body: str
+
+class GoogleCalendarEventIn(BaseModel):
+    event: dict
+    confirmed: bool = False
+
+@app.get("/api/integrations/google/connect")
+async def google_connect(request: Request):
+    _account_origin_check(request)
+    owner_id = await _verified_identity_account_owner(request)
+    try:
+        return {"provider":"google", "authorization_url":google_integrations.authorization_url(owner_id),
+                "scopes":["Gmail read","Gmail draft creation","Google Calendar events"]}
+    except IntegrationNotConfigured as exc:
+        raise HTTPException(503, str(exc))
+
+@app.get("/api/integrations/google/status")
+async def google_status(request: Request):
+    _account_origin_check(request)
+    owner_id = await _verified_identity_account_owner(request)
+    try:
+        connected = google_integrations.load_tokens(owner_id) is not None
+    except IntegrationNotConfigured as exc:
+        raise HTTPException(503, str(exc))
+    return {"provider":"google","connected":connected,"capabilities":["gmail.read","gmail.drafts","calendar.read","calendar.create"]}
+
+@app.delete("/api/integrations/google")
+async def google_disconnect(request: Request):
+    _account_origin_check(request)
+    owner_id = await _verified_identity_account_owner(request)
+    google_integrations.disconnect(owner_id)
+    return {"provider":"google","connected":False}
+
+@app.get("/api/integrations/google/callback")
+async def google_callback(code: str = "", state: str = "", error: str = ""):
+    if error:
+        raise HTTPException(400, "Google authorization was not completed.")
+    if not code or not state:
+        raise HTTPException(400, "Google OAuth callback is missing required parameters.")
+    try:
+        owner_id = google_integrations.read_state(state)
+        await google_integrations.exchange_code(code, owner_id)
+    except OAuthStateError:
+        raise HTTPException(400, "Google OAuth state is invalid or expired.")
+    except IntegrationNotConfigured as exc:
+        raise HTTPException(503, str(exc))
+    except httpx.HTTPError:
+        raise HTTPException(502, "Google token exchange failed; please reconnect.")
+    return {"connected":True,"provider":"google","message":"Google account connected. Return to RG Assistant."}
+
+@app.get("/api/integrations/google/gmail/messages")
+async def google_gmail_messages(request: Request, unread_only: bool = False, limit: int = 10):
+    _account_origin_check(request)
+    owner_id = await _verified_identity_account_owner(request)
+    try:
+        messages = await google_integrations.list_messages(owner_id=owner_id, unread_only=unread_only, limit=limit)
+    except IntegrationNotConfigured as exc:
+        raise HTTPException(503, str(exc))
+    except httpx.HTTPError:
+        raise HTTPException(502, "Gmail is temporarily unavailable.")
+    return {"provider":"google","tool_label":"Tool: Gmail","messages":messages}
+
+@app.post("/api/integrations/google/gmail/drafts")
+async def google_gmail_draft(body: GoogleDraftIn, request: Request):
+    _account_origin_check(request)
+    owner_id = await _verified_identity_account_owner(request)
+    if len(body.body) > 12000:
+        raise HTTPException(400, "Draft body is too long.")
+    try:
+        result = await google_integrations.create_reply_draft(owner_id=owner_id,message_id=body.message_id,body=body.body)
+    except IntegrationNotConfigured as exc:
+        raise HTTPException(503, str(exc))
+    except httpx.HTTPError:
+        raise HTTPException(502, "Gmail draft could not be created.")
+    return {"provider":"google","tool_label":"Tool: Gmail Draft","draft_id":result.get("id"),"created":True,"sent":False}
+
+@app.get("/api/integrations/google/calendar/events")
+async def google_calendar_events(request: Request, days: int = 1):
+    _account_origin_check(request)
+    owner_id = await _verified_identity_account_owner(request)
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    now = datetime.now(ZoneInfo("Asia/Kolkata"))
+    end = now + timedelta(days=max(1,min(days,30)))
+    try:
+        events = await google_integrations.list_events(owner_id=owner_id,time_min=now.isoformat(),time_max=end.isoformat())
+    except IntegrationNotConfigured as exc:
+        raise HTTPException(503, str(exc))
+    except httpx.HTTPError:
+        raise HTTPException(502, "Google Calendar is temporarily unavailable.")
+    return {"provider":"google","tool_label":"Tool: Google Calendar","events":events}
+
+@app.post("/api/integrations/google/calendar/events")
+async def google_calendar_create_event(body: GoogleCalendarEventIn, request: Request):
+    _account_origin_check(request)
+    owner_id = await _verified_identity_account_owner(request)
+    try:
+        result = await google_integrations.create_event(owner_id=owner_id,event=body.event,confirmed=body.confirmed)
+    except PermissionError as exc:
+        raise HTTPException(409,str(exc))
+    except (ValueError,IntegrationNotConfigured) as exc:
+        raise HTTPException(400 if isinstance(exc,ValueError) else 503,str(exc))
+    except httpx.HTTPError:
+        raise HTTPException(502,"Google Calendar event could not be created.")
+    return {"provider":"google","tool_label":"Tool: Google Calendar","created":True,"event_id":result.get("id")}
 
 @app.get("/api/health")
 def health():
