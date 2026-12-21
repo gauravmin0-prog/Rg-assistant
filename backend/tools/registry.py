@@ -258,6 +258,12 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
         offset = 2 if "परसों" in low else 1
         return "datetime", {"action": "add_days", "days": offset}
 
+    if re.search(r"(search\\s+(?:the\\s+)?web|विकिपीडिया|wikipedia|quick\\s+info|जानकारी\\s+खोज|सर्च\\s+करो)", low):
+        query = re.sub(r"(?i)^.*?(?:विकिपीडिया|wikipedia)\\s*(?:पर|में)?\\s*", "", text).strip(" :?-")
+        query = re.sub(r"(?i)\\s*(?:की\\s+जानकारी\\s+)?(?:खोजो|खोजिए|बताओ|बताइए|search|find)\\s*$", "", query).strip(" :?-")
+        query = re.sub(r"(?i)^जानकारी\\s+(?:खोजो|खोजिए)\\s*", "", query).strip(" :?-")
+        return "wikipedia", {"query": query or text}
+
     # Priority 2: Google Calendar. Meetings/schedules are calendar intent, not note search.
     calendar_terms = r"(?:calendar|कैलेंडर|schedule|शेड्यूल|event|इवेंट|कार्यक्रम|meeting|miting|me[e]?ting|मीटिंग|मिटिंग|बैठक|appointment|अपॉइंटमेंट)"
     create_terms = r"(?:बनाओ|बना दो|जोड़ो|add|create|लगाओ|रखो|बुक करो)"
