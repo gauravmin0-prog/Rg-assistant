@@ -193,7 +193,7 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
         query = re.sub(r"(?i)^जानकारी\s+(?:खोजो|खोजिए)\s*", "", query).strip(" :?-")
         return ("wikipedia", {"query":query or text})
     # Account-scoped notes: support Hindi + common Hinglish spellings and direct schedule recall.
-    if re.search(r"\b(?:mere|meri|my)\s+notes?\b.*\b(?:dikhao|batao|show|list)\b|\bnotes?\s+(?:dikhao|batao|show|list)\b|(?:मेरे|मेरी|मेरा)?\s*(?:नोट्स|नोट)\s*(?:दिखाओ|बताओ|सूची|लिस्ट|खोलो)|(?:दिखाओ|बताओ)\s*(?:मेरे|मेरी)?\s*(?:नोट्स|नोट)", low):
+    if re.search(r"\b(?:mere|meri|my)\s+notes?\b.*\b(?:dikhao|batao|show|list)\b|\bnotes?\s+(?:dikhao|batao|show|list)\b|(?:मेरे|मेरी|मेरा)?\s*(?:नोट्स|नोट)\s*(?:दिखाओ|बताओ|सूची|लिस्ट|खोलो)|(?:दिखाओ|बताओ)\s*(?:मेरे|मेरी)?\s*(?:नोट्स|नोट)|\bshow\s+my\s+notes\b", low):
         return "notes", {"action":"list"}
     schedule_query = re.search(r"(?:meeting|miting|me[e]?ting|मिटिंग|मीटिंग|बैठक|schedule|शेड्यूल|कब\s*(?:है|ह)|when\s+is|what\s+is\s+scheduled)", low)
     generic_schedule = re.search(r"^(?:kal|कल)\s+(?:kya|क्या)\s+(?:hai|है|h)\??$", low)
@@ -203,7 +203,7 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
     if re.search(r"(?:नोट|note)\s*(?:बनाओ|लिखो|सेव करो|save|add)|(?:save|add)\s+(?:a\s+)?note", low):
         title = re.sub(r"(?i)^.*?(?:नोट|note)\s*(?:बनाओ|लिखो|सेव करो|save|add)?\s*", "", text).strip(" :?-")
         return "notes", {"action":"create","title":(title or "नया नोट")[:160],"body":""}
-    if re.search(r"(?:मेरे\s*)?(?:रिमाइंडर|reminders|todo|to-do|काम)\s*(?:दिखाओ|बताओ|list|show)|(?:दिखाओ|बताओ)\s*(?:मेरे\s*)?(?:रिमाइंडर|reminders|काम)", low):
+    if re.search(r"\b(?:mere|meri|my)\s+reminders?\s+(?:dikhao|batao|show|list)\b|(?:मेरे\s*)?(?:रिमाइंडर|reminders|todo|to-do|काम)\s*(?:दिखाओ|बताओ|list|show)|(?:दिखाओ|बताओ)\s*(?:मेरे\s*)?(?:रिमाइंडर|reminders|काम)", low):
         return "reminders", {"action":"list"}
     if re.search(r"(?:नोट|note|रिमाइंडर|reminder)\s*(?:हटाओ|डिलीट|delete|remove)", low):
         match = re.search(r"([0-9a-f-]{20,})", text, re.I)
