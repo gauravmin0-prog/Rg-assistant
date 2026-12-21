@@ -637,7 +637,6 @@ async def tavily_search(query: str) -> str:
         print(f"Tavily search error: {type(exc).__name__}: {str(exc)[:300]}", flush=True)
         return "LIVE WEB SEARCH UNAVAILABLE: Search request failed. Do not invent current information."
 
-
 # Secure account proxy: the browser receives only an HttpOnly cookie, never the Worker token.
 class AccountCredentials(BaseModel):
     email: str
@@ -1457,11 +1456,14 @@ async def chat(body: ChatIn, request: Request):
                 tool_reply = "Wikipedia पर यह जानकारी मिली:\n\n" + "\n\n".join(
                     f"**{item['title']}**\n{item['snippet']}\nस्रोत: {item['url']}" for item in items
                 ) if items else "Wikipedia पर इस विषय के लिए कोई परिणाम नहीं मिला।"
+        except IntegrationNotConfigured as exc:
+            tool_reply = "आपका Google account अभी connected नहीं है या दोबारा authorization चाहिए। Google Integration में reconnect करें।"
+            print("RG Google integration unavailable:", str(exc)[:160], flush=True)
         except HTTPException as exc:
             if exc.status_code == 409 and tool_args.get("action") == "delete":
                 tool_reply = "यह हटाने वाला काम सुरक्षित रखने के लिए पुष्टि माँगता है। कृपया आइटम ID के साथ 'हाँ, पुष्टि करता/करती हूँ' लिखकर दोबारा भेजें।"
             elif exc.status_code in {401, 403}:
-                tool_reply = "नोट्स और रिमाइंडर इस्तेमाल करने के लिए कृपया अपने RG अकाउंट में साइन इन करें।"
+                tool_reply = "Google और Account tools इस्तेमाल करने के लिए कृपया अपने RG अकाउंट में साइन इन करें।"
             else:
                 tool_reply = "यह Account Tool अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद प्रयास करें।"
             print("RG account tool error:", exc.status_code, str(exc.detail)[:160], flush=True)
