@@ -16,7 +16,7 @@ async function request(url, options = {}) {
   return fetch(url, { ...options, headers: { ...headers, ...(options.headers || {}) } });
 }
 async function register(suffix) {
-  const email = `rg-link-${run}-${suffix}@example.test`;
+  const email = `rg-link-${run}-${attempt}-${suffix}-${randomUUID()}@example.test`;
   const response = await request(`${api}/api/auth/register`, {
     method: "POST", body: JSON.stringify({ email, password: `RG-CI-${run}-Secure!9` })
   });
