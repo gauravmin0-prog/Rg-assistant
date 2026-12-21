@@ -14,7 +14,7 @@ try:
     from .ai_router import get_ai_response, provider_status, ALLOW_PAID_API
     from .rg_skills import select_skills, public_skill_catalog
     from .rg_workflows import build_workflow
-    from .tools.registry import execute_tool, list_tools, detect_tool_request, sanitize_reply_placeholders, filter_saved_items
+    from .tools.registry import execute_tool, list_tools, detect_tool_request, sanitize_reply_placeholders, filter_saved_items, format_saved_items_reply
     from .rg_memory import extract_memory_candidates, extract_user_name, is_user_name_question, latest_valid_user_name_memory, filter_user_name_memories, extract_relationship_name, recall_relationship_name, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, classify_conversation_context, extract_explicit_relation, extract_relationship_name
 except ImportError:
     from dharmik_kb import lookup_dharmik_answer
@@ -1215,16 +1215,12 @@ async def chat(body: ChatIn, request: Request):
                 raise RuntimeError("Tool is disabled by configuration")
             if tool_id in {"notes", "reminders"}:
                 tool_result = await _execute_account_action(tool_id, tool_args, request)
-                if tool_args.get("action") == "list":
+                if tool_args.get("action") in {"list", "search"}:
                     key = "notes" if tool_id == "notes" else "reminders"
                     entries = tool_result.get(key, []) if isinstance(tool_result, dict) else []
                     if tool_args.get("action") == "search":
                         entries = filter_saved_items(entries, str(tool_args.get("query") or ""))
-                    tool_reply = (("आपके नोट्स" if tool_id == "notes" else "आपके रिमाइंडर / To-do") +
-                        (" में यह मिला" if tool_args.get("action") == "search" else "") +
-                        ":\\n" + ("\\n".join(
-                            f"• {item.get('title','(बिना शीर्षक)')} — {item.get('body', item.get('notes',''))} — ID: {item.get('id','')}" for item in entries
-                        ) if entries else ("इससे मिलता-जुलता कोई सेव नोट नहीं मिला।" if tool_args.get("action") == "search" else "अभी कोई आइटम सेव नहीं है।")))
+                    tool_reply = format_saved_items_reply(entries, tool_id, tool_args.get("action", "list"))
                 elif tool_args.get("action") == "create":
                     item = tool_result.get("note") or tool_result.get("reminder") or tool_result
                     tool_reply = ("नोट सेव हो गया।" if tool_id == "notes" else "रिमाइंडर सेव हो गया।") + (
