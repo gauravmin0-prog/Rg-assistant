@@ -811,3 +811,6 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - This is a distinct outstanding physical-device TTS playback bug, not the same as Wikipedia search or STT transcript submission. Do not mark Phase 05 voice as fully user-verified based only on mocked JS tests, API status, or asset checks.
 - Current architecture uses free browser Speech Synthesis by default; ElevenLabs remote TTS is disabled on Staging unless the user explicitly configures credentials and opt-in. Do not enable paid/remote voice or change secrets.
 - Next diagnostic: inspect the exact per-message Read Aloud click handler and frontend/voice.js speak/playback lifecycle, check Android Chrome speechSynthesis availability/voices and onstart/onerror/onend, ensure repeated taps do not leave a stale speaking state, and add browser-level regression tests. Then deploy to Staging and ask for a focused physical-device retest. Keep branch-only guardrails.
+
+
+- Visual confirmation from user's marked screenshot: the failing control is specifically the `♫` music-note button in each assistant message's action row (`Read Aloud / Stop`), between Select Text (`⌗`) and Regenerate (`↻`). It is NOT the bottom composer microphone button. Focus the Android TTS playback investigation on this per-message click handler and browser SpeechSynthesis lifecycle.
