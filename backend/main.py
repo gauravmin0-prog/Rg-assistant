@@ -781,6 +781,9 @@ async def run_registered_tool(body: ToolExecuteIn, request: Request):
     _account_origin_check(request)
     await _verified_identity_account_owner(request)
     try:
+        tool_meta = next((item for item in list_tools() if item["id"] == body.tool_id), None)
+        if not tool_meta or not tool_meta["enabled"]:
+            raise HTTPException(400, "Tool is unknown or disabled by configuration")
         if body.tool_id in {"notes", "reminders"}:
             result = await _execute_account_action(body.tool_id, body.arguments, request)
         else:
@@ -789,7 +792,6 @@ async def run_registered_tool(body: ToolExecuteIn, request: Request):
         raise
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(400, str(exc))
-    tool_meta = next((item for item in list_tools() if item["id"] == body.tool_id), {})
     return {"tool": body.tool_id, "label": tool_meta.get("label", "Tool: " + body.tool_id.title()), "result": result}
 
 @app.get("/api/notes")
@@ -1208,6 +1210,9 @@ async def chat(body: ChatIn, request: Request):
         tool_id, tool_args = tool_request
         tool_result = {}
         try:
+            tool_meta = next((item for item in list_tools() if item["id"] == tool_id), None)
+            if not tool_meta or not tool_meta["enabled"]:
+                raise RuntimeError("Tool is disabled by configuration")
             if tool_id in {"notes", "reminders"}:
                 tool_result = await _execute_account_action(tool_id, tool_args, request)
                 if tool_args.get("action") == "list":
@@ -1265,7 +1270,7 @@ async def chat(body: ChatIn, request: Request):
             tool_con.commit()
         tool_meta = next((item for item in list_tools() if item["id"] == tool_id), {})
         return {"reply": tool_reply, "provider": "local" if tool_id != "wikipedia" else "free-web",
-                "model": "RG " + tool_id.title() + " Tool", "tool": tool_id,
+                "model": tool_meta.get("label", "Tool: " + tool_id.title()), "tool": tool_id,
                 "tool_label": tool_meta.get("label", "Tool: " + tool_id.title()),
                 "fallback": False, "cached": False,
                 "sources": ([item["url"] for item in tool_result.get("results", [])] if tool_id == "wikipedia" else [])}
