@@ -73,6 +73,8 @@ class AutomaticMemorySafetyTests(unittest.TestCase):
         for phrase, expected in cases.items():
             with self.subTest(phrase=phrase):
                 self.assertEqual(extract_relationship_name(phrase), expected)
+        # A user's own-name statement must not be classified as a family/relationship name.
+        self.assertIsNone(extract_relationship_name("मेरा नाम वंदना है"))
 
     def test_extracts_english_relationship_names(self):
         from backend.rg_memory import extract_relationship_name
