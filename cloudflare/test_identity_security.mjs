@@ -96,7 +96,7 @@ const [accountA, accountB] = await Promise.all([register("a"), register("b")]);
 
 console.log("TEST 0b/5 authenticated /api/chat passes usage gate and returns a free-provider reply");
 const liveChat = await apiPost("/api/chat", accountA.cookie, {
-  message: "In one short sentence, explain what a rainbow is.",
+  message: `For unique staging probe ${run}-${attempt}, explain in one short sentence what causes a rainbow.`,
   session_id: `rg-ci-chat-${run}-${attempt}`,
   user_id: accountA.id
 });
