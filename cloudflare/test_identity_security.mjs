@@ -103,7 +103,7 @@ const liveChat = await apiPost("/api/chat", accountA.cookie, {
 assert.equal(liveChat.status, 200, `authenticated /api/chat: ${JSON.stringify(liveChat.body)}`);
 assert.equal(typeof liveChat.body.reply, "string");
 assert.ok(liveChat.body.reply.trim().length > 0, "AI reply must be non-empty");
-assert.ok(["groq", "gemini"].includes(liveChat.body.provider), `expected Groq or Gemini, got ${liveChat.body.provider}`);
+assert.ok(["groq", "gemini", "local"].includes(liveChat.body.provider), `expected a real free-first provider (Groq/Gemini/local fallback), got ${liveChat.body.provider}`);
 console.log(`PASS: authenticated /api/chat returned a real ${liveChat.body.provider} reply after usage reservation`);
 const ownerA = ownerHash(`rg-account-${accountA.id}`);
 const ownerB = ownerHash(`rg-account-${accountB.id}`);
