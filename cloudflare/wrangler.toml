@@ -1,0 +1,14 @@
+name = "rg-assistant-memory-staging"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[vars]
+RG_REQUESTS_PER_MINUTE = "10"
+RG_REQUESTS_PER_DAY = "500"
+
+[[d1_databases]]
+binding = "MEMORIES_DB"
+database_name = "rg-assistant-memory-staging"
+database_id = "b4485291-89ec-46ab-86ab-16fdf2a290f1"
