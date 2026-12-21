@@ -1,6 +1,6 @@
 import unittest
 from datetime import date
-from backend.tools.registry import _safe_math, _datetime_tool, detect_tool_request, list_tools, format_datetime_reply
+from backend.tools.registry import _safe_math, _datetime_tool, detect_tool_request, list_tools, format_datetime_reply, normalize_tool_input
 
 
 class ToolRegistryTests(unittest.TestCase):
@@ -128,6 +128,46 @@ class ToolRegistryTests(unittest.TestCase):
         result = detect_tool_request("कल क्या date है")
         self.assertEqual(result[0], "datetime")
         self.assertEqual(result[1]["days"], 1)
+
+
+    def test_google_intent_priority_and_hindi_hinglish_variants(self):
+        cases = [
+            ("मेरा लास्ट मेल पढ़ो एक बार और मुझे उसकी समरी दो", "gmail", "list"),
+            ("मेरा latest mail पढ़ो", "gmail", "list"),
+            ("आज मेरा क्या schedule है?", "google_calendar", "list"),
+            ("आने वाले 7 दिनों के events दिखाओ।", "google_calendar", "list"),
+            ("show my calendar events next 7 days", "google_calendar", "list"),
+        ]
+        for message, expected_tool, expected_action in cases:
+            with self.subTest(message=message):
+                result = detect_tool_request(message)
+                self.assertEqual(result[0], expected_tool)
+                self.assertEqual(result[1]["action"], expected_action)
+        self.assertEqual(detect_tool_request("आने वाले 7 दिनों के events दिखाओ।")[1]["days"], 7)
+
+    def test_google_intent_quote_normalization(self):
+        variants = [
+            '"आज मेरा क्या schedule है?"',
+            "'आज मेरा क्या schedule है?'",
+            "“आज मेरा क्या schedule है?”",
+            "‘आज मेरा क्या schedule है?’",
+        ]
+        for message in variants:
+            with self.subTest(message=message):
+                self.assertEqual(detect_tool_request(message)[0], "google_calendar")
+        self.assertEqual(normalize_tool_input('"'आज मेरा क्या schedule है?'"'), "आज मेरा क्या schedule है?")
+
+    def test_calendar_create_requires_confirmation_and_parses_tomorrow_10am(self):
+        result = detect_tool_request("कल सुबह 10 बजे मीटिंग का event बनाओ।")
+        self.assertEqual(result[0], "google_calendar")
+        self.assertEqual(result[1]["action"], "create")
+        self.assertFalse(result[1]["confirmed"])
+        self.assertEqual(result[1]["event"]["start"]["dateTime"][11:16], "10:00")
+        self.assertEqual(result[1]["event"]["timeZone"], "Asia/Kolkata")
+
+    def test_notes_remain_notes_when_explicitly_requested(self):
+        self.assertEqual(detect_tool_request("मेरे नोट्स दिखाओ"), ("notes", {"action": "list"}))
+        self.assertEqual(detect_tool_request("Mere notes dikhao"), ("notes", {"action": "list"}))
 
 
 if __name__ == "__main__":
