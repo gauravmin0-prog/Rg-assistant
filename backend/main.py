@@ -1385,7 +1385,7 @@ async def chat(body: ChatIn, request: Request):
                         f"**विषय:** {latest.get('subject') or '(बिना विषय)'}\n"
                         f"**भेजने वाला:** {latest.get('from') or 'अज्ञात'}\n"
                         f"**तारीख:** {latest.get('date') or 'उपलब्ध नहीं'}\n\n"
-                        "**ईमेल का ईमेल का सार:**\n" + excerpt
+                        "**ईमेल का सार:**\n" + " ".join(re.split(r"(?<=[.!?।])\s+", excerpt)[:5])
                     )
                 tool_result = {"messages": messages}
             elif tool_id == "google_calendar":
