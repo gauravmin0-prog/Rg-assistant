@@ -513,3 +513,54 @@
 - No `main` or Production changes/deployments; `ALLOW_PAID_API = False` remains unchanged.
 - No secret values were read, logged, or changed.
 - Staging authenticated chat has been verified by the 5/5 CI E2E run. User can re-open https://rg-assistant-web-staging.onrender.com and repeat a normal chat on Android Chrome to confirm their own session after the Worker deployment.
+
+
+---
+
+# Phase 05 follow-up fixes — usage, speech safeguards, retry safety and metadata
+
+**Last verified:** 2026-12-21  
+**Development branch:** `feature/rg-smart-auto-memory`  
+**Current code head:** `7115b2affa020c89b3afd933d5ca39c54f3ee394`  
+**Backend CI:** #532 — 5/5 PASS  
+**Policy CI:** #319 — 1/1 PASS (on parent code commit; final follow-up commit changed only the identity test scenario isolation)  
+**Render Staging:** LIVE — deploy `dep-dck7t2nf3r2c739e3k0g`, code commit `57ee88df0dbeab701cf1fb0234be6eee3e74e897`.
+
+## Exact changes
+
+1. `cloudflare/worker.js`: usage completion provider allowlist expanded to exactly `groq`, `gemini`, `cerebras`, `openrouter`, `local`; unsupported provider names still rejected.
+2. `backend/main.py`: ElevenLabs `/api/speech` now requires verified account ownership, rejects empty input, caps text at 2,500 characters, and applies an 8-per-account-per-60-second in-process limiter. Explicit `RG_ELEVENLABS_ENABLED` plus configured credentials are still required. Browser TTS is untouched and remains the default.
+3. `frontend/app.js`: single in-flight send guard; automatic POST retry removed after network failure to avoid duplicate provider calls; composer controls are disabled/switched while pending. Cache metadata labels Auto-Cache and Dharmik KB explicitly and maps all five provider IDs.
+4. `frontend/voice.js`: corrected literal backslash regex bug; greeting aliases `हेलो आरती` / `हेलो आंटी` and `आईजी` / `आइजी` normalize to RG; standalone `आरती` normalizes to RG while normal contextual use is preserved.
+5. `backend/main.py`: removed stale undefined `daily_requests_used` response reference that caused NameError after provider completion.
+6. `backend/test_voice.py`: asynchronous speech route safeguards are covered using `unittest.IsolatedAsyncioTestCase`.
+7. `cloudflare/test_identity_security.mjs`: double-claim rejection accepts either 400 or 409; unauthorized cross-account attempt and authorized migration use separate fresh codes so the scenarios are independent.
+
+## Commits in this batch
+
+- `5332859e770e5f2875a12898d120ddbb17e20d0d` — usage allowlist, speech safeguards, chat pending/no-replay guard, cache labels, first STT alias pass.
+- `4dfe9d87dcae0913b95b9741e008ea0346535f3e` — corrected STT regex and enabled awaited async speech tests.
+- `daa5e46dc7b80a59d75186247d237fbe55ebc0c2` — consumed link-code rejection test accepts 400/409.
+- `57ee88df0dbeab701cf1fb0234be6eee3e74e897` — removed undefined daily response field.
+- `7115b2affa020c89b3afd933d5ca39c54f3ee394` — isolate cross-account denial and authorized claim test scenarios.
+
+## Verification evidence
+
+- Backend unit tests: 67 PASS; no un-awaited coroutine warnings.
+- Node syntax and voice regression tests: PASS.
+- Backend workflow #532: 5/5 PASS: backend-tests, staging-account-e2e, staging-identity-security, staging-memory-crud, staging-auto-cache-d1.
+- Policy workflow #319: 1/1 PASS.
+- Render deployment `dep-dck7t2nf3r2c739e3k0g` is LIVE for `57ee88df0dbeab701cf1fb0234be6eee3e74e897`.
+- Post-deploy logs confirm `/api/health 200` and authenticated `/api/chat 200`; CI identity test confirms real non-empty chat reply after usage reservation.
+- Staging memory CRUD, D1 Auto-Cache, account E2E, and identity-security all passed.
+
+## Safety confirmation
+
+- `ALLOW_PAID_API = False` unchanged.
+- No Worker secret, API key, Render environment variable, or D1 schema change.
+- No `main` changes, Production deploy, or merge.
+- ElevenLabs remains disabled by default; browser TTS remains default. Rate limiter is process-local and should move to shared storage if the service is scaled horizontally.
+
+## Next step
+
+Phase 05 voice + hands-free implementation remains the next phase work item; this batch covers the six audit-driven safety and UX fixes only. Before enabling ElevenLabs, the owner must explicitly configure its opt-in and credentials in Staging (not done in this batch).

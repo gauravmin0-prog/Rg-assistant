@@ -281,3 +281,39 @@ Code में optional providers का path है, पर code presence live 
 - कोई Production deployment/configuration/secret update नहीं।
 - ALLOW_PAID_API=false unchanged रहना अनिवार्य है।
 - Optional Cerebras/OpenRouter/Local/ElevenLabs configuration को यह audit enable करने की अनुमति नहीं देता।
+
+
+---
+
+## 2026-12-21 — Approved fixes completed (Usage / Voice / Retry / Labels)
+
+**Status:** Implemented on `feature/rg-smart-auto-memory`; final verification PASS. No merge.
+
+### Implemented fixes
+
+| Finding | Priority | Result |
+|---|---|---|
+| Usage meter provider allowlist | High | Worker `/usage/complete` accepts only the five known IDs: `groq`, `gemini`, `cerebras`, `openrouter`, `local`. Unknown values remain rejected. |
+| ElevenLabs endpoint safeguards | High | `POST /api/speech` now requires verified account session, non-empty text, maximum 2,500 characters, and a process-local account-scoped limit of 8 requests / 60 seconds. Default remains disabled unless `RG_ELEVENLABS_ENABLED` is explicitly true and credentials are configured. Browser TTS remains default fallback. |
+| Duplicate chat retry | High | Client prevents a second send while a request is pending. Network-failed POSTs are no longer automatically replayed after health check, because the first POST may already have reached the server. UI instructs user to inspect history before manual resend. |
+| Cache provider labels | Medium | Assistant metadata distinguishes `RG Auto-Cache` and `Dharmik KB` instead of showing `Unknown`; all five live provider labels are recognized. |
+| STT RG alias | Medium | Fixed escaped regex whitespace handling; recognizes Hindi `आईजी` / `आइजी`, greeting `हेलो आंटी` / `हेलो आरती`, and standalone `आरती`. Contextual `आरती` in ordinary phrases remains unchanged. |
+| Chat response regression | High | Removed stale `daily_requests_used: daily + 1` response field; `daily` was undefined and caused a live `NameError` after usage reservation. |
+
+### Test and live verification
+
+- Backend unit suite: **67 tests PASS**; async ElevenLabs endpoint tests now use `IsolatedAsyncioTestCase` and are actually awaited.
+- Frontend: `node --check` passed for app/voice/worker files; `frontend/test_voice.cjs` passed with RG transcript alias cases.
+- Backend CI #532: **5/5 jobs PASS** — backend-tests, staging-account-e2e, staging-identity-security, staging-memory-crud, staging-auto-cache-d1. [Workflow run](https://github.com/gauravmin0-prog/Rg-assistant/actions/runs/50706840725)
+- Policy CI #319: **1/1 PASS**. It ran on the immediately preceding code commit; the only later change was test isolation in `cloudflare/test_identity_security.mjs`. [Policy run](https://github.com/gauravmin0-prog/Rg-assistant/actions/runs/50706657914)
+- Render Staging API deployed commit `57ee88df0dbeab701cf1fb0234be6eee3e74e897`, deployment `dep-dck7t2nf3r2c739e3k0g`: **LIVE**.
+- Render logs after deployment: `GET /api/health 200`, authenticated `POST /api/chat 200`, and identity security requests completed successfully. CI authenticated chat test returned a non-empty reply after usage reservation.
+- D1 Auto-Cache persistence, Memory CRUD, Account E2E, and identity security jobs all PASS.
+
+### Guardrails and known limits
+
+- `ALLOW_PAID_API = False` remains unchanged.
+- No API keys, Worker secrets, Render environment variables, or D1 schema were changed in this fix batch.
+- No main branch changes, Production deploys, or merges.
+- ElevenLabs rate limit is process-local (current Staging service has one instance); if the service scales horizontally, move this limiter to shared D1/Redis before enabling ElevenLabs broadly.
+- No real ElevenLabs call was made; the feature remains opt-in and browser TTS remains the default.
