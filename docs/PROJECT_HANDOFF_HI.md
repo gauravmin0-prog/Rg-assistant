@@ -485,3 +485,31 @@
 - ALLOW_PAID_API = False remains unchanged.
 - No Render environment variables or secrets were modified.
 - Next step: open the RG Staging app on Android Chrome, allow microphone access, test mic start/stop with Hindi/Hinglish speech, test mute/Stop, and send a new message while listening/speaking to confirm auto-stop. Do not merge PR #5 or deploy Production without separate explicit approval.
+
+## Phase 05 follow-up — Usage meter 404 resolved and authenticated chat verified (2026-12-21)
+
+### Incident and root cause
+- Android Chrome user test around 06:24 reported: `Usage meter unavailable; AI request was not sent`.
+- Render API Staging log after diagnostic logging was added identified `HTTPStatusError; status=404; route=/usage/reserve`, with `POST /api/chat` returning 503.
+- This was not a 401/403 shared-key mismatch. The deployed Cloudflare Worker version did not expose the `/usage/reserve` route even though the current feature-branch Worker source contained it. The backend correctly failed closed and did not call an AI provider when usage reservation could not be completed.
+- Cloudflare Staging Worker `rg-assistant-memory-staging` was reviewed. Its deployed script content now contains `/usage/reserve` and the `rg_usage_meter` schema. Worker settings show the `MEMORIES_DB` D1 binding to database `b4485291-89ec-46ab-86ab-16fdf2a290f1` and a `RG_MEMORY_API_KEY` secret binding. Secret values were not read or changed.
+
+### Fixes and verification
+- Commit `3becc28782b6e5602e02835681f6c8f1300a96e1`: log safe HTTP status and route for future usage reservation failures; introduced narrow Hindi STT aliases.
+- Commit `6fdfc2272054663aa8d7d4261205b729d0288686`: corrected escaped whitespace regex in the transcript normalizer.
+- Commit `79a0563e7bf64c7ac7268659d38e2b10a0c1ed51`: adjusted Staging authenticated chat E2E expectation to accept configured `local` free-first fallback in addition to Groq/Gemini; this still requires a non-empty real AI reply after usage reservation.
+- Backend CI run #526 (`50704675769`) on exact branch head `79a0563e7bf64c7ac7268659d38e2b10a0c1ed51`: completed successfully, **5/5 PASS** — backend-tests, staging-memory-crud, staging-identity-security, staging-auto-cache-d1, staging-account-e2e.
+- The staging-account-e2e test performed authenticated `POST /api/chat`, asserted HTTP 200 and a non-empty reply, and accepted the actual configured free-first provider set (Groq/Gemini/local). Render logs show successful `POST /api/chat` HTTP 200 entries at 2026-12-21 01:01:48Z and 01:01:50Z during the E2E run.
+- Render API Staging deploy for commit `6fdfc2272054663aa8d7d4261205b729d0288686` is LIVE (`dep-dck7j64s728c73cj7bj0`). The later commit `79a0563` changes only the CI provider assertion; it does not change backend runtime code.
+- Cloudflare Staging Worker deployed content check: `/usage/reserve` present; `rg_usage_meter` present; D1 binding and secret binding present.
+- Policy workflow #315 (`50704290245`) on code commit `6fdfc2272054663aa8d7d4261205b729d0288686`: 1/1 PASS. The subsequent `79a0563` change is limited to the staging E2E provider assertion.
+
+### Transcript alias
+- Narrow normalizer maps standalone `आईजी`/`आइजी` to `RG`, and only the greeting phrase `हेलो आंटी` to `हेलो RG`; ordinary `आंटी` in other sentences is preserved.
+- Browser voice tests include both aliases and the negative ordinary-word case.
+
+### Guardrails and current state
+- All commits remain on `feature/rg-smart-auto-memory`; PR #5 remains open and unmerged.
+- No `main` or Production changes/deployments; `ALLOW_PAID_API = False` remains unchanged.
+- No secret values were read, logged, or changed.
+- Staging authenticated chat has been verified by the 5/5 CI E2E run. User can re-open https://rg-assistant-web-staging.onrender.com and repeat a normal chat on Android Chrome to confirm their own session after the Worker deployment.
