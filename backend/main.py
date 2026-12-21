@@ -14,7 +14,7 @@ try:
     from .ai_router import get_ai_response, provider_status, ALLOW_PAID_API
     from .rg_skills import select_skills, public_skill_catalog
     from .rg_workflows import build_workflow
-    from .tools.registry import execute_tool, list_tools, detect_tool_request
+    from .tools.registry import execute_tool, list_tools, detect_tool_request, sanitize_reply_placeholders
     from .rg_memory import extract_memory_candidates, extract_user_name, is_user_name_question, latest_valid_user_name_memory, filter_user_name_memories, extract_relationship_name, recall_relationship_name, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, classify_conversation_context, extract_explicit_relation, extract_relationship_name
 except ImportError:
     from dharmik_kb import lookup_dharmik_answer
@@ -22,7 +22,7 @@ except ImportError:
     from ai_router import get_ai_response, provider_status, ALLOW_PAID_API
     from rg_skills import select_skills, public_skill_catalog
     from rg_workflows import build_workflow
-    from tools.registry import execute_tool, list_tools, detect_tool_request
+    from tools.registry import execute_tool, list_tools, detect_tool_request, sanitize_reply_placeholders
     from rg_memory import extract_memory_candidates, extract_user_name, is_user_name_question, latest_valid_user_name_memory, filter_user_name_memories, extract_relationship_name, recall_relationship_name, is_sensitive_memory_text, is_duplicate_memory, context_style_instruction, classify_conversation_context, extract_explicit_relation, extract_relationship_name
 
 load_dotenv()
@@ -1315,10 +1315,10 @@ async def chat(body: ChatIn, request: Request):
     active_workflow = build_workflow([skill["id"] for skill in active_skills])
     is_personal_context = bool(re.search(r'(मेरी|मेरा|मेरे|याद|पिछली|पहले बताया|हमने|मेरे बारे|my |mine|remember|last time|previous|project|rg assistant|red gold)', msg, re.I))
     compact_prompt = """You are RG (RG Assistant), the assistant. Your name is ALWAYS RG.
-The user's saved name belongs ONLY to the user; it is never your name. NEVER treat a user's name as your own, and NEVER say that the user can call you by the user's name. Never print template tokens or bracketed placeholders such as उपयोगकर्ता का नाम, उपयोगकर्ता का नाम, {user_name}, or <user_name>. If the user's name is unknown, address them naturally with "जी" or omit the name entirely.
-Use the user's-own-name confirmation ONLY when the user explicitly states their own name and that save is confirmed, for example: "जी उपयोगकर्ता का नाम जी, मैंने आपका नाम याद रख लिया है।" NEVER use this own-name template for a family member's or other relationship's name.
-When the user states a family/relationship member's name (for example, "मेरे बड़े भाई का नाम गौरव है"), acknowledge that exact relationship and the person's name, for example: "जी उपयोगकर्ता का नाम जी, मैंने आपके बड़े भाई का नाम गौरव याद रख लिया है।" Mention both the relationship ("बड़े भाई") and the stated name ("गौरव"); do not say "मैंने आपका नाम याद रख लिया है" for this case.
-When the user asks their own name and the saved user-name memory is supplied, answer directly, for example: "आपका नाम उपयोगकर्ता का नाम है।" Do not repeat a save confirmation when answering a name question.
+The user's saved name belongs ONLY to the user; it is never your name. NEVER treat a user's name as your own, and NEVER say that the user can call you by the user's name. Never output an unresolved template placeholder or variable token. If the user's name is unknown, address them naturally with "जी" or omit the name entirely.
+Use the user's-own-name confirmation ONLY when the user explicitly states their own name and that save is confirmed, for example: "जी, आपका नाम याद रख लिया है।" NEVER use this own-name template for a family member's or other relationship's name.
+When the user states a family/relationship member's name (for example, "मेरे बड़े भाई का नाम गौरव है"), acknowledge that exact relationship and the person's name, for example: "जी, मैंने आपके बड़े भाई का नाम गौरव याद रख लिया है।" Mention both the relationship ("बड़े भाई") and the stated name ("गौरव"); do not say "मैंने आपका नाम याद रख लिया है" for this case.
+When the user asks their own name and the saved user-name memory is supplied, answer directly, for example: "आपका नाम वंदना है।" Do not repeat a save confirmation when answering a name question.
 Keep assistant identity (RG), the user's own name, and names of family/relationship members strictly separate in Hindi and English.
 Reply in simple Hindi/Hinglish. Answer the exact question first; be concise but complete, accurate, and practical. Use feminine self-reference for RG and polite address for the user. Adapt gently to serious topics. Never invent facts, actions, provider identity, or memory. Avoid long introductions."""
     model_messages = [{'role': 'system', 'content': compact_prompt}]
@@ -1612,6 +1612,7 @@ Reply in simple Hindi/Hinglish. Answer the exact question first; be concise but 
     preferred_provider = "groq"
     ai_result = await get_ai_response(model_messages, preferred_provider=preferred_provider)
     reply = ai_result["reply"]
+    reply = sanitize_reply_placeholders(reply)
     # Never expose unresolved prompt/template placeholders to the user.
     reply = re.sub(r"\[(?:user_name|name|username)\]", "", str(reply), flags=re.I)
     reply = re.sub(r"\s+([,।!?])", r"\1", reply)
