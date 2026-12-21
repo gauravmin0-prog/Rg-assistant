@@ -3,6 +3,7 @@ from __future__ import annotations
 import difflib
 import json
 import re
+import unicodedata
 from typing import Any, Awaitable, Callable
 
 # Deterministic conversational tone hint; this is not a diagnosis and is never stored.
@@ -84,7 +85,7 @@ def extract_user_name(message: str) -> str | None:
         return None
     if name.casefold() in {"fine", "good", "great", "happy", "sad", "tired", "ready", "okay", "ok", "a student", "an engineer"}:
         return None
-    if any(not (char.isalpha() or char.isspace() or char in ".-'’") for char in name):
+    if any(not (char.isalpha() or unicodedata.category(char).startswith("M") or char.isspace() or char in ".-'’") for char in name):
         return None
     if name.split()[0].casefold() in {"a", "an", "the", "very"}:
         return None
