@@ -36,6 +36,28 @@ class AutomaticMemorySafetyTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIsNone(extract_user_name(phrase))
 
+
+    def test_rejects_question_words_as_names_without_question_mark(self):
+        from backend.rg_memory import extract_user_name, is_user_name_question
+        for phrase in ("मेरा नाम क्या है", "मेरा नाम कौन है", "मेरा नाम कैसे है", "My name is what", "My name is unknown"):
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(extract_user_name(phrase))
+        self.assertTrue(is_user_name_question("मेरा नाम क्या है"))
+        self.assertTrue(is_user_name_question("मेरा नाम क्या है?"))
+        self.assertFalse(is_user_name_question("मेरा नाम वंदना है"))
+
+    def test_latest_valid_name_memory_filters_old_and_invalid_records(self):
+        from backend.rg_memory import filter_user_name_memories, latest_valid_user_name_memory
+        records = [
+            {"id": "old", "memory": "User's name is बंदना", "created_at": "2026-12-20T10:00:00Z"},
+            {"id": "bad", "memory": "User's name is क्या", "created_at": "2026-12-21T10:00:00Z"},
+            {"id": "new", "memory": "User's name is वंदना कंवर", "created_at": "2026-12-20T11:00:00Z"},
+            {"id": "other", "memory": "User's elder brother name is Gaurav"},
+        ]
+        self.assertEqual(latest_valid_user_name_memory(records)["id"], "new")
+        filtered = filter_user_name_memories(records)
+        self.assertEqual([x["id"] for x in filtered], ["new", "other"])
+
     def test_extracts_hindi_relationship_names(self):
         from backend.rg_memory import extract_relationship_name
         cases = {
@@ -83,6 +105,13 @@ class AutomaticMemorySafetyTests(unittest.TestCase):
         self.assertIsNone(recall_relationship_name("मेरे छोटे भाई का नाम क्या है?", memories))
 
 class AutomaticMemoryExtractionTests(unittest.IsolatedAsyncioTestCase):
+
+    async def test_name_question_without_question_mark_never_calls_ai_memory_extractor(self):
+        ai = AsyncMock(return_value={"reply": "{\\"memories\\":[{\\"memory\\":\\"User's name is क्या\\",\\"category\\":\\"user\\"}]}", "fallback": False})
+        result = await extract_memory_candidates("मेरा नाम क्या है", [], ai)
+        self.assertEqual(result, [])
+        ai.assert_not_awaited()
+
     async def test_returns_empty_for_casual_chat_when_model_says_no_memory(self):
         ai = AsyncMock(return_value={"reply": '{"memories":[]}', "fallback": False})
         result = await extract_memory_candidates("I lost ten rupees", [], ai)
