@@ -1,6 +1,6 @@
 import unittest
 from datetime import date
-from backend.tools.registry import _safe_math, _datetime_tool, detect_tool_request, list_tools
+from backend.tools.registry import _safe_math, _datetime_tool, detect_tool_request, list_tools, format_datetime_reply
 
 
 class ToolRegistryTests(unittest.TestCase):
@@ -24,6 +24,8 @@ class ToolRegistryTests(unittest.TestCase):
         result = _datetime_tool("add_days", value="2026-12-21", days=1)
         self.assertEqual(result["date"], "2026-12-22")
         self.assertEqual(result["day"], "Tuesday")
+        self.assertIn("मंगलवार", format_datetime_reply(result, "add_days"))
+        self.assertIn("22-12-2026", format_datetime_reply(result, "add_days"))
 
     def test_intent_detection(self):
         self.assertEqual(detect_tool_request("आज की तारीख क्या है")[0], "datetime")
