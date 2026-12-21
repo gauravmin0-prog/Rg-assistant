@@ -120,7 +120,7 @@ _NAME_STOP_WORDS = {
     "kya", "kaun", "kaise", "kahan", "kab", "kyon", "kyu", "kitna", "kitni", "kitne",
     "what", "who", "how", "where", "when", "why", "which", "unknown", "नाम", "name",
     "fine", "good", "great", "happy", "sad", "tired", "ready", "okay", "ok",
-    "a student", "an engineer",
+    "a student", "an engineer", "a", "an", "the", "very",
 }
 
 def is_valid_person_name(name: str) -> bool:
