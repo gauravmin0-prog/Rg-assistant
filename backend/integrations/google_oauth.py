@@ -135,13 +135,65 @@ class GoogleOAuthService:
             response=await client.request(method,url,params=params,json=payload,headers={"Authorization":"Bearer "+token})
             response.raise_for_status(); return response.json() if response.content else {}
 
+    @staticmethod
+    def _decode_body_data(data: str) -> str:
+        if not data:
+            return ""
+        padded = data + "=" * ((4 - len(data) % 4) % 4)
+        try:
+            return base64.urlsafe_b64decode(padded.encode()).decode("utf-8", errors="replace")
+        except (ValueError, TypeError):
+            return ""
+
+    @classmethod
+    def _extract_message_body(cls, payload: dict) -> str:
+        """Prefer text/plain parts and safely fall back to stripped HTML."""
+        plain, html = [], []
+        def walk(part):
+            mime = str(part.get("mimeType") or "").lower()
+            data = ((part.get("body") or {}).get("data") or "")
+            if data:
+                decoded = cls._decode_body_data(data)
+                if mime == "text/plain":
+                    plain.append(decoded)
+                elif mime == "text/html":
+                    html.append(decoded)
+            for child in part.get("parts") or []:
+                if isinstance(child, dict):
+                    walk(child)
+        if isinstance(payload, dict):
+            walk(payload)
+        if plain:
+            return "\n\n".join(x.strip() for x in plain if x.strip())[:20000]
+        if html:
+            import re
+            value = re.sub(r"(?is)<(script|style).*?>.*?</\\1>", " ", "\n".join(html))
+            value = re.sub(r"(?s)<[^>]+>", " ", value)
+            value = re.sub(r"&nbsp;", " ", value, flags=re.I)
+            value = re.sub(r"&amp;", "&", value)
+            return re.sub(r"\\s+", " ", value).strip()[:20000]
+        return ""
+
+    async def get_message(self, *, owner_id: str, message_id: str) -> dict:
+        if not message_id or len(message_id) > 256:
+            raise ValueError("A valid Gmail message ID is required")
+        msg = await self._request(owner_id, "GET", GMAIL_API + "/users/me/messages/" + message_id,
+                                  params={"format": "full"})
+        headers = {h.get("name", "").lower(): h.get("value", "")
+                   for h in (msg.get("payload") or {}).get("headers", [])}
+        return {"id": msg.get("id", message_id), "thread_id": msg.get("threadId"),
+                "from": headers.get("from", ""), "to": headers.get("to", ""),
+                "subject": headers.get("subject", ""), "date": headers.get("date", ""),
+                "snippet": msg.get("snippet", ""),
+                "body": self._extract_message_body(msg.get("payload") or {})}
+
     async def list_messages(self, *, owner_id: str, unread_only: bool = False, limit: int = 10) -> list[dict]:
-        q="is:unread" if unread_only else "in:inbox"; data=await self._request(owner_id,"GET",GMAIL_API+"/users/me/messages",params={"q":q,"maxResults":max(1,min(int(limit),25))})
-        result=[]
-        for row in data.get("messages",[])[:25]:
-            msg=await self._request(owner_id,"GET",GMAIL_API+"/users/me/messages/"+row["id"],params={"format":"metadata","metadataHeaders":["From","Subject","Date"]})
-            headers={h.get("name","").lower():h.get("value","") for h in msg.get("payload",{}).get("headers",[])}
-            result.append({"id":row["id"],"thread_id":msg.get("threadId"),"from":headers.get("from",""),"subject":headers.get("subject",""),"date":headers.get("date",""),"snippet":msg.get("snippet","")})
+        q = "is:unread" if unread_only else "in:inbox"
+        data = await self._request(owner_id, "GET", GMAIL_API + "/users/me/messages",
+                                   params={"q": q, "maxResults": max(1, min(int(limit), 25))})
+        result = []
+        for row in data.get("messages", [])[:25]:
+            result.append(await self.get_message(owner_id=owner_id, message_id=row["id"]))
         return result
 
     async def create_reply_draft(self, *, owner_id: str, message_id: str, body: str) -> dict:
