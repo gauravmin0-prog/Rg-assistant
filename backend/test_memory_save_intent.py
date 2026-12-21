@@ -46,9 +46,10 @@ class ExplicitMemorySaveIntentTests(unittest.TestCase):
         self.assertIn("Your name is ALWAYS RG", source)
         self.assertIn("user's saved name belongs ONLY to the user", source)
         self.assertIn("NEVER treat a user's name as your own", source)
-        self.assertIn("आप मुझे [user_name] कहकर बुला सकती हैं", source)
-        self.assertIn("जी [name] जी, मैंने आपका नाम याद रख लिया है।", source)
-        self.assertIn("आपका नाम [name] है।", source)
+        self.assertIn("Never output an unresolved template placeholder or variable token", source)
+        self.assertIn("address them naturally with", source)
+        self.assertNotIn("[user_name]", source)
+        self.assertNotIn("[name]", source)
         self.assertIn("Do not repeat a save confirmation when answering a name question", source)
 
     def test_relationship_name_save_and_recall_are_wired(self):
