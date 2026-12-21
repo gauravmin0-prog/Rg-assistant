@@ -210,4 +210,26 @@ const rejected = claims.filter(item => item.status === 409).length;
 assert.equal(successes, 1, `exactly one claim must succeed: ${JSON.stringify(claims)}`);
 assert.equal(rejected, 1, `exactly one claim must be rejected: ${JSON.stringify(claims)}`);
 console.log("PASS: concurrent claims produced exactly one success and one 409 rejection");
+// Durable Google OAuth credential storage: encrypted blobs only, isolated by owner.
+{
+  const owner = ownerHash("rg-google-token-ci-" + run + "-" + attempt + "-" + randomUUID());
+  const encrypted = "gAAAAABtest_only_ciphertext_blob_1234567890==";
+  const saved = await workerCall("/google/tokens", owner, "PUT", { encrypted_payload: encrypted });
+  assert.equal(saved.status, 200, "encrypted Google token save");
+  assert.equal(saved.body.ok, true);
+  assert.equal(saved.body.verified, true);
+  const loaded = await workerCall("/google/tokens", owner);
+  assert.equal(loaded.status, 200, "encrypted Google token read");
+  assert.equal(loaded.body.connected, true);
+  assert.equal(loaded.body.encrypted_payload, encrypted);
+  const other = await workerCall("/google/tokens", ownerHash(owner + "-other"));
+  assert.equal(other.status, 200);
+  assert.equal(other.body.connected, false, "Google token must not cross account boundaries");
+  const removed = await workerCall("/google/tokens", owner, "DELETE");
+  assert.equal(removed.status, 200);
+  assert.equal(removed.body.connected, false);
+  const after = await workerCall("/google/tokens", owner);
+  assert.equal(after.body.connected, false, "Google token disconnect must persist");
+}
+
 console.log("ALL FIVE STAGING USAGE/IDENTITY/MEMORY SECURITY TESTS PASSED");
