@@ -172,7 +172,7 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
     low = text.lower()
     if re.search(r"(आज.{0,12}(?:तारीख|date|दिन)|aaj.{0,12}date|आज\s*कौन.?सा\s*दिन|अभी\s*(कितने|क्या)\s*बजे|current\s*time|what\s+time\s+is\s+it|today.?s?\s+date|आज\s*का\s*दिन)", low):
         return "datetime", {"action":"now"}
-    if re.search(r"(कल\s*(कौन.?सा\s*दिन|की\s*तारीख)|परसों\s*(कौन.?सा\s*दिन|की\s*तारीख))", low):
+    if re.search(r"(कल\s*(कौन.?सा\s*दिन|की\s*तारीख|क्या\s*date)|परसों\s*(कौन.?सा\s*दिन|की\s*तारीख|क्या\s*date)|tomorrow.?s?\s+date)", low):
         offset = 2 if "परसों" in low else 1
         return "datetime", {"action":"add_days","days":offset}
     if re.search(r"(search\s+(?:the\s+)?web|विकिपीडिया|wikipedia|quick\s+info|जानकारी\s+खोज|सर्च\s+करो)", low):
@@ -193,7 +193,8 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
     if re.search(r"(?:नोट|note|रिमाइंडर|reminder)\\s*(?:हटाओ|डिलीट|delete|remove)", low):
         match = re.search(r"([0-9a-f-]{20,})", text, re.I)
         target = "reminders" if re.search(r"रिमाइंडर|reminder", low) else "notes"
-        return target, {"action":"delete","id":match.group(1) if match else "", "confirmed":False}
+        confirmed = bool(re.search(r"(?:^|\\s)(?:हाँ|हां|yes|confirm|पुष्टि)(?:[,:\\s]|$)", low))
+        return target, {"action":"delete","id":match.group(1) if match else "", "confirmed":confirmed}
     return None
 
 
