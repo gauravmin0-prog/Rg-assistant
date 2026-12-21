@@ -804,3 +804,10 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - Commits: `fd33e1e7` (date test expectation), `211deb5c` (Hindi query cleanup), `a2f06e08` (Chandrayaan-3 relevance filter), `59bc3bdc` (query cleanup regression test).
 - Latest Backend/Policy workflows were queued/running at handoff update time. Earlier backend run `50717880032` failed due the date test's expected hyphen format mismatch; staging-account-tools also had a failed calculator assertion during that run. These are not considered passed. The date assertion is corrected; rerun results are pending.
 - Phone-confirmed: Wikipedia lookup returns content and source links; relevance refinement has not yet been phone-verified. Next: wait for latest CI, inspect any calculator E2E failure details, confirm Render deployment, then phone-retest Chandrayaan-3 search and calculator.
+
+
+### Follow-up — User-reported voice playback failure on Android (2026-12-21)
+- User reminded that they had previously sent a video showing repeated taps on the voice/read-aloud button, but RG did not speak. Prior conversation context identifies the affected control as the “Aananya की आवाज़ में सुनें” / per-message Read Aloud button; the user repeatedly tapped it without audible output.
+- This is a distinct outstanding physical-device TTS playback bug, not the same as Wikipedia search or STT transcript submission. Do not mark Phase 05 voice as fully user-verified based only on mocked JS tests, API status, or asset checks.
+- Current architecture uses free browser Speech Synthesis by default; ElevenLabs remote TTS is disabled on Staging unless the user explicitly configures credentials and opt-in. Do not enable paid/remote voice or change secrets.
+- Next diagnostic: inspect the exact per-message Read Aloud click handler and frontend/voice.js speak/playback lifecycle, check Android Chrome speechSynthesis availability/voices and onstart/onerror/onend, ensure repeated taps do not leave a stale speaking state, and add browser-level regression tests. Then deploy to Staging and ask for a focused physical-device retest. Keep branch-only guardrails.
