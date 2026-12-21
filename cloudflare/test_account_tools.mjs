@@ -47,7 +47,7 @@ if(toolReminderRemoved.status!==200 || toolReminderRemoved.data.result?.deleted!
 const note=await request("/api/notes","POST",cookieA,{title:"Phase06 private note",body:"owner A only"});
 if(note.status!==200 || note.data.verified!==true) throw new Error("note save failed: "+note.status+" "+JSON.stringify(note.data));
 const notesA=await request("/api/notes","GET",cookieA), notesB=await request("/api/notes","GET",cookieB);
-if(!notesA.data.notes?.some(x=>x.id===note.data.note.id) || notesB.data.notes?.some(x=>x.id===note.data.note.id)) throw new Error("note owner isolation failed");
+if(!notesA.data.notes?.some(x=>x.id===note.data.note.id) || notesB.data.notes?.some(x=>x.id===note.data.note.id)) throw new Error("note owner isolation failed: note="+JSON.stringify(note.data)+" ownerA="+JSON.stringify(notesA.data)+" ownerB="+JSON.stringify(notesB.data));
 const denied=await request("/api/notes/"+note.data.note.id,"DELETE",cookieA,{confirmed:false});
 if(denied.status!==409) throw new Error("note deletion did not require confirmation");
 const removed=await request("/api/notes/"+note.data.note.id,"DELETE",cookieA,{confirmed:true});
