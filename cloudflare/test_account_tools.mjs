@@ -7,7 +7,7 @@ async function request(path, method="GET", cookie="", body) {
   const data = await response.json().catch(()=>({})); return {status:response.status,data,response};
 }
 async function register(suffix) {
-  const email="rg-tools-"+run+"-"+suffix+"@example.test", password="RG-Tools-"+run+"-Secure!";
+  const email="rg-tools-"+run+"-"+Date.now()+"-"+suffix+"@example.test", password="RG-Tools-"+run+"-Secure!";
   const result=await request("/api/auth/register","POST","",{email,password});
   if(result.status!==201 && result.status!==200) throw new Error("register "+suffix+": "+result.status+" "+JSON.stringify(result.data));
   const raw=result.response.headers.get("set-cookie")||"", match=raw.match(/rg_session=([A-Fa-f0-9]{64})/);
