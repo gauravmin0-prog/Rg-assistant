@@ -735,7 +735,7 @@ async def _execute_account_action(tool_id: str, arguments: dict, request: Reques
     action = str(arguments.get("action") or "list").lower()
     token = _cookie_token(request)
     if tool_id == "notes":
-        if action == "list":
+        if action in {"list", "search"}:
             return await _account_worker("/account/notes", "GET", session_token=token)
         if action == "create":
             title, body_text = str(arguments.get("title") or "").strip(), str(arguments.get("body") or "").strip()
@@ -751,7 +751,7 @@ async def _execute_account_action(tool_id: str, arguments: dict, request: Reques
             return await _account_worker("/account/notes/" + quote(note_id, safe=""), "DELETE",
                 payload={"confirmed": True}, session_token=token)
     if tool_id == "reminders":
-        if action == "list":
+        if action in {"list", "search"}:
             return await _account_worker("/account/reminders", "GET", session_token=token)
         if action == "create":
             title, notes = str(arguments.get("title") or "").strip(), str(arguments.get("notes") or "").strip()
@@ -1218,10 +1218,27 @@ async def chat(body: ChatIn, request: Request):
                 if tool_args.get("action") == "list":
                     key = "notes" if tool_id == "notes" else "reminders"
                     entries = tool_result.get(key, []) if isinstance(tool_result, dict) else []
+                    if tool_args.get("action") == "search":
+                        query_norm = re.sub(r"[^a-z0-9\u0900-\u097f]+", " ", str(tool_args.get("query") or "").lower()).strip()
+                        search_terms = [term for term in query_norm.split() if term not in {
+                            "meri", "mere", "mera", "my", "notes", "note", "kab", "hai", "h", "when", "is",
+                            "batao", "dikhao", "show", "find", "search", "ki", "ka", "ko", "kya", "kal",
+                            "schedule", "meeting", "miting", "meating"
+                        }]
+                        def _note_text(item):
+                            return str(item.get("title", "")) + " " + str(item.get("body", "")) + " " + str(item.get("notes", ""))
+                        matched = []
+                        for item in entries:
+                            content = re.sub(r"[^a-z0-9\u0900-\u097f]+", " ", _note_text(item).lower())
+                            content = content.replace("miting", "meeting").replace("meating", "meeting")
+                            if any(term in content for term in search_terms):
+                                matched.append(item)
+                        entries = matched if search_terms else entries
                     tool_reply = (("आपके नोट्स" if tool_id == "notes" else "आपके रिमाइंडर / To-do") +
+                        (" में यह मिला" if tool_args.get("action") == "search" else "") +
                         ":\\n" + ("\\n".join(
-                            f"• {item.get('title','(बिना शीर्षक)')} — ID: {item.get('id','')}" for item in entries
-                        ) if entries else "अभी कोई आइटम सेव नहीं है।"))
+                            f"• {item.get('title','(बिना शीर्षक)')} — {item.get('body', item.get('notes',''))} — ID: {item.get('id','')}" for item in entries
+                        ) if entries else ("इससे मिलता-जुलता कोई सेव नोट नहीं मिला।" if tool_args.get("action") == "search" else "अभी कोई आइटम सेव नहीं है।")))
                 elif tool_args.get("action") == "create":
                     item = tool_result.get("note") or tool_result.get("reminder") or tool_result
                     tool_reply = ("नोट सेव हो गया।" if tool_id == "notes" else "रिमाइंडर सेव हो गया।") + (
@@ -1292,7 +1309,7 @@ async def chat(body: ChatIn, request: Request):
     active_workflow = build_workflow([skill["id"] for skill in active_skills])
     is_personal_context = bool(re.search(r'(मेरी|मेरा|मेरे|याद|पिछली|पहले बताया|हमने|मेरे बारे|my |mine|remember|last time|previous|project|rg assistant|red gold)', msg, re.I))
     compact_prompt = """You are RG (RG Assistant), the assistant. Your name is ALWAYS RG.
-The user's saved name belongs ONLY to the user; it is never your name. NEVER treat a user's name as your own, and NEVER say that the user can call you by the user's name (for example, never say "आप मुझे [user_name] कहकर बुला सकती हैं" or "call me [user_name]").
+The user's saved name belongs ONLY to the user; it is never your name. NEVER treat a user's name as your own, and NEVER say that the user can call you by the user's name. Never print template tokens or bracketed placeholders such as [user_name], [name], {user_name}, or <user_name>. If the user's name is unknown, address them naturally with "जी" or omit the name entirely.
 Use the user's-own-name confirmation ONLY when the user explicitly states their own name and that save is confirmed, for example: "जी [name] जी, मैंने आपका नाम याद रख लिया है।" NEVER use this own-name template for a family member's or other relationship's name.
 When the user states a family/relationship member's name (for example, "मेरे बड़े भाई का नाम गौरव है"), acknowledge that exact relationship and the person's name, for example: "जी [user_name] जी, मैंने आपके बड़े भाई का नाम गौरव याद रख लिया है।" Mention both the relationship ("बड़े भाई") and the stated name ("गौरव"); do not say "मैंने आपका नाम याद रख लिया है" for this case.
 When the user asks their own name and the saved user-name memory is supplied, answer directly, for example: "आपका नाम [name] है।" Do not repeat a save confirmation when answering a name question.
