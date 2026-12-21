@@ -791,3 +791,16 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - Commits: `a03f621b` (Wikimedia REST fallback), `2093e291` (prevent error-path crash).
 - Backend workflow run `50717859529` and Policy run `50717859539` were queued after the latest fix; no PASS claim until completed.
 - Next: wait for CI, verify Render Staging deployment of `2093e291`, then retest the same Chandrayaan-3 query from phone. Confirm response includes source URL and no HTTP 500. Keep branch-only guardrails unchanged.
+
+
+### Phase 06 — Wikipedia live phone confirmation and relevance cleanup (2026-12-21)
+- User supplied the live phone result after the Wikimedia REST fallback: Wikipedia results and source URLs are now returned successfully; transport/API fallback is confirmed working on Staging.
+- Quality issue identified: query "Wikipedia पर चंद्रयान 3 की जानकारी खोजो" returned broad/irrelevant pages (Chandrayaan-1, Chandrayaan-2, ISRO, Moon, unrelated Ashok Chandna). The intent parser was retaining leading "पर" and trailing "की जानकारी खोजो".
+- Fixes on `feature/rg-smart-auto-memory`:
+  - `backend/tools/registry.py`: strip Hindi Wikipedia prefix/suffix cleanly so the actual query is `चंद्रयान 3`.
+  - Filter broad unrelated result titles for explicit Chandrayaan-3 queries; do not surface Chandrayaan-1/2, Moon, ISRO or unrelated results as matches.
+  - `backend/test_tools.py`: regression test for Hindi query cleanup.
+  - Corrected prior date-format regression expectation to ISO `2026-12-22` (the live output is ISO date format).
+- Commits: `fd33e1e7` (date test expectation), `211deb5c` (Hindi query cleanup), `a2f06e08` (Chandrayaan-3 relevance filter), `59bc3bdc` (query cleanup regression test).
+- Latest Backend/Policy workflows were queued/running at handoff update time. Earlier backend run `50717880032` failed due the date test's expected hyphen format mismatch; staging-account-tools also had a failed calculator assertion during that run. These are not considered passed. The date assertion is corrected; rerun results are pending.
+- Phone-confirmed: Wikipedia lookup returns content and source links; relevance refinement has not yet been phone-verified. Next: wait for latest CI, inspect any calculator E2E failure details, confirm Render deployment, then phone-retest Chandrayaan-3 search and calculator.
