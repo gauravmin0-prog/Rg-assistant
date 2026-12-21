@@ -123,15 +123,15 @@ _NAME_STOP_WORDS = {
 
 def is_valid_person_name(name: str) -> bool:
     """Reject question words and placeholders wherever they appear as a proposed name."""
-    normalized = re.sub(r"\\s+", " ", str(name or "").strip()).casefold()
+    normalized = re.sub(r"\s+", " ", str(name or "").strip()).casefold()
     return bool(normalized) and normalized not in _NAME_STOP_WORDS and not any(
         token in _NAME_STOP_WORDS for token in normalized.split()
     )
 
 def is_user_name_question(message: str) -> bool:
     """Recognize user-name questions even when the user omits a question mark."""
-    value = re.sub(r"[?？.!।\\s]+$", "", str(message or "").strip().casefold())
-    return bool(re.fullmatch(r"(?:मेरा\\s+नाम\\s+क्या\\s+है|what\\s+is\\s+my\\s+name|who\\s+am\\s+i)", value, re.I))
+    value = re.sub(r"[?？.!।\s]+$", "", str(message or "").strip().casefold())
+    return bool(re.fullmatch(r"(?:मेरा\s+नाम\s+क्या\s+है|what\s+is\s+my\s+name|who\s+am\s+i)", value, re.I))
 
 def latest_valid_user_name_memory(memories: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Select the newest valid user-name memory from owner-scoped records."""
@@ -139,7 +139,7 @@ def latest_valid_user_name_memory(memories: list[dict[str, Any]]) -> dict[str, A
     for index, item in enumerate(memories if isinstance(memories, list) else []):
         if not isinstance(item, dict):
             continue
-        match = re.fullmatch(r"User's\\s+name\\s+is\\s+(.+?)", str(item.get("memory") or "").strip(), re.I)
+        match = re.fullmatch(r"User's\s+name\s+is\s+(.+?)", str(item.get("memory") or "").strip(), re.I)
         if match and is_valid_person_name(match.group(1)):
             matches.append((str(item.get("created_at") or item.get("updated_at") or ""), index, item))
     if not matches:
@@ -155,7 +155,7 @@ def filter_user_name_memories(memories: list[dict[str, Any]]) -> list[dict[str, 
     for item in memories if isinstance(memories, list) else []:
         if not isinstance(item, dict):
             continue
-        if re.match(r"User's\\s+name\\s+is\\s+", str(item.get("memory") or "").strip(), re.I):
+        if re.match(r"User's\s+name\s+is\s+", str(item.get("memory") or "").strip(), re.I):
             if latest is None or str(item.get("id") or "") != latest_id:
                 continue
         filtered.append(item)
@@ -167,8 +167,8 @@ def extract_user_name(message: str) -> str | None:
     if is_user_name_question(value) or "?" in value or "？" in value:
         return None
     patterns = (
-        r"^(?:मेरा\\s+नाम)\\s+(.+?)(?:\\s+है)?[.!।]*$",
-        r"^(?:my\\s+name\\s+is|my\\s+name's|i\\s+am|i'm)\\s+(.+?)[.!]*$",
+        r"^(?:मेरा\s+नाम)\s+(.+?)(?:\s+है)?[.!।]*$",
+        r"^(?:my\s+name\s+is|my\s+name's|i\s+am|i'm)\s+(.+?)[.!]*$",
     )
     match = None
     for pattern in patterns:
@@ -177,10 +177,10 @@ def extract_user_name(message: str) -> str | None:
             break
     if not match:
         return None
-    name = re.sub(r"\\s+", " ", match.group(1).strip(" '“”‘’,.!?।"))
+    name = re.sub(r"\s+", " ", match.group(1).strip(" '“”‘’,.!?।"))
     if not (1 < len(name) <= 80) or len(name.split()) > 4 or not is_valid_person_name(name):
         return None
-    if re.search(r"[\\d@:/]|https?://", name, re.I):
+    if re.search(r"[\d@:/]|https?://", name, re.I):
         return None
     if any(not (char.isalpha() or unicodedata.category(char).startswith("M") or char.isspace() or char in ".-'’") for char in name):
         return None
