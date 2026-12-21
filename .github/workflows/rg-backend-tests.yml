@@ -30,7 +30,7 @@ jobs:
       - name: Install backend requirements
         run: python -m pip install -r backend/requirements.txt
       - name: Run RG unit tests
-        run: python -m unittest backend.test_ai_router backend.test_rg_skills backend.test_rg_workflows backend.test_rg_memory backend.test_memory_save_intent backend.test_identity_security backend.test_dharmik_kb backend.test_universal_qa backend.test_cors_config backend.test_voice
+        run: python -m unittest backend.test_ai_router backend.test_rg_skills backend.test_rg_workflows backend.test_rg_memory backend.test_memory_save_intent backend.test_identity_security backend.test_dharmik_kb backend.test_universal_qa backend.test_cors_config backend.test_voice backend.test_tools
       - name: Validate Dharmik KB uniqueness and lookup speed
         run: python backend/validate_dharmik_kb.py
       - name: Set up Node.js
@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: "20"
       - name: Check frontend JavaScript syntax
-        run: node --check frontend/app.js && node --check frontend/voice.js && node frontend/test_voice.cjs && node --check frontend/python-lab.js && node --check cloudflare/worker.js
+        run: node --check frontend/app.js && node --check frontend/voice.js && node frontend/test_voice.cjs && node --check frontend/python-lab.js && node --check cloudflare/worker.js && node --check cloudflare/test_account_tools.mjs
 
   staging-memory-crud:
     runs-on: ubuntu-latest
@@ -127,6 +127,16 @@ jobs:
           set -euo pipefail
           test -n "${RG_MEMORY_API_KEY:-}"
           node cloudflare/test_auto_cache.mjs
+
+
+  staging-account-tools:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - name: Verify account-scoped notes and reminders with confirmation safeguards
+        env:
+          RG_STAGING_API_URL: https://rg-assistant-api-staging.onrender.com
+        run: node cloudflare/test_account_tools.mjs
 
   staging-account-e2e:
     runs-on: ubuntu-latest
