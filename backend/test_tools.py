@@ -14,6 +14,11 @@ class ToolRegistryTests(unittest.TestCase):
             with self.assertRaises(Exception):
                 _safe_math(expression)
 
+    def test_malformed_math_returns_safe_value_error(self):
+        for expression in ["2 +", "sqrt(-1)", "abs(2, 3)", "1 / 0"]:
+            with self.assertRaises(ValueError):
+                _safe_math(expression)
+
     def test_ist_datetime_has_timezone_and_day(self):
         result = _datetime_tool("now")
         self.assertEqual(result["timezone"], "Asia/Kolkata")
