@@ -949,7 +949,7 @@ async def chat(body: ChatIn, request: Request):
             name_records = [
                 item for item in current
                 if isinstance(item, dict)
-                and re.fullmatch(r"User's\\s+name\\s+is\\s+.+", str(item.get("memory") or "").strip(), re.I)
+                and re.fullmatch(r"User's\s+name\s+is\s+.+", str(item.get("memory") or "").strip(), re.I)
             ]
             # Update the newest existing name record instead of inserting another.
             name_records.sort(key=lambda item: str(item.get("created_at") or item.get("updated_at") or ""), reverse=True)
@@ -1219,7 +1219,7 @@ Reply in simple Hindi/Hinglish. Answer the exact question first; be concise but 
     if persistent_memory_read_status == "read_ok" and is_user_name_question(msg):
         latest_name = latest_valid_user_name_memory(persistent_memories)
         if latest_name:
-            saved_name = re.sub(r"^User's\\s+name\\s+is\\s+", "", str(latest_name.get("memory") or ""), flags=re.I).strip()
+            saved_name = re.sub(r"^User's\s+name\s+is\s+", "", str(latest_name.get("memory") or ""), flags=re.I).strip()
             direct_reply = f"आपका नाम {saved_name} है।"
             with closing(sqlite3.connect(DB)) as recall_con:
                 recall_now = int(time.time())
