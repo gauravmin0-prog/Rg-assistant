@@ -1039,3 +1039,21 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - Diagnosis: the three remaining failures are direct Worker service-auth requests, consistently rejected with 401. This strongly indicates the Actions-provided bearer key still does not match the active Worker `RG_MEMORY_API_KEY` (or the Worker secret is unset/incorrect). The backend chat's initial pass does not validate the direct Worker bearer key, since that request goes through the backend/session path. Do not expose or request secret values in chat.
 - No Worker secret was changed and no deployment was performed. Earlier live Worker source was confirmed byte-for-byte identical to GitHub `cloudflare/worker.js` (blob SHA `3b12415e85f6d1033fb9e46c8fd850605ee56529`); therefore do not change code or redeploy merely to address this auth mismatch.
 - Next step: securely set the exact same newly generated high-entropy value as the Worker secret `RG_MEMORY_API_KEY` and GitHub Actions repository secret `RG_MEMORY_API_KEY`, checking the correct Cloudflare account/environment and that the secret is deployed to `rg-assistant-memory-staging`. Do not paste the key into chat. Then rerun only the three failed jobs. Keep `main`, Production, and `ALLOW_PAID_API=false` untouched.
+
+
+### CI rerun after Cloudflare Preview + Render key edit — 2026-12-22
+- User updated a value in the Cloudflare dialog titled **Edit secret RG_MEMORY_API_KEY in Preview** and also updated a similarly named Render environment variable. The screenshots expose the value; treat that credential as compromised and rotate it when convenient. Never reproduce it in this file.
+- Reran only failed jobs in workflow run `50855762409`. Latest attempt job results:
+  - `staging-auto-cache-d1` job `157035419381`: FAIL.
+  - `staging-memory-crud` job `157035419939`: FAIL.
+  - `staging-identity-security` job `157035420154`: FAIL.
+  - `staging-account-e2e` job `157035421894`: PASS.
+  - `backend-tests` job `157035423587`: PASS.
+  - `staging-account-tools` job `157035529754`: PASS.
+- Logs confirm continuing authorization mismatch:
+  - Memory CRUD direct Worker request returns HTTP 401.
+  - D1 Auto-Cache direct Worker request remains failed; inspect detailed log before any code change.
+  - Identity/security job fails during account registration with backend response `{"detail":"Unauthorized"}`.
+- Important interpretation: editing the Cloudflare **Preview** secret and Render variable did not make the deployed Staging Worker accept the CI bearer key. GitHub Actions repository secret was not verified/changed in this turn. The Cloudflare Worker URL used by CI is `https://rg-assistant-memory-staging.gauravmin0.workers.dev`; verify which Cloudflare environment/secret binding that deployed URL actually uses (Preview vs deployed/default environment) and ensure its runtime secret matches GitHub Actions `RG_MEMORY_API_KEY`. Also verify Render backend's `RG_MEMORY_API_KEY` matches the same Worker runtime secret. Secret values cannot be read through tools; never request/paste them in chat.
+- No source code was changed, no Worker redeploy was performed, and no secrets were changed by the assistant. No test was bypassed.
+- Next step: securely align the active deployed Staging Worker's runtime secret, Render Staging backend variable, and GitHub Actions repository secret. Then rerun only the three failed jobs and inspect complete logs. Keep `main`, Production, and `ALLOW_PAID_API=false` untouched.
