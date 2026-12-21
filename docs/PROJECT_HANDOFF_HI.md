@@ -601,3 +601,39 @@ Phase 05 voice + hands-free implementation and its audit-driven safety fixes are
 - No `main` or Production change/deployment.
 - `ALLOW_PAID_API = False` unchanged.
 - No Worker secret, API key, or Render environment variable was read or changed for this follow-up.
+
+## Relationship Name Auto-Memory — Verification and Next Work (2026-12-21)
+
+### Branch and CI verification
+- Active branch head at this handoff update: `f03453ac302e44b1995723dc14f1db5b44774a2d` (branch: `feature/rg-smart-auto-memory`).
+- Backend workflow run #50710989864 completed successfully: **5/5 jobs PASS** — `backend-tests`, `staging-memory-crud`, `staging-identity-security`, `staging-auto-cache-d1`, and `staging-account-e2e`.
+- Run URL: https://github.com/gauravmin0-prog/Rg-assistant/actions/runs/50710989864
+- The corresponding earlier run #50710667359 had a transient `staging-identity-security` failure because a reused test email already existed; the workflow was rerun and #50710989864 passed all five jobs. Do not treat the earlier failure as a code regression.
+- The Policy CI result for the relevant code round was reported as PASS (run #50710667395, 1/1).
+
+### Relationship-name extraction and recall
+- Added deterministic extraction for a limited explicit set of relationships: elder brother, younger brother, sister, father, mother, and friend, with Hindi and selected English statement patterns.
+- Relationship records are stored in canonical form such as `User's elder brother name is Gaurav`.
+- Recall helper matches an explicit relationship-name question against the canonical stored record and returns the name.
+- Fixed the Render top-level fallback import path in `backend/main.py` so relationship extraction/recall helpers are available when the backend is launched outside package import mode.
+- Relevant commits:
+  - `83bbc5dab6030e24cc5aaf999ad8895cc5b30c51` — initial relationship save/recall support.
+  - `c81fbecf95daeae18d0db6526e044e6e48325283` — specific relationship recall reply handling.
+  - `99ba469085c1ab3372c5076ad96e2daedef11626` — accept canonical possessive relationship records.
+  - `2e38ee158840aac8036ccbb7b4a8831844d3c40c` — repair recall-loop syntax.
+  - `d30a6f4a08fe78a95d38fc6dc99dfcbae1a87326` — include relationship helpers in runtime fallback import.
+  - `f03453ac302e44b1995723dc14f1db5b44774a2d` — unique email handling for Identity Security CI fixture.
+- Render API Staging deployment `dep-dck8e20n74is739qn7eg` for `d30a6f4` is **LIVE**. At the time of this update, the branch head is `f03453a`; the latest Render deployment list returned `d30a6f4` as the newest deployment. Verify whether `f03453a` has also deployed before claiming the exact branch head is live.
+- CI green proves the automated relationship tests and authenticated memory CRUD job passed; it is not a substitute for a dedicated manual live chat test of “मेरे बड़े भाई का नाम गौरव है” followed by “मेरे बड़े भाई का नाम क्या है” in the same account.
+
+### Newly reported name-memory bugs — NOT YET FIXED
+1. **Question-word false positive:** The no-question-mark phrase “मेरा नाम क्या है” was reportedly interpreted as a name and generated an invalid “क्या” record. Deterministic extraction currently rejects explicit question marks and a narrow phrase check, but a complete Hindi/English question-word stop-list is still required in both deterministic and AI extraction/validation.
+2. **User-name upsert:** Updating a user's name (e.g. “बंदना” → “वंदना कंवर”) must update the existing owner-scoped user-name record rather than insert a second record. Recall must filter invalid/question-word records and choose the latest valid user-name record. This is pending.
+3. Add regression tests for question forms with and without punctuation, AI-produced stop-word candidates, name overwrite/upsert, latest-valid recall, and the existing relationship save→recall flow.
+4. After fixes, rerun Backend CI **5/5**, Policy CI, verify Render Staging deployment for the exact branch head, and perform authenticated live save→recall tests before updating this status to complete.
+
+### Guardrails
+- Work remains limited to `feature/rg-smart-auto-memory`; no merge was performed.
+- `main` and Production were not changed or deployed.
+- `ALLOW_PAID_API=false` remains unchanged.
+- No Worker secret, API key, or Render environment variable was changed.
