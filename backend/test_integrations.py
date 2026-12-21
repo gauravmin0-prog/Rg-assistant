@@ -34,6 +34,33 @@ class GoogleOAuthTests(unittest.TestCase):
         self.assertIn("https://www.googleapis.com/auth/gmail.compose",SCOPES)
         self.assertNotIn("https://www.googleapis.com/auth/gmail.send",SCOPES)
 
+
+    async def test_mocked_oauth_code_exchange_stores_credentials_without_returning_them(self):
+        class Response:
+            def raise_for_status(self): pass
+            def json(self): return {"access_token":"mock-access","refresh_token":"mock-refresh","expires_in":3600}
+        class Client:
+            async def __aenter__(self): return self
+            async def __aexit__(self,*args): return False
+            async def post(self,*args,**kwargs): return Response()
+        with patch("backend.integrations.google_oauth.httpx.AsyncClient",return_value=Client()):
+            result=await self.service.exchange_code("mock-code","owner-a")
+        self.assertEqual(result,{"connected":True,"provider":"google"})
+        self.assertEqual(self.service.load_tokens("owner-a")["access_token"],"mock-access")
+        self.assertNotIn("access_token",result)
+
+    async def test_gmail_reply_creates_draft_endpoint_only(self):
+        service=GoogleOAuthService(":memory:")
+        service._request=AsyncMock(side_effect=[
+            {"id":"msg-1","threadId":"thread-1","payload":{"headers":[{"name":"From","value":"friend@example.com"},{"name":"Subject","value":"Hello"}]}},
+            {"id":"draft-1"}
+        ])
+        result=await service.create_reply_draft(owner_id="owner-a",message_id="msg-1",body="Namaste")
+        self.assertEqual(result["id"],"draft-1")
+        self.assertEqual(service._request.await_args_list[-1].args[1],"POST")
+        self.assertIn("/drafts",service._request.await_args_list[-1].args[2])
+        self.assertNotIn("/send",service._request.await_args_list[-1].args[2])
+
 class CalendarConfirmationTests(unittest.IsolatedAsyncioTestCase):
     async def test_event_requires_confirmation_before_api_call(self):
         service=GoogleOAuthService(":memory:")
