@@ -252,9 +252,9 @@ def detect_tool_request(message: str) -> tuple[str, dict] | None:
         return "gmail", {"action": "list", "unread_only": unread, "limit": 5}
 
     # Date-only questions stay with the local date/time tool, not Calendar.
-    if re.search(r"(आज.{0,12}(?:तारीख|date|दिन)|aaj.{0,12}date|आज\\s*कौन.?सा\\s*दिन|अभी\\s*(कितने|क्या)\\s*बजे|current\\s*time|what\\s+time\\s+is\\s+it|today.?s?\\s+date|आज\\s*का\\s*दिन)", low):
+    if re.search(r"(आज.{0,12}(?:तारीख|date|दिन)|aaj.{0,12}date|आज\s*कौन.?सा\s*दिन|अभी\s*(कितने|क्या)\s*बजे|current\s*time|what\s+time\s+is\s+it|today.?s?\s+date|आज\s*का\s*दिन)", low):
         return "datetime", {"action": "now"}
-    if re.search(r"(कल\\s*(कौन.?सा\\s*दिन|की\\s*तारीख|क्या\\s*date)|परसों\\s*(कौन.?सा\\s*दिन|की\\s*तारीख|क्या\\s*date)|tomorrow.?s?\\s+date)", low):
+    if re.search(r"(कल\s*(कौन.?सा\s*दिन|की\s*तारीख|क्या\s*date)|परसों\s*(कौन.?सा\s*दिन|की\s*तारीख|क्या\s*date)|tomorrow.?s?\s+date)", low):
         offset = 2 if "परसों" in low else 1
         return "datetime", {"action": "add_days", "days": offset}
 
