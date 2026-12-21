@@ -642,6 +642,13 @@ class AccountCredentials(BaseModel):
     email: str
     password: str
 
+class PasswordResetRequestIn(BaseModel):
+    email: str
+
+class PasswordResetConfirmIn(BaseModel):
+    token: str
+    password: str
+
 class AccountHistoryIn(BaseModel):
     session_id: str
     messages: list[dict]
@@ -719,6 +726,25 @@ async def account_login(body: AccountCredentials, request: Request, response: Re
     if not token: raise HTTPException(502,"Account session was not issued")
     _set_account_cookie(response,token)
     return {"ok":True,"user":data.get("user")}
+
+
+@app.post("/api/auth/password-reset/request")
+async def account_password_reset_request(body: PasswordResetRequestIn, request: Request):
+    _account_origin_check(request)
+    email=body.email.strip().lower()
+    if len(email)>254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",email):
+        raise HTTPException(400,"कृपया सही ईमेल पता लिखें।")
+    return await _account_worker("/account/password-reset/request","POST",payload={"email":email})
+
+@app.post("/api/auth/password-reset/confirm")
+async def account_password_reset_confirm(body: PasswordResetConfirmIn, request: Request):
+    _account_origin_check(request)
+    if len(body.password)<10 or len(body.password)>256:
+        raise HTTPException(400,"नया पासवर्ड 10 से 256 अक्षरों का होना चाहिए।")
+    if not re.fullmatch(r"[A-Fa-f0-9]{64}",body.token):
+        raise HTTPException(400,"Reset link अमान्य या expire हो चुका है।")
+    return await _account_worker("/account/password-reset/confirm","POST",
+        payload={"token":body.token,"password":body.password})
 
 @app.post("/api/auth/logout")
 async def account_logout(request: Request, response: Response):

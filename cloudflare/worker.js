@@ -15,6 +15,8 @@ export default {
       await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_rg_chat_user_session ON rg_chat_messages(user_id, session_id, created_at)").run();
       await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS rg_auth_attempts (id TEXT PRIMARY KEY, ip_hash TEXT NOT NULL, created_at INTEGER NOT NULL)").run();
       await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_rg_auth_attempts_ip_time ON rg_auth_attempts(ip_hash, created_at)").run();
+      await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS rg_password_resets (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL, used_at INTEGER)").run();
+      await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_rg_password_resets_user ON rg_password_resets(user_id, expires_at)").run();
       await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS rg_notes (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)").run();
       await env.MEMORIES_DB.prepare("CREATE INDEX IF NOT EXISTS idx_rg_notes_user_updated ON rg_notes(user_id, updated_at)").run();
       await env.MEMORIES_DB.prepare("CREATE TABLE IF NOT EXISTS rg_reminders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL, due_at TEXT, notes TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)").run();
@@ -73,6 +75,44 @@ export default {
           const token=hex(crypto.getRandomValues(new Uint8Array(32))), tokenHash=await digest(token), expires=now+60*60*24*30;
           await env.MEMORIES_DB.prepare("INSERT INTO rg_sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)").bind(tokenHash,user.id,expires,now).run();
           return Response.json({ok:true,session_token:token,expires_at:expires,user:{id:user.id,email:user.email,role:user.role,created_at:user.created_at}},{headers});
+        }
+
+        if (url.pathname === "/account/password-reset/request" && request.method === "POST") {
+          const body=await request.json(), email=String(body.email||"").trim().toLowerCase();
+          if(email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Response.json({error:"Valid email required"},{status:400,headers});
+          if(!(await authRateAllowed(request,email))) return Response.json({error:"Too many attempts. Please wait 15 minutes."},{status:429,headers});
+          const user=await env.MEMORIES_DB.prepare("SELECT id,email FROM rg_users WHERE email=? COLLATE NOCASE").bind(email).first();
+          // Always return the same response to avoid revealing whether an account exists.
+          if(user){
+            if(!env.RESEND_API_KEY || !env.RG_AUTH_FROM_EMAIL) return Response.json({error:"Password reset email service is not configured"},{status:503,headers});
+            const token=hex(crypto.getRandomValues(new Uint8Array(32))), tokenHash=await digest(token), expires=now+1800;
+            await env.MEMORIES_DB.prepare("DELETE FROM rg_password_resets WHERE user_id=?").bind(user.id).run();
+            const saved=await env.MEMORIES_DB.prepare("INSERT INTO rg_password_resets(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)").bind(tokenHash,user.id,expires,now).run();
+            if(!saved?.success || saved.meta?.changes!==1) throw new Error("Reset token save failed");
+            const resetUrl="https://rg-assistant-web-staging.onrender.com/?rg_reset="+encodeURIComponent(token);
+            const html="<p>RG Assistant password reset request received.</p><p><a href=\""+resetUrl+"\">Set a new RG password</a></p><p>This link expires in 30 minutes. If you did not request it, ignore this email.</p>";
+            const mail=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.RG_AUTH_FROM_EMAIL,to:[user.email],subject:"Reset your RG Assistant password",html})});
+            if(!mail.ok){await env.MEMORIES_DB.prepare("DELETE FROM rg_password_resets WHERE token_hash=?").bind(tokenHash).run();throw new Error("Reset email delivery failed");}
+          }
+          return Response.json({ok:true,message:"यदि इस ईमेल से RG अकाउंट मौजूद है, तो password reset link भेज दिया गया है।"},{headers});
+        }
+        if (url.pathname === "/account/password-reset/confirm" && request.method === "POST") {
+          const body=await request.json(), token=String(body.token||""), password=String(body.password||"");
+          if(!/^[A-Fa-f0-9]{64}$/.test(token) || password.length<10 || password.length>256) return Response.json({error:"Invalid reset request"},{status:400,headers});
+          const tokenHash=await digest(token);
+          const reset=await env.MEMORIES_DB.prepare("SELECT user_id,expires_at,used_at FROM rg_password_resets WHERE token_hash=?").bind(tokenHash).first();
+          if(!reset || reset.used_at || reset.expires_at<=now) return Response.json({error:"Reset link अमान्य या expire हो चुका है।"},{status:400,headers});
+          const salt=hex(crypto.getRandomValues(new Uint8Array(16))), hash=await passwordHash(password,salt);
+          const changed=await env.MEMORIES_DB.prepare("UPDATE rg_users SET password_salt=?,password_hash=? WHERE id=?").bind(salt,hash,reset.user_id).run();
+          if(!changed?.success || changed.meta?.changes!==1) throw new Error("Password update failed");
+          await env.MEMORIES_DB.batch([
+            env.MEMORIES_DB.prepare("UPDATE rg_password_resets SET used_at=? WHERE token_hash=? AND used_at IS NULL").bind(now,tokenHash),
+            env.MEMORIES_DB.prepare("UPDATE rg_sessions SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL").bind(now,reset.user_id),
+            env.MEMORIES_DB.prepare("DELETE FROM rg_password_resets WHERE user_id=? AND token_hash<>?").bind(reset.user_id,tokenHash)
+          ]);
+          const verify=await env.MEMORIES_DB.prepare("SELECT password_salt,password_hash FROM rg_users WHERE id=?").bind(reset.user_id).first();
+          if(!verify || verify.password_salt!==salt || verify.password_hash!==hash) throw new Error("Password update verification failed");
+          return Response.json({ok:true,message:"पासवर्ड सफलतापूर्वक बदल गया। अब नए पासवर्ड से Login करें।"},{headers});
         }
         if (url.pathname === "/account/logout" && request.method === "POST") {
           const token=request.headers.get("X-RG-Session")||"";

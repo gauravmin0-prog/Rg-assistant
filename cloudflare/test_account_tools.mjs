@@ -14,6 +14,8 @@ async function register(suffix) {
   if(!match) throw new Error("HttpOnly account cookie was not issued"); return "rg_session="+match[1];
 }
 const [cookieA,cookieB]=await Promise.all([register("a"),register("b")]);
+const resetUnknown=await request("/api/auth/password-reset/request","POST","",{email:"unknown-"+run+"@example.test"});
+if(resetUnknown.status!==200 || resetUnknown.data.ok!==true) throw new Error("password reset request should avoid account enumeration: "+JSON.stringify(resetUnknown.data));
 const catalog=await request("/api/tools");
 const ids=(catalog.data.tools||[]).filter(x=>x.enabled).map(x=>x.id);
 if(catalog.status!==200 || !["datetime","calculator","wikipedia","notes","reminders"].every(x=>ids.includes(x)) || catalog.data.paid_api_allowed!==false)
